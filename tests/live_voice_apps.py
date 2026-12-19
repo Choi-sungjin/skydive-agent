@@ -11,11 +11,19 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from speech_fixture import dictate  # noqa: E402
+from skydive.cleanup import cleanup_test_results  # noqa: E402
 
 PUBLIC = "https://www.python.org/about/"
 
 
 def exercise(profile, spoken):
+    with cleanup_test_results() as windows:
+        success = _exercise(profile, spoken)
+    print(json.dumps({"cleanup": windows}), flush=True)
+    return success and windows["ok"]
+
+
+def _exercise(profile, spoken):
     from skydive import frame_media
     from skydive.live_scope import live_goal
     from skydive.engine import Engine
@@ -88,8 +96,11 @@ def exercise(profile, spoken):
         if documents and note:
             pdf_path = personal/files["pdf"]
             match = bool(_native("verify",folder=pdf_path.parent.name,file=pdf_path.name,text=note).get("verified"))
+        # Live clips can contain different numbers of consecutive frames.
+        clips_ok = receipt.get("transport") == "controls" or (
+            bool(events) and all(type(v.get("frames")) is int and v["frames"] >= 2 for v in events))
         success=(ticket.state=="success" and title and documents and match and back and "preview" in apps
-                 and all(v["frames"]>=2 for v in events))
+                 and clips_ok)
         print(json.dumps(dict(profile=profile,ok=success,title_match=title,exact_title=exact,
             files_checked=documents,pdf_contains_note=match,selected_pdf=selected[-1:]==["pdf"],browser_revisited=back,surfaces=apps,seconds=round(time.monotonic()-started,1),
             **{key:receipt.get(key) for key in ("model","settings","transport","turns","video_clips","error","steps","artifacts")})),flush=True)

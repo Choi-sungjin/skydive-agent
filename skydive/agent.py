@@ -37,6 +37,7 @@ TOOLS = [
           "frames":{"type":"boolean","description":"Directly transmit ordered video frames for a supported frame planner."},
           "planner":{"type":"string","enum":list(LIVE_PLANNERS)},
           "sites":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":512}},
+          "read_only":{"type":"boolean","description":"Observe, switch, open granted sites and scroll only. Excludes documents."},
           "browser":{"type":"boolean"}, "documents":{"type":"boolean"},
           "limit":{"type":"integer","minimum":3,"maximum":32}, **AGENT}, ["goal"]),
     tool("mission", "Request a document job. Gemini sends actual MP4 clips to Google. After local approval the planner "
@@ -158,6 +159,7 @@ def main():
             command.add_argument("--planner", choices=LIVE_PLANNERS, default=PROFILES[0])
             command.add_argument("--site", dest="sites", action="append", default=[])
             command.add_argument("--documents", action="store_true")
+            command.add_argument("--read-only",action="store_true")
             command.add_argument("--no-browser", dest="browser", action="store_false")
             command.add_argument("--limit", type=int, default=18)
         if verb == "mission":

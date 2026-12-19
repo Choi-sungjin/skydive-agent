@@ -14,3 +14,5 @@ printf '%s' '{"app":"calculator","action":"status"}' | .build/skydive-host
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/ArtifactHost.swift -o .build/artifact-host
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/StopHotkey.swift -o .build/stop-hotkey
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/LiveWindowPolicy.swift integrations/macos/LiveWindow.swift -o .build/live-window
+
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/CloseResults.swift -o .build/close-results

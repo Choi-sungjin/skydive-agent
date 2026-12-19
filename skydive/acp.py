@@ -1,5 +1,6 @@
 """Prompt-only ACP with exact model and thinking-level readback for direct video."""
 import base64
+from contextlib import suppress
 import json
 import os
 from queue import Empty, Queue
@@ -15,26 +16,41 @@ VIDEO_MODELS = {HELIUM: ("gemini-helium", "xhigh"), NEON: ("gemini-4-neon", "hig
 
 
 class Session:
-    """One private conversation per job. No filesystem or terminal operations granted."""
+    """A single worker owns this session. Steering signals only set an event."""
+
+    stopped = None
+    needs_reset = False
+    _interrupt = None
+    _closed = False
 
     def __init__(self, profile, cwd, env=None, model=None, stopped=None):
-        self.seq = 0
         self.stopped = stopped
         self.cwd = str(cwd)
-        self.frames = Queue()
-        self.settings = {}
         self.model = model
         self.turns = 0
-        self.sid = None
+        self.child = None
+        self._profile = str(profile)
+        self._env = env
+        self._start()
+
+    def _start(self):
         self._check_cancelled()
+        model = self.model
         if model is not None and model not in VIDEO_MODELS:
             raise ValueError("model_unavailable")
-        args = ["agy", "acp", "--gemini-dir", str(profile), "--app-data-dir", "atlas",
+        self.seq = 0
+        self.frames = Queue()
+        self.settings = {}
+        self.sid = None
+        self._writer = None
+        args = ["agy", "acp", "--gemini-dir", self._profile, "--app-data-dir", "atlas",
                 "--sandbox", "--include-default-customizations=false"]
         self.child = subprocess.Popen(
             args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            cwd=self.cwd, env=env, text=True, start_new_session=stopped is not None)
-        self.reader = Thread(target=self._read, daemon=True)
+            cwd=self.cwd, env=self._env, text=True, start_new_session=self.stopped is not None)
+        # Bind the pipe and queue to this generation. A delayed old reader may
+        # never feed notifications, replies, or EOF into a replacement session.
+        self.reader = Thread(target=self._read, args=(self.child.stdout, self.frames), daemon=True)
         self.reader.start()
         try:
             hello = self.rpc("initialize", protocolVersion=1, clientCapabilities={})
@@ -60,8 +76,9 @@ class Session:
                 self.settings.clear()
                 self._options(report)
                 self._verify()
+            self.needs_reset = False
         except BaseException:
-            self.close()
+            self._shutdown(fast=self._interrupt is not None)
             raise
 
     def _options(self, data):
@@ -84,21 +101,54 @@ class Session:
             if actual != VIDEO_MODELS.get(self.model):
                 raise ValueError("model_not_confirmed")
 
-    def _read(self):
+    @staticmethod
+    def _read(stream, frames):
         try:
-            for line in self.child.stdout:
-                self.frames.put(json.loads(line))
+            for line in stream:
+                frames.put(json.loads(line))
         except (OSError, ValueError):
             pass
         finally:
-            self.frames.put(None)
+            frames.put(None)
+
+    @staticmethod
+    def _write(stream, packet, result):
+        try:
+            print(packet, file=stream, flush=True)
+        except (OSError, ValueError):
+            result.put(False)
+        else:
+            result.put(True)
 
     def send(self, **fields):
-        print(json.dumps({"jsonrpc": "2.0", **fields}), file=self.child.stdin, flush=True)
+        packet = json.dumps({"jsonrpc": "2.0", **fields})
+        self._check_cancelled()
+        if self._interrupt is None:
+            print(packet, file=self.child.stdin, flush=True)
+            return
+        # A full pipe during MP4 upload must not block a steering request.
+        result = Queue()
+        self._writer = Thread(target=self._write, args=(self.child.stdin, packet, result), daemon=True)
+        self._writer.start()
+        deadline = monotonic() + 90
+        while monotonic() < deadline:
+            self._check_cancelled()
+            try:
+                sent = result.get(timeout=.03)
+            except Empty:
+                continue
+            self._writer = None
+            self._check_cancelled()
+            if not sent:
+                raise ValueError("acp_closed")
+            return
+        raise ValueError("provider_timeout")
 
     def _check_cancelled(self):
         if self.stopped is not None and self.stopped.is_set():
             raise ValueError("cancelled")
+        if self._interrupt is not None and self._interrupt.is_set():
+            raise ValueError("interrupted")
 
     def rpc(self, verb, **inputs):
         self._check_cancelled()
@@ -108,7 +158,7 @@ class Session:
         while monotonic() < deadline:
             self._check_cancelled()
             try:
-                msg = self.frames.get(timeout=.15)
+                msg = self.frames.get(timeout=.03 if self._interrupt is not None else .15)
             except Empty:
                 continue
             self._check_cancelled()
@@ -144,7 +194,31 @@ class Session:
                 return msg["result"]
         raise ValueError("provider_timeout")
 
-    def ask(self, prompt, *, video=None):
+    def ask(self, prompt, *, video=None, interrupt=None):
+        """Stop one turn with interrupt; a new turn reconnects and verifies the same model.
+
+        On ValueError('interrupted'), pass a fresh event and the complete updated
+        instructions. Never re-use replies or history from the cancelled ACP session.
+        """
+        if self._closed:
+            raise ValueError("acp_closed")
+        self._interrupt = interrupt
+        try:
+            self._check_cancelled()
+            if self.needs_reset:
+                self._start()
+            return self._ask(prompt, video)
+        except ValueError as exc:
+            if str(exc) in ("interrupted", "cancelled", "provider_timeout", "unexpected_provider_tool"):
+                self.parts = []
+                self.needs_reset = str(exc) == "interrupted"
+                self._closed = not self.needs_reset
+                self._shutdown(fast=True, notify=True)
+            raise
+        finally:
+            self._interrupt = None
+
+    def _ask(self, prompt, video):
         self._verify()
         self.parts = []
         blocks = [{"type": "text", "text": prompt}]
@@ -159,30 +233,62 @@ class Session:
                 "blob": base64.b64encode(video).decode("ascii"),
             }})
         result = self.rpc("session/prompt", sessionId=self.sid, prompt=blocks)
+        self._check_cancelled()
         self._verify()
         text = "".join(self.parts).strip()
         if not isinstance(result, dict) or result.get("stopReason") != "end_turn" or not text:
             raise ValueError("incomplete")
+        self._check_cancelled()
         self.turns += 1
         return text
 
     def close(self):
-        if self.child.poll() is None:
+        self._closed = True
+        self.needs_reset = False
+        self._shutdown()
+
+    def _shutdown(self, *, fast=False, notify=False):
+        child, self.child = self.child, None
+        if child is None:
+            return
+        writer = self._writer
+        if child.poll() is None:
+            if notify and writer:
+                writer.join(timeout=.01)
+            if notify and self.sid and not (writer and writer.is_alive()):
+                packet = json.dumps({"jsonrpc": "2.0", "method": "session/cancel",
+                                     "params": {"sessionId": self.sid}})
+                writer = Thread(target=self._write, args=(child.stdin, packet, Queue()), daemon=True)
+                writer.start()
+                writer.join(timeout=.04)
             if self.stopped is not None:
                 try:
-                    os.killpg(self.child.pid, signal.SIGTERM)
+                    os.killpg(child.pid, signal.SIGTERM)
                 except ProcessLookupError:
                     pass
             else:
-                self.child.terminate()
+                child.terminate()
             try:
-                self.child.wait(3)
+                child.wait(.15 if fast else 3)
             except subprocess.TimeoutExpired:
-                self.child.kill()
-                self.child.wait()
-        self.reader.join(timeout=1)
-        self.child.stdin.close()
-        self.child.stdout.close()
+                if self.stopped is not None:
+                    with suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
+                else:
+                    child.kill()
+                child.wait()
+        self.reader.join(timeout=.1 if fast else 1)
+        if writer:
+            writer.join(timeout=.05)
+        # Never wait on a pipe's Python I/O lock while a delayed thread owns it.
+        if not (writer and writer.is_alive()):
+            with suppress(OSError):
+                child.stdin.close()
+        if not self.reader.is_alive():
+            with suppress(OSError):
+                child.stdout.close()
+        self.sid = None
+        self.frames = Queue()
 
 
 def main():

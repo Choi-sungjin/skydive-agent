@@ -69,6 +69,38 @@ def scenario(app):
         yield
     assert app.window.get_position() != start
     assert not app.inbox.pending()
+    # Real mapped widgets with a synthetic, in-memory engine. No permissions.
+    from threading import Event
+    done = Event()
+    def idle_engine(command, agent, progress):
+        done.wait(6)
+        return dict(ok=True, app="workspace", action="live",planner=command.planner,summary="완료")
+    app.engine.perform = idle_engine
+    app.model.set_active_id("codex")
+    app.new_live.clicked()
+    yield
+    assert app.dialog.handsfree.get_mapped() and not app.dialog.handsfree.get_active()
+    app.dialog.read_only.set_active(True)
+    app.dialog.response(Gtk.ResponseType.OK)
+    app.apply.clicked()
+    yield
+    desk = app.live_desk
+    assert desk.panel.get_mapped() and not app.scope.get_mapped()
+    assert app.entry.get_sensitive() and app.mic.get_sensitive()
+    desk.controller.preview((256,160,bytes([19,50,55])*(256*160)))
+    yield
+    assert desk.image.get_pixbuf().get_width() == 256
+    app.entry.set_text("다음 화면을 확인해 줘")
+    app.prepare.clicked()
+    assert desk.controller.revision == 1
+    desk.hold.clicked()
+    assert desk.controller.paused
+    desk.hold.clicked()
+    assert not desk.controller.paused
+    done.set()
+    yield
+    assert not desk.panel.get_mapped() and app.scope.get_mapped()
+    print("PASS · live preview · interrupt · pause · resume · cleanup")
     print("PASS · prompt recall · dialog recall · input order · Korean · moving lines · pop-out · compact mode · refresh · moving window")
 
 

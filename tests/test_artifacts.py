@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from skydive import artifacts
 from skydive.artifacts import Workspace
+from skydive.cleanup import cleanup_test_results
 
 
 class WorkspaceTests(unittest.TestCase):
@@ -118,12 +119,14 @@ class PDFTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("SKYDIVE_LIVE_ARTIFACTS") == "1", "requires visible macOS desktop")
     def test_live_documents(self):
-        ws = Workspace()
-        sample = "Skydive 작업 확인\n계산기 테스트 128 + 37 = 165"
-        for kind, create in [("note", ws.write_note), ("pdf", ws.make_pdf)]:
-            receipt = create(sample)
-            self.assertTrue(receipt.get("verified"), receipt)
-            selection = ws.reveal(kind)
-            self.assertTrue(selection.get("selected"), selection)
-            self.assertTrue(ws.focus(kind).get("verified"))
-            self.assertTrue(ws.verify(kind).get("verified"))
+        with cleanup_test_results() as windows:
+            ws = Workspace()
+            sample = "Skydive 작업 확인\n계산기 테스트 128 + 37 = 165"
+            for kind, create in [("note", ws.write_note), ("pdf", ws.make_pdf)]:
+                receipt = create(sample)
+                self.assertTrue(receipt.get("verified"), receipt)
+                selection = ws.reveal(kind)
+                self.assertTrue(selection.get("selected"), selection)
+                self.assertTrue(ws.focus(kind).get("verified"))
+                self.assertTrue(ws.verify(kind).get("verified"))
+        self.assertTrue(windows["ok"], windows)

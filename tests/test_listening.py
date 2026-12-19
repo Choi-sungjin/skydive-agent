@@ -1,0 +1,193 @@
+"""Offline streaming tests. No microphone, model download, audio playback or subprocess."""
+from contextlib import ExitStack
+from importlib.util import find_spec
+from io import BytesIO
+import json
+import os
+import struct
+from threading import Event
+from unittest import TestCase, skipUnless
+from unittest.mock import Mock, patch
+
+from skydive import listening, voice
+
+
+RATE = 16000
+HEADER = b'{"ok":true,"format":"f32le","rate":16000}\n'
+ZERO = bytes(320 * 4)
+QUIET = struct.pack("<f", 0.0002) * 320
+LOUD = struct.pack("<ff", .04, -.04) * 160
+
+
+@skipUnless(find_spec("numpy"), "NumPy is needed for offline PCM processing")
+class GateTests(TestCase):
+    def test_digital_zero_stops_at_three_seconds_and_resets_on_any_signal(self):
+        gate = listening._Gate(RATE)
+        for _ in range(149):
+            self.assertEqual(gate.feed(ZERO), (None, None))
+        self.assertEqual(gate.feed(ZERO[:-4] + struct.pack("<f", 1e-24)), (None, None))
+        for _ in range(149):
+            self.assertEqual(gate.feed(ZERO), (None, None))
+        self.assertEqual(gate.feed(ZERO), ("error", "microphone_silent"))
+
+    def test_silent_input_closes_without_starting_recognition(self):
+        events = []
+        with patch.object(voice, "_load_whisper"), patch.object(voice, "_transcribe_pcm") as decode:
+            listening._worker(BytesIO(HEADER + ZERO * 150), lambda *args: events.append(args))
+        self.assertEqual(events, [("loaded",), ("ready",), ("error", "microphone_silent")])
+        decode.assert_not_called()
+
+    def test_room_noise_and_an_isolated_click_do_not_trigger_speech(self):
+        gate = listening._Gate(RATE)
+        self.assertEqual(gate.feed(LOUD), (None, None))
+        for _ in range(50 * listening.IDLE_SECONDS - 2):
+            self.assertEqual(gate.feed(QUIET), (None, None))
+        self.assertEqual(gate.feed(QUIET), ("idle", None))
+
+    def test_onset_preroll_endpoint_and_repeated_phrases(self):
+        gate = listening._Gate(RATE)
+        for _ in range(2):
+            for block in [QUIET] * 15 + [LOUD] * 2:
+                self.assertEqual(gate.feed(block), (None, None))
+            self.assertEqual(gate.feed(LOUD), ("speech_start", None))
+            for block in [LOUD] * 10 + [QUIET] * 24:
+                self.assertEqual(gate.feed(block), (None, None))
+            event, pcm = gate.feed(QUIET)
+            self.assertEqual(event, "phrase")
+            self.assertEqual(pcm, QUIET * 9 + LOUD * 13 + QUIET * 25)
+            self.assertIsNone(gate.audio)
+            self.assertFalse(gate.lead)
+
+    def test_reject_short_bursts_and_bound_long_utterances(self):
+        gate = listening._Gate(RATE)
+        for block in [LOUD] * 3 + [QUIET] * 25:
+            event, pcm = gate.feed(block)
+        self.assertEqual((event, pcm), ("no_speech", None))
+        for _ in range(50 * voice.MAX_SECONDS):
+            event, pcm = gate.feed(LOUD)
+        self.assertEqual(event, "phrase")
+        self.assertEqual(len(pcm), 4 * RATE * voice.MAX_SECONDS)
+        with self.assertRaisesRegex(ValueError, "microphone_unavailable"):
+            gate.feed(struct.pack("<f", float("nan")) * 320)
+        with self.assertRaisesRegex(ValueError, "microphone_unavailable"):
+            gate.feed(b"short")
+
+    def test_same_model_reused_and_no_pcm_retained_between_phrases(self):
+        events, retained = [], []
+        complete = Event()
+        model = object()
+
+        def emit(event, text=""):
+            events.append((event, text))
+            if event in ("text", "no_speech"):
+                complete.set()
+
+        def transcribe(rate, pcm, **kwargs):
+            self.assertIs(kwargs["model"], model)
+            self.assertEqual(rate, RATE)
+            retained.append(pcm)
+            if len(retained) == 1:
+                raise ValueError("no_speech")
+            return "  두 번째\n요청 "
+
+        phrase = LOUD * 20 + QUIET * 25
+
+        class SyntheticInput(BytesIO):
+            def read(self, size):
+                if self.tell() - len(HEADER) in (len(phrase), 2 * len(phrase)):
+                    if not complete.wait(2):
+                        raise AssertionError("decoder stalled")
+                    complete.clear()
+                return super().read(size)
+
+        with patch.object(voice, "_load_whisper", return_value=model) as load, \
+                patch.object(voice, "_transcribe_pcm", side_effect=transcribe):
+            listening._worker(SyntheticInput(HEADER + phrase * 2 + ZERO * 150), emit)
+        load.assert_called_once_with(streaming=True)
+        self.assertEqual(events[:6], [("loaded", ""), ("ready", ""), ("speech_start", ""),
+                                     ("no_speech", ""), ("speech_start", ""), ("text", "두 번째 요청")])
+        self.assertTrue(all(not any(data) for data in retained))
+
+
+class ListenerTests(TestCase):
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.object(voice, "DICTATE", Mock(is_file=Mock(return_value=True))))
+        self.model = stack.enter_context(patch.object(voice, "_model", return_value="local"))
+        self.worker = Mock(stdin=None)
+        self.capture = Mock(stdout=None)
+        self.worker.poll.return_value = self.capture.poll.return_value = None
+        read, write = os.pipe()
+        self.worker.stdout = stack.enter_context(os.fdopen(read, "rb", buffering=0))
+        self.writer = stack.enter_context(os.fdopen(write, "wb", buffering=0))
+        self.worker.kill.side_effect = self.writer.close
+        self.spawn = stack.enter_context(patch("subprocess.Popen", side_effect=[self.worker, self.capture]))
+        self.events = []
+        self.ready = Event()
+
+        def callback(event, text):
+            self.events.append((event, text))
+            if event == "ready":
+                self.ready.set()
+
+        self.listener = listening.Listener(callback)
+        self.addCleanup(self.listener.stop)
+
+    def send(self, *events):
+        for event, text in events:
+            self.writer.write(json.dumps(dict(event=event, text=text)).encode() + b"\n")
+
+    def test_start_repeated_results_and_silence_end(self):
+        self.send(("loaded", ""), ("ready", ""), ("speech_start", ""), ("text", "첫 지시"),
+                  ("speech_start", ""), ("text", "두 번째 지시"), ("idle", ""))
+        self.listener.start()
+        self.listener.start()
+        self.assertTrue(self.listener.closed.wait(3))
+        self.assertEqual(self.events, [("ready", ""), ("speech_start", ""), ("text", "첫 지시"),
+                                       ("speech_start", ""), ("text", "두 번째 지시"),
+                                       ("no_speech", ""), ("closed", "")])
+        worker, capture = self.spawn.call_args_list
+        self.assertEqual(worker.args[0][-1], "--worker")
+        self.assertEqual(capture.args[0], [voice.DICTATE, "--stream"])
+        self.assertEqual(worker.kwargs["env"]["HF_HUB_OFFLINE"], "1")
+        self.assertNotIn("첫 지시", str(self.spawn.call_args_list))
+        self.worker.wait.assert_called_once()
+        self.capture.wait.assert_called_once()
+
+    def test_stop_while_decoder_waits_is_idempotent(self):
+        self.send(("loaded", ""), ("ready", ""))
+        self.listener.start()
+        self.assertTrue(self.ready.wait(3))
+        self.listener.stop()
+        self.listener.stop()
+        self.assertTrue(self.listener.closed.wait(3))
+        self.assertEqual(self.events, [("ready", ""), ("closed", "")])
+        self.worker.kill.assert_called()
+        self.capture.kill.assert_called()
+        self.capture.wait.assert_called_once()
+
+    def test_silent_hardware_reports_before_close(self):
+        self.send(("loaded", ""), ("ready", ""), ("error", "microphone_silent"))
+        self.listener.start()
+        self.assertTrue(self.listener.closed.wait(3))
+        self.assertEqual(self.events, [("ready", ""), ("error", "microphone_silent"), ("closed", "")])
+
+    def test_bad_worker_or_missing_model_cannot_start_capture(self):
+        self.send(("error", "private diagnostic"))
+        self.listener.start()
+        self.assertTrue(self.listener.closed.wait(3))
+        self.assertEqual(self.events, [("error", "recognition_failed"), ("closed", "")])
+        self.spawn.assert_called_once()
+        self.model.return_value = None
+        listener = listening.Listener(lambda *pair: self.events.append(pair)).start()
+        self.assertTrue(listener.closed.wait(3))
+        self.assertEqual(self.events[-2:], [("error", "on_device_unavailable"), ("closed", "")])
+        self.spawn.assert_called_once()
+
+    def test_stop_before_start_never_captures(self):
+        self.listener.stop()
+        self.listener.start()
+        self.assertTrue(self.listener.closed.wait(3))
+        self.assertEqual(self.events, [("closed", "")])
+        self.spawn.assert_not_called()

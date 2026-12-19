@@ -68,6 +68,7 @@ def native(cmd, agent="Skydive", pointer=None):
 class Engine:
     def __init__(self):
         self.stopped = Event()
+        self.steering = None
         self.browser = None
         self.views = {}
         self.pointer = None

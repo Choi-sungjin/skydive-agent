@@ -77,6 +77,7 @@ class LiveGoal:
     limit: int
     context: str = ""
     frames: bool = False
+    read_only: bool = False
     app: str = field(default="workspace", init=False)
     action: str = field(default="live", init=False)
     index = 0
@@ -84,7 +85,7 @@ class LiveGoal:
     def wire(self):
         return dict(app=self.app, action=self.action, goal=self.goal, planner=self.planner,
                     sites=list(self.sites), windows=[asdict(w) for w in self.windows],
-                    browser=self.browser, documents=self.documents, limit=self.limit, context=self.context, frames=self.frames)
+                    browser=self.browser, documents=self.documents, limit=self.limit, context=self.context, frames=self.frames, read_only=self.read_only)
 
     def describe(self, label=""):
         rows = [f"{AGENTS[self.planner]} · 최대 {self.limit}회",
@@ -97,19 +98,23 @@ class LiveGoal:
             rows.append("참고할 맥락\n" + self.context)
         rows += [f"제어할 창  ·  {w.name}   #{w.window}" for w in self.windows]
         if self.browser:
-            rows.append("전용 브라우저  ·  아래 주소와 같은 호스트의 링크" if self.frames and self.sites else
+            rows.append("전용 브라우저 · 지정한 주소만 열기" if self.read_only else
+                        "전용 브라우저  ·  아래 주소와 같은 호스트의 링크" if self.frames and self.sites else
                         "전용 브라우저  ·  로컬 연습 페이지 및 아래 주소와 같은 호스트의 링크")
             rows.extend(self.sites)
         if self.documents:
             rows.append("새 텍스트·PDF 작성 및 결과 확인, Finder에서 선택 허용")
-        rows.append("모델이 창 전환, 클릭, 스크롤, 빈 칸 입력을 직접 선택합니다. 사용량이 차감될 수 있습니다.")
+        if self.read_only:
+            rows.append("읽기 전용 · 창 전환, 지정 주소 열기, 화면 관찰과 스크롤만 허용합니다.")
+        else:
+            rows.append("모델이 창 전환, 클릭, 스크롤, 빈 칸 입력을 직접 선택합니다. 사용량이 차감될 수 있습니다.")
         return "\n".join(rows)
 
 
 def live_goal(data):
     from .live_browser import _safe_url
     if (type(data) is not dict or data.keys() - {"app","action","goal","planner","sites","windows",
-                                                "browser","documents","limit","context","frames"}
+                                                "browser","documents","limit","context","frames","read_only"}
             or data.get("app", "workspace") != "workspace" or data.get("action","live") != "live"
             or not valid_prose(data.get("goal")) or data.get("planner", HELIUM) not in LIVE_PLANNERS
             or (data.get("context", "") != "" and not valid_prose(data["context"], 2000))):
@@ -118,7 +123,8 @@ def live_goal(data):
     frames = frame_media.validate(planner,data.get("frames",planner == frame_media.LOCAL))
     sites, windows = data.get("sites", []), data.get("windows", [])
     browser, documents, limit = data.get("browser", True), data.get("documents", False), data.get("limit",18)
-    if (type(sites) is not list or len(sites) > 8 or not all(_safe_url(x) and len(x)<=512 for x in sites)
+    read_only = data.get("read_only",False)
+    if (type(read_only) is not bool or (read_only and documents) or type(sites) is not list or len(sites) > 8 or not all(_safe_url(x) and len(x)<=512 for x in sites)
             or len(set(sites)) != len(sites) or type(windows) is not list or len(windows)>6
             or type(browser) is not bool or type(documents) is not bool
             or (sites and not browser) or not (browser or windows or documents)
@@ -127,4 +133,4 @@ def live_goal(data):
     chosen = tuple(window_info(w) for w in windows)
     if len({w.window for w in chosen}) != len(chosen):
         raise ValueError("duplicate_window")
-    return LiveGoal(data["goal"],data.get("planner",HELIUM),tuple(sites),chosen,browser,documents,limit,data.get("context",""),frames)
+    return LiveGoal(data["goal"],data.get("planner",HELIUM),tuple(sites),chosen,browser,documents,limit,data.get("context",""),frames,read_only)

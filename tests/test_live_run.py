@@ -105,7 +105,8 @@ class LiveFlowTests(TestCase):
         self.native = self.stub("skydive.live.native_action")
         self.streams, self.clips, self.states, self.progress = [], [], [], []
         self.source = self.stub("skydive.direct.WindowVideo", side_effect=self.open_stream)
-        self.stub("skydive.direct.encode", side_effect=lambda data, *_: CLIP + data)
+        self.clock = self.stub("skydive.direct.monotonic", return_value=100.0)
+        self.stub("skydive.direct.encode", side_effect=lambda data, *_, **kwargs: CLIP + data)
         for path in ["skydive.video.describe", "skydive.video.numeric_changes", "subprocess.Popen"]:
             self.stub(path, side_effect=AssertionError("unexpected caption, OCR or external process"))
 
@@ -125,16 +126,21 @@ class LiveFlowTests(TestCase):
 
     def open_stream(self, app, **opts):
         self.assertTrue(opts["hd"])
-        stream = Mock(count=0, frames=18, width=1024, height=640, fps=6, done=Event())
+        self.assertTrue(opts["realtime"])
+        stream = Mock(count=0, frames=9, width=1024, height=640, fps=6, done=Event())
 
-        def capture(after, stopped):
+        def capture(after, stopped, *, since):
             self.assertFalse(stopped.is_set())
-            stream.count += 18
+            self.assertEqual(after, stream.count)
+            self.clock.return_value += 2 / 6
+            end = self.clock.return_value
+            self.assertGreater(end - 1 / 6, since)
+            stream.count += 2
             pixels = f"{app}:{len(self.clips)}".encode()
             self.clips.append(CLIP + pixels)
-            return pixels, stream.count
+            return video.Segment(pixels, after + 1, stream.count, end - 1 / 6, end)
 
-        stream.clip.side_effect = capture
+        stream.latest.side_effect = capture
         self.streams.append(stream)
         return stream
 
@@ -148,7 +154,8 @@ class LiveFlowTests(TestCase):
             if state["active"] is not None:
                 self.assertEqual(video, self.clips[-1])
                 self.assertEqual(state["video"]["mime"], "video/mp4")
-                self.assertEqual(state["video"]["frames"], 18)
+                self.assertEqual(state["video"]["frames"], 2)
+                self.assertTrue(state["video"]["realtime"])
             else:
                 self.assertIsNone(video)
             return json.dumps(choose(state), ensure_ascii=False)

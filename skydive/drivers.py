@@ -170,12 +170,18 @@ def query(name, prompt, *, stopped=None, schema=None):
     elif name == "ollama":
         body = dict(model=os.getenv("SKYDIVE_OLLAMA_MODEL", "qwen2.5:1.5b"), prompt=prompt,
                     format=schema or "json", stream=False, options={"temperature": 0, "num_predict": 600 if schema else 220})
-        request = Request("http://127.0.0.1:11434/api/generate", data=json.dumps(body).encode(),
-                          headers={"Content-Type": "application/json"})
-        with build_opener(ProxyHandler({})).open(request, timeout=70) as response:
-            payload = json.loads(response.read(65536))
-            raw = payload["response"]
-            _report.model = _model_id(payload.get("model", body["model"]))
+        if stopped is not None:
+            from .ollama_media import _post
+            payload = _post("/api/generate",body,stopped,70)
+        else:
+            request = Request("http://127.0.0.1:11434/api/generate", data=json.dumps(body).encode(),
+                              headers={"Content-Type": "application/json"})
+            with build_opener(ProxyHandler({})).open(request, timeout=70) as response:
+                payload = json.loads(response.read(65536))
+        if not isinstance(payload.get("response"), str):
+            raise ValueError("ollama_invalid_response")
+        raw = payload["response"]
+        _report.model = _model_id(payload.get("model", body["model"]))
     else:
         raw = run_cli(name, prompt, stopped=stopped)
     fenced = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)

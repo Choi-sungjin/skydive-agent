@@ -248,13 +248,23 @@ class DispatchTests(Offline):
                                        actions=["press"], href="PRIVATE_LINK", value="PRIVATE_TEXT")])
 
         browser.perform.side_effect = perform
-        stream = Mock(width=768, height=480, fps=2, frames=6, count=0, done=Event())
-        stream.clip.return_value = self.rgb, 6
+        stream = Mock(width=768, height=480, fps=6, frames=6, count=0, done=Event())
+        clock = self.stub("skydive.direct.monotonic", return_value=100.0)
+        self.current_rgb = self.rgb[:2]
+
+        def latest(after, stopped, *, since):
+            self.assertGreater(100.1, since)
+            clock.return_value = 100.1 + 1 / 6
+            stream.count = 2
+            return video.Segment(self.current_rgb, 1, 2, 100.1, clock.return_value)
+
+        stream.latest.side_effect = latest
         source = self.stub("skydive.direct.WindowVideo", return_value=stream)
         self.stub("skydive.frame_media.ask", side_effect=responder)
         scope = live_scope.live_goal(dict(goal=GOAL, planner="codex", frames=True))
         result = engine.Engine().perform(scope)
-        source.assert_called_once_with("browser", browser_pid=42, document=None, window=None, sequence=True)
+        source.assert_called_once_with("browser", browser_pid=42, document=None, window=None, sequence=True,
+                                       realtime=True)
         stream.close.assert_called_once()
         browser.close.assert_called_once()
         self.assertNotIn("PRIVATE_", json.dumps(result))
@@ -268,10 +278,11 @@ class DispatchTests(Offline):
             if not state["active"]:
                 self.assertIsNone(clip)
                 return '{"action":"open","site":0}', "confirmed-model"
-            self.assertIs(clip, self.rgb)
+            self.assertIs(clip, self.current_rgb)
             self.assertEqual(state["controls"], [dict(index=1, x=200, y=800, kind="button", actions=["click"])])
-            self.assertEqual(state["video"]["frames"], 6)
-            self.assertEqual(state["video"]["fps"], 2)
+            self.assertEqual(state["video"]["frames"], 2)
+            self.assertEqual(state["video"]["fps"], 6)
+            self.assertEqual(options["fps"], 6)
             return DONE, "confirmed-model"
 
         result = self.run_browser(decide)

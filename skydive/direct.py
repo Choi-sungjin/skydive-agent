@@ -1,4 +1,4 @@
-"""Send contiguous, silent H.264 window video to the selected Helium ACP session."""
+"""Prepare contiguous, silent H.264 or ordered RGB input from a selected window."""
 import shutil
 import subprocess
 from time import monotonic
@@ -26,14 +26,16 @@ def ready():
     return None
 
 
-def encode(pixels, width, height, fps):
+def encode(pixels, width, height, fps, *, frames=None):
     """Pipe raw BGRA directly into an fMP4. Never touch a clipboard or video file."""
-    if len(pixels) != width * height * 4 * 3 * fps:
+    count = 3 * fps if frames is None else frames
+    if type(count) is not int or not 2 <= count <= 3 * fps or len(pixels) != width * height * 4 * count:
         raise RuntimeError("incomplete_video")
     args = [encoder(), "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "bgra",
             "-s", f"{width}x{height}", "-r", str(fps), "-i", "pipe:0", "-an",
             "-map_metadata", "-1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-            "-maxrate", "2800k", "-bufsize", "2800k", "-pix_fmt", "yuv420p", "-g", str(fps),
+            "-maxrate", "2800k", "-bufsize", "2800k", "-pix_fmt", "yuv420p", "-g", str(min(count, fps)),
+            *(["-tune", "zerolatency"] if frames is not None else []),
             "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
     try:
         out = subprocess.run(args, input=pixels, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -47,8 +49,10 @@ def encode(pixels, width, height, fps):
 
 class DirectVideo:
     """A single rolling window. Never mix frames across targets or persist input bytes."""
-    def __init__(self, stopped, *, sequence=False):
+    def __init__(self, stopped, *, sequence=False, realtime=False, preview=None):
         self.sequence = sequence
+        self.realtime = realtime
+        self.preview = preview
         self.stopped = stopped
         self.stream = None
         self.target = None
@@ -56,11 +60,26 @@ class DirectVideo:
         self.frames = 0
         self.captured = 0.0
         self.metadata = None
+        self.dropped_frames = 0
+        self._last = 0
+        self._since = 0.0
+        self._pending_drops = 0
+
+    def mark_action(self):
+        """Seal the pre-action interval, including samples still in the native pipe."""
+        if self.realtime:
+            self._since = monotonic()
 
     def close(self):
         if self.stream:
             self.stream.close()
+            if self.realtime:
+                skipped = max(0, self.stream.count - self._last)
+                self.dropped_frames += skipped
+                self._pending_drops += skipped
         self.target = self.stream = self.metadata = None
+        self._last = 0
+        self._since = 0.0
 
     def read(self, app, *, pid=None, document=None, window=None, fresh=False):
         if self.stopped.is_set():
@@ -69,26 +88,59 @@ class DirectVideo:
         if target != self.target or self.stream.done.is_set():
             self.close()
             options = {"sequence":True} if self.sequence else {"hd":True}
+            if self.realtime:
+                options["realtime"] = True
+                if self.preview is not None:
+                    options["preview"] = self.preview
             self.stream = WindowVideo(app, browser_pid=pid, document=document, window=window, **options)
             self.stream.start(self.stopped)
             self.target = target
         stream = self.stream
-        start = stream.count + (stream.frames // 2 if fresh else 0)
-        pixels, end = stream.clip(start, self.stopped)
-        self.captured = monotonic()
+        if self.realtime:
+            self.metadata = None
+            if fresh:
+                self.mark_action()
+            segment = stream.latest(self._last, self.stopped, since=self._since)
+            pixels, first, end = segment.pixels, segment.first, segment.last
+            count = end - first + 1
+            if (not 2 <= count <= stream.frames or first <= self._last
+                    or segment.started <= self._since or segment.ended <= segment.started):
+                raise RuntimeError("incomplete_video")
+            self.captured = segment.ended
+        else:
+            start = stream.count + (stream.frames // 2 if fresh else 0)
+            pixels, end = stream.clip(start, self.stopped)
+            count = stream.frames
+            first = end - count + 1
+            self.captured = monotonic()
         if self.stopped.is_set() or stream.done.is_set():
             raise RuntimeError("stream_stopped")
         if self.sequence:
-            if pixels.shape != (stream.frames, stream.height, stream.width, 3):
+            if pixels.shape != (count, stream.height, stream.width, 3):
                 raise RuntimeError("incomplete_video")
             data = pixels
+        elif self.realtime:
+            data = encode(pixels, stream.width, stream.height, stream.fps, frames=count)
         else:
             data = encode(pixels, stream.width, stream.height, stream.fps)
         if self.stopped.is_set() or stream.done.is_set():
             raise RuntimeError("stream_stopped")
+        meta = dict(app=app, frames=count, fps=stream.fps, first_frame=first, last_frame=end,
+                    mime="image/jpeg" if self.sequence else "video/mp4",
+                    bytes=data.nbytes if self.sequence else len(data), width=stream.width, height=stream.height)
+        if self.realtime:
+            age = monotonic() - segment.ended
+            if segment.started <= self._since or age > 1:
+                raise RuntimeError("stale_video")
+            dropped = first - self._last - 1
+            self.dropped_frames += dropped
+            meta.update(realtime=True, measured_fps=round((count - 1) / (segment.ended - segment.started), 2),
+                        duration_ms=round(1000 * count / stream.fps), age_ms=max(0, round(1000 * age)),
+                        held_frames=segment.held, dropped_frames=self._pending_drops + dropped,
+                        total_dropped_frames=self.dropped_frames)
+            self._pending_drops = 0
+            self._last = end
         self.clips += 1
-        self.frames += stream.frames
-        self.metadata = dict(app=app, frames=stream.frames, fps=stream.fps,
-                             first_frame=end-stream.frames+1, last_frame=end, mime="image/jpeg" if self.sequence else "video/mp4",
-                             bytes=data.nbytes if self.sequence else len(data), width=stream.width, height=stream.height)
+        self.frames += count
+        self.metadata = meta
         return data

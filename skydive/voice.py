@@ -12,17 +12,17 @@ DICTATE = Path(__file__).resolve().parents[1] / ".build/dictate"
 SAY = Path("/usr/bin/say")
 MAX_SECONDS = 20
 ERRORS = {"speech_permission_required", "microphone_permission_required", "on_device_unavailable",
-          "microphone_unavailable", "cancelled", "no_speech", "recognition_failed",
+          "microphone_unavailable", "microphone_silent", "cancelled", "no_speech", "recognition_failed",
           "voice_unavailable", "voice_timeout", "speaker_unavailable"}
 
 
-def _model():
+def _model(*, streaming=False):
     """Only use complete local snapshots. Never pass a repository ID to the loader."""
     if find_spec("faster_whisper") is None:
         return None
     home = Path(os.environ.get("HF_HOME") or Path.home() / ".cache/huggingface")
     hub = Path(os.environ.get("HF_HUB_CACHE") or home / "hub")
-    for size in ("small", "base"):
+    for size in (("base", "small") if streaming else ("small", "base")):
         root = hub / f"models--Systran--faster-whisper-{size}" / "snapshots"
         for folder in sorted(root.glob("*")):
             if all((folder / name).is_file() for name in ("model.bin", "config.json", "tokenizer.json")):
@@ -201,18 +201,22 @@ class Speaker(_OneShot):
                   data=plain[:2000].encode("utf-8"), failure="speaker_unavailable")
 
 
-def _transcribe(packet):
-    import base64
-
-    import av
-    import numpy as np
+def _load_whisper(*, streaming=False):
     from faster_whisper import WhisperModel
 
-    path = _model()
-    rate = packet.get("rate")
-    if not path or type(rate) is not int or not 8000 <= rate <= 192000:
+    path = _model(streaming=streaming)
+    if not path:
+        raise ValueError("on_device_unavailable")
+    return WhisperModel(str(path), local_files_only=True, device="cpu", compute_type="int8", cpu_threads=4)
+
+
+def _transcribe_pcm(rate, pcm, *, model=None):
+    import av
+    import numpy as np
+
+    if type(rate) is not int or not 8000 <= rate <= 192000:
         raise ValueError("recognition_failed")
-    audio = np.frombuffer(base64.b64decode(packet["pcm"], validate=True), dtype="<f4")
+    audio = np.frombuffer(pcm, dtype="<f4")
     if not 0 < len(audio) <= rate * MAX_SECONDS or not np.isfinite(audio).all():
         raise ValueError("recognition_failed")
     if float(np.max(np.abs(audio))) < 0.004:
@@ -223,14 +227,24 @@ def _transcribe(packet):
         converter = av.AudioResampler(format="flt", layout="mono", rate=16000)
         converted = converter.resample(frame) + converter.resample(None)
         audio = np.concatenate([frame.to_ndarray().reshape(-1) for frame in converted])
-    model = WhisperModel(str(path), local_files_only=True, device="cpu", compute_type="int8", cpu_threads=4)
-    segments, _ = model.transcribe(audio, language="ko", task="transcribe", beam_size=5, temperature=0,
+    streaming = model is not None
+    if not streaming:
+        model = _load_whisper()
+    segments, _ = model.transcribe(audio, language="ko", task="transcribe",
+                                   beam_size=2 if streaming else 5, temperature=0,
                                    condition_on_previous_text=False, vad_filter=True,
+                                   vad_parameters=({"min_speech_duration_ms": 90, "min_silence_duration_ms": 350,
+                                                    "speech_pad_ms": 160} if streaming else None),
                                    hotwords="계산기, 텍스트 편집기, 파인더, 브라우저, 스카이다이브")
     text = " ".join(segment.text.strip() for segment in segments).strip()
     if not text:
         raise ValueError("no_speech")
     return text
+
+
+def _transcribe(packet):
+    import base64
+    return _transcribe_pcm(packet.get("rate"), base64.b64decode(packet["pcm"], validate=True))
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["--decode"]:

@@ -3,9 +3,11 @@ import Foundation
 
 private let highDefinition = ProcessInfo.processInfo.environment["SKYDIVE_LIVE_HD"] == "1"
 private let sequence = ProcessInfo.processInfo.environment["SKYDIVE_LIVE_SEQUENCE"] == "1"
+private let realtime = ProcessInfo.processInfo.environment["SKYDIVE_LIVE_REALTIME"] == "1"
+private let realtimeFPS = 6
 private let width = sequence ? 768 : highDefinition ? 1024 : 384
 private let height = sequence ? 480 : highDefinition ? 640 : 256
-private let fps = sequence ? 2 : highDefinition ? 6 : 4
+private let fps = realtime ? realtimeFPS : sequence ? 2 : highDefinition ? 6 : 4
 private let probe = Array(CommandLine.arguments.dropFirst()) == ["--status"]
 
 private func report(_ error: String? = nil) -> Never {
@@ -17,6 +19,8 @@ private func report(_ error: String? = nil) -> Never {
         value["height"] = height
         value["fps"] = fps
         value["format"] = "BGRA"
+        value["realtime_fps"] = realtimeFPS
+        value["realtime_protocol"] = "SDV1"
     }
     var data = try! JSONSerialization.data(withJSONObject: value)
     data.append(10)
@@ -199,6 +203,7 @@ private func stillVisible(_ window: SCWindow, document: String?) -> Bool {
 private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     private let lock = NSLock()
     private var latest: Data?
+    private var observed: UInt64 = 0
     private var stopped = false
 
     private func stop() {
@@ -208,11 +213,12 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         lock.unlock()
     }
 
-    func read() throws -> Data? {
+    func read() throws -> (Data, UInt64)? {
         lock.lock()
         defer { lock.unlock() }
         if stopped { throw Block("stream_stopped") }
-        return latest
+        guard let latest else { return nil }
+        return (latest, observed)
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) { stop() }
@@ -222,8 +228,15 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
               let info = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]],
               let raw = info.first?[.status] as? Int, let status = SCFrameStatus(rawValue: raw) else { return }
+        let now = DispatchTime.now().uptimeNanoseconds
         switch status {
-        case .idle: return
+        case .idle:
+            // A new SCK observation of unchanged content. Distinguish this
+            // from an old image waiting for a blocked pipe to become writable.
+            lock.lock()
+            if latest != nil { observed = now }
+            lock.unlock()
+            return
         case .blank, .suspended:
             // The content has become unavailable. Do not replay old pixels
             // while waiting for a fresh sample from the original window.
@@ -250,7 +263,10 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
             }
         }
         lock.lock()
-        if !stopped { latest = bytes }
+        if !stopped {
+            latest = bytes
+            observed = now
+        }
         lock.unlock()
     }
 }
@@ -288,6 +304,8 @@ private func watch(_ arguments: [String]) async throws {
         var tick = DispatchTime.now().uptimeNanoseconds
         var deadline = tick + 4_000_000_000
         let step = UInt64(1_000_000_000 / fps)
+        var number: UInt64 = 1
+        var started = false
         while true {
             guard stillVisible(selected, document: document) else { throw Block("window_unavailable") }
             if let live {
@@ -295,15 +313,29 @@ private func watch(_ arguments: [String]) async throws {
                 guard current.app.isEqual(live.app), CFEqual(current.node, live.node)
                 else { throw Block("window_unavailable") }
             }
-            if let frame = try frames.read() {
+            if let (frame, observed) = try frames.read() {
                 // Hold the latest complete frame at the selected rate when idle.
+                if realtime {
+                    // Network byte order. Both timestamps use the same Mach
+                    // monotonic clock as Python on macOS. The slot counter
+                    // includes missed ticks when a slow pipe stalls delivery.
+                    var header = Data("SDV1".utf8)
+                    for field in [number, DispatchTime.now().uptimeNanoseconds, observed] {
+                        withUnsafeBytes(of: field.bigEndian) { header.append(contentsOf: $0) }
+                    }
+                    try FileHandle.standardOutput.write(contentsOf: header)
+                    started = true
+                }
                 try FileHandle.standardOutput.write(contentsOf: frame)
                 deadline = DispatchTime.now().uptimeNanoseconds + 4_000_000_000
             } else if tick >= deadline {
                 throw Block("no_video")
             }
             let now = DispatchTime.now().uptimeNanoseconds
-            repeat { tick += step } while tick <= now
+            repeat {
+                tick += step
+                if started { number += 1 }
+            } while tick <= now
             try await Task.sleep(nanoseconds: tick - now)
         }
     } catch {

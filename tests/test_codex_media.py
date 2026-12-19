@@ -229,7 +229,7 @@ class CodexMediaTests(TestCase):
                     ('{"action":"open","site":0}', MODEL), ('{"action":"click","index":1}', "gpt-other")]):
             browser.return_value.active = False
             browser.return_value.perform.return_value = {"ok": True, "elements": []}
-            source.return_value.metadata = {"app": "browser"}
+            source.return_value.metadata = {"app": "browser","fps":6}
             source.return_value.read.return_value = self.clip
             runner = LiveRun(scope, type("Engine", (), {"stopped": Event()})(), lambda _: None)
             answer = runner.run()

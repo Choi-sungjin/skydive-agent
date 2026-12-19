@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from live_voice_apps import PUBLIC  # noqa: E402
 from speech_fixture import synthesize  # noqa: E402
+from skydive.cleanup import cleanup_test_results  # noqa: E402
 
 
 def run(profile):
@@ -96,10 +97,12 @@ def run(profile):
         app.quit()
         return False
 
-    with patch.object(voice.Recorder,"_run",synthetic), patch.object(voice,"status",return_value=audio):
+    with cleanup_test_results() as windows, patch.object(voice.Recorder,"_run",synthetic), \
+            patch.object(voice,"status",return_value=audio):
         GLib.timeout_add(250, tick)
         app.run([])
-    return done
+    print(json.dumps({"cleanup": windows}), flush=True)
+    return done and windows["ok"]
 
 
 if __name__ == "__main__":

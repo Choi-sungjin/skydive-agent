@@ -1,0 +1,777 @@
+{
+  "source": "public human recordings, streamed from WAV to local Korean Whisper",
+  "mic": false,
+  "description": "Provider runs on public page with an in-flight spoken update. Development runs include failed attempts and read-only retries. See realtime.md for interpretation.",
+  "page": "https://www.python.org/about/",
+  "timing": "onset_ms from start of playback, interrupted_ms and heard_ms from detection, resumed_ms from recognized update to new decision start. seconds includes initialization and cleanup.",
+  "runs": [
+    {
+      "profile": "claude-personal",
+      "source": "human_recording",
+      "seconds": 16.3,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 676,
+      "interrupted_ms": 12,
+      "heard_ms": 2035,
+      "resumed_ms": 328,
+      "preview_frames": 42,
+      "model": "claude-opus-5-5",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        27
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "codex",
+      "source": "human_recording",
+      "seconds": 20.73,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 671,
+      "interrupted_ms": 334,
+      "heard_ms": 2039,
+      "resumed_ms": 346,
+      "preview_frames": 65,
+      "model": "gpt-6.3-astra",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        53
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "claude-team",
+      "source": "human_recording",
+      "seconds": 14.98,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 684,
+      "interrupted_ms": 29,
+      "heard_ms": 2001,
+      "resumed_ms": 326,
+      "preview_frames": 48,
+      "model": "claude-sonnet-5-5",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        11
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "grok",
+      "source": "human_recording",
+      "seconds": 37.68,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 653,
+      "interrupted_ms": 416,
+      "heard_ms": 2107,
+      "resumed_ms": 335,
+      "preview_frames": 137,
+      "model": "grok-4.6",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        76
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "ollama",
+      "source": "human_recording",
+      "seconds": 16.33,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 665,
+      "interrupted_ms": 41,
+      "heard_ms": 1899,
+      "resumed_ms": 312,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "observe",
+        "open",
+        "observe",
+        "open",
+        "observe"
+      ],
+      "error": "step_limit",
+      "ok": false,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "ollama-vl",
+      "source": "human_recording",
+      "seconds": 44.79,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 685,
+      "interrupted_ms": 53,
+      "heard_ms": 3177,
+      "resumed_ms": 341,
+      "preview_frames": 228,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2,
+        2,
+        3
+      ],
+      "fps": [
+        6,
+        6,
+        6
+      ],
+      "age_ms": [
+        30,
+        107,
+        34
+      ],
+      "steps": [
+        "open",
+        "click",
+        "click",
+        "click"
+      ],
+      "error": "outside_fixture",
+      "ok": false,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "source": "human_recording",
+      "seconds": 32.32,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 662,
+      "interrupted_ms": 189,
+      "heard_ms": 2416,
+      "resumed_ms": 420,
+      "preview_frames": 139,
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        163
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "source": "human_recording",
+      "seconds": 32.48,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 656,
+      "interrupted_ms": 198,
+      "heard_ms": 2314,
+      "resumed_ms": 604,
+      "preview_frames": 143,
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "frames": [
+        9
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        319
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "gemini-first",
+      "source": "human_recording",
+      "seconds": 42.47,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 688,
+      "interrupted_ms": 194,
+      "heard_ms": 2394,
+      "resumed_ms": 465,
+      "preview_frames": 193,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        166
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "gemini-second",
+      "source": "human_recording",
+      "seconds": 41.73,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 668,
+      "interrupted_ms": 172,
+      "heard_ms": 2343,
+      "resumed_ms": 723,
+      "preview_frames": 183,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [
+        9
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        480
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "ollama",
+      "source": "human_recording",
+      "seconds": 9.17,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 648,
+      "interrupted_ms": 55,
+      "heard_ms": 2192,
+      "resumed_ms": 338,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "task": "bilingual",
+      "recording": "thanks",
+      "read_only": false
+    },
+    {
+      "profile": "ollama-vl",
+      "source": "human_recording",
+      "seconds": 11.98,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 671,
+      "interrupted_ms": 57,
+      "heard_ms": 3030,
+      "resumed_ms": 375,
+      "preview_frames": 45,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        52
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "task": "bilingual",
+      "recording": "thanks",
+      "read_only": false
+    },
+    {
+      "profile": "ollama",
+      "source": "human_recording",
+      "seconds": 9.56,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 590,
+      "interrupted_ms": 139,
+      "heard_ms": 1913,
+      "resumed_ms": 330,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "type",
+        "type",
+        "type"
+      ],
+      "error": "outside_fixture",
+      "ok": false,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "ollama-vl",
+      "source": "human_recording",
+      "seconds": 34.73,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 598,
+      "interrupted_ms": 31,
+      "heard_ms": 3590,
+      "resumed_ms": 646,
+      "preview_frames": 180,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2,
+        6,
+        2
+      ],
+      "fps": [
+        6,
+        6,
+        6
+      ],
+      "age_ms": [
+        376,
+        117,
+        114
+      ],
+      "steps": [
+        "open",
+        "click",
+        "click",
+        "click"
+      ],
+      "error": "outside_fixture",
+      "ok": false,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": false
+    },
+    {
+      "profile": "ollama",
+      "source": "human_recording",
+      "seconds": 9.43,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 585,
+      "interrupted_ms": 6,
+      "heard_ms": 2136,
+      "resumed_ms": 340,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "task": "bilingual",
+      "recording": "thanks",
+      "read_only": true
+    },
+    {
+      "profile": "ollama-vl",
+      "source": "human_recording",
+      "seconds": 26.46,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 604,
+      "interrupted_ms": 137,
+      "heard_ms": 5195,
+      "resumed_ms": 884,
+      "preview_frames": 122,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        7
+      ],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "task": "bilingual",
+      "recording": "thanks",
+      "read_only": true
+    },
+    {
+      "profile": "ollama",
+      "source": "human_recording",
+      "seconds": 10.11,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 627,
+      "interrupted_ms": 58,
+      "heard_ms": 1979,
+      "resumed_ms": 327,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": true
+    },
+    {
+      "profile": "ollama",
+      "source": "human_recording",
+      "seconds": 10.43,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 613,
+      "interrupted_ms": 77,
+      "heard_ms": 2330,
+      "resumed_ms": 315,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": true
+    },
+    {
+      "profile": "ollama",
+      "source": "human_recording",
+      "seconds": 9.89,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 601,
+      "interrupted_ms": 7,
+      "heard_ms": 2119,
+      "resumed_ms": 326,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "task": "bilingual",
+      "recording": "hello",
+      "read_only": true
+    },
+    {
+      "profile": "ollama",
+      "task": "korean",
+      "source": "human_recording",
+      "seconds": 9.37,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 649,
+      "interrupted_ms": 27,
+      "heard_ms": 2206,
+      "resumed_ms": 337,
+      "preview_frames": 0,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "open",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "recording": "hello",
+      "read_only": true
+    },
+    {
+      "profile": "claude-personal",
+      "source": "human_recording",
+      "seconds": 33.38,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 601,
+      "interrupted_ms": 83,
+      "heard_ms": 1964,
+      "resumed_ms": 333,
+      "preview_frames": 113,
+      "model": "claude-opus-5-5",
+      "transport": "ordered-rgb",
+      "frames": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "fps": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "age_ms": [
+        43,
+        4,
+        4,
+        5
+      ],
+      "steps": [
+        "open",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "task": "documents",
+      "recording": "thanks",
+      "read_only": false
+    },
+    {
+      "profile": "codex",
+      "source": "human_recording",
+      "seconds": 56.42,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 579,
+      "interrupted_ms": 855,
+      "heard_ms": 2018,
+      "resumed_ms": 349,
+      "preview_frames": 197,
+      "model": "gpt-6.3-astra",
+      "transport": "ordered-rgb",
+      "frames": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "fps": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "age_ms": [
+        108,
+        4,
+        5,
+        5
+      ],
+      "steps": [
+        "open",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "task": "documents",
+      "recording": "thanks",
+      "read_only": false
+    }
+  ]
+}

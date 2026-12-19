@@ -1,4 +1,4 @@
-// One explicit recording per GUI request. No passive microphone, files or cloud recognition.
+// Explicit GUI requests only. No audio files or cloud speech recognition.
 import Foundation
 import AVFoundation
 import Speech
@@ -187,6 +187,81 @@ private func record(apple: Bool) -> Reply {
     return ["ok": true, "text": text]
 }
 
+// The tap must never block on pipe I/O. Stop instead of queuing more than
+// one second of unconsumed audio when the recognizer cannot keep up.
+private final class StreamBuffer {
+    private let lock = NSLock()
+    private let limit: Int
+    private var bytes = Data()
+    private var failed = false
+
+    init(rate: Int) { limit = rate * MemoryLayout<Float>.size }
+
+    func append(_ buffer: AVAudioPCMBuffer) {
+        lock.lock()
+        defer { lock.unlock() }
+        let count = Int(buffer.frameLength) * MemoryLayout<Float>.size
+        guard !failed, let channel = buffer.floatChannelData?[0], bytes.count + count <= limit else {
+            failed = true
+            return
+        }
+        bytes.append(UnsafeRawBufferPointer(start: channel, count: count).bindMemory(to: UInt8.self))
+    }
+
+    func take() -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        let next = bytes
+        bytes = Data()
+        return failed ? nil : next
+    }
+}
+
+// A single JSON line identifies the following mono, little-endian Float32
+// stream. EOF on stdin cancels capture. Never write PCM to a file or terminal.
+private func stream() throws -> Reply? {
+    guard isPipe(STDIN_FILENO), isPipe(STDOUT_FILENO) else { return failed("pipe_required") }
+    let control = Control()
+    if let error = permissions(apple: false, control: control) { return failed(error) }
+    let engine = AVAudioEngine()
+    let input = engine.inputNode
+    let format = input.outputFormat(forBus: 0)
+    guard (8000...192000).contains(format.sampleRate), format.channelCount > 0,
+          format.commonFormat == .pcmFormatFloat32, !format.isInterleaved
+    else { return failed("microphone_unavailable") }
+    let rate = Int(format.sampleRate)
+    let pending = StreamBuffer(rate: rate)
+    input.installTap(onBus: 0, bufferSize: 512, format: format) { buffer, _ in
+        pending.append(buffer)
+    }
+    defer {
+        engine.stop()
+        input.removeTap(onBus: 0)
+    }
+    do {
+        engine.prepare()
+        try engine.start()
+    } catch {
+        return failed("microphone_unavailable")
+    }
+    let pipe = FileHandle.standardOutput
+    var header = try JSONSerialization.data(withJSONObject: ["ok": true, "rate": rate, "format": "f32le"])
+    header.append(10)
+    try pipe.write(contentsOf: header)
+    var lastAudio = ProcessInfo.processInfo.systemUptime
+    while engine.isRunning && !control.cancel && !control.finish {
+        guard let block = pending.take() else { break }
+        if !block.isEmpty {
+            try pipe.write(contentsOf: block)
+            lastAudio = ProcessInfo.processInfo.systemUptime
+        } else if ProcessInfo.processInfo.systemUptime - lastAudio > 3 {
+            break
+        }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.012))
+    }
+    return nil
+}
+
 private func run() -> Reply {
     switch Array(CommandLine.arguments.dropFirst()) {
     case ["--status"]: return status()
@@ -196,5 +271,17 @@ private func run() -> Reply {
     }
 }
 
-let output = try JSONSerialization.data(withJSONObject: run())
-FileHandle.standardOutput.write(output)
+if Array(CommandLine.arguments.dropFirst()) == ["--stream"] {
+    do {
+        if let failure = try stream() {
+            var header = try JSONSerialization.data(withJSONObject: failure)
+            header.append(10)
+            try FileHandle.standardOutput.write(contentsOf: header)
+        }
+    } catch {
+        exit(1)
+    }
+} else {
+    let output = try JSONSerialization.data(withJSONObject: run())
+    FileHandle.standardOutput.write(output)
+}
