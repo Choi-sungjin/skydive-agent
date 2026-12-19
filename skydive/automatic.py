@@ -1,4 +1,5 @@
 """Local session authority for the floating bar. Neither a command nor serializable."""
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import re
@@ -166,10 +167,12 @@ class DesktopSession:
         self.revoked=Event()
         self.browser=None
         self.lab=None
+        self.real_apps=None
         self.previous=[]
         self.past_windows=[]
         self._current=None
         self._pinned=None
+        self._native_current=None
         self.loader=None
         self.loaded=False
         self.preparing_muse=False
@@ -220,6 +223,7 @@ class DesktopSession:
         if self.revoked.is_set():
             raise ValueError("cancelled")
         self._pinned=(current_window(),)
+        self._native_current=self.real_apps.current() if self.real_apps is not None else None
 
     def prepare(self,goal):
         """Called by the normal execution worker or a local test. No raw pixels yet."""
@@ -248,15 +252,27 @@ class DesktopSession:
 
     def bind(self,run):
         """Do not send the window list or choose an unrelated fallback if current is protected."""
-        from .sim_control import Lab,start_target
-        name=start_target(run.scope.goal)
+        from .native_apps import NativeOperator, RealApps, request_native
+        current,self._native_current=self._native_current,None
+        if current and (not self.real_apps or self.real_apps.current()!=current):
+            raise ValueError("foreground_changed")
+        if self.lab is None and (request_native(run.scope.goal) or current):
+            if self.real_apps is None:
+                self.real_apps=RealApps(self.browser)
+            # Opening a session can take seconds. Wait for LiveRun's first
+            # cancellable turn before starting any process or capture.
+            run.native=NativeOperator(self.real_apps,run)
+            run.native.initial=(current,) if current else ()
+            return
+        # Historical flight experiments are explicitly instantiated only by
+        # their standalone regression test. Never substitute them for an app.
+        from .sim_control import start_target
+        name=start_target(run.scope.goal) if self.lab else None
         if not name and self.lab and self.lab.last and self.lab.last in self.lab.windows:
             old=self.lab.windows[self.lab.last]
             if not old.closed and old.frames and old.frames[-1][0]["focus"]:
                 name=self.lab.last
         if name:
-            if not self.lab:
-                self.lab=Lab(self)
             if self._current and self.browser.active and self.browser.process_id()==self._current.pid:
                 run.browser_window=self._current
             run.lab=self.lab
@@ -271,6 +287,30 @@ class DesktopSession:
         for saved in self.past_windows:
             if len(run.windows)<6:
                 self.add(run,saved)
+
+    def start_native(self,run):
+        """Rollback incomplete setup without taking down the user's earlier session."""
+        run.before_effect()
+        pool = run.native.apps
+        previous = pool.apps.copy()
+        browser_was_active = pool.browser.active
+        try:
+            run.native.start(run)
+            run.before_effect()
+        except BaseException:
+            with ExitStack() as cleanup:
+                if not browser_was_active and pool.browser.active:
+                    pool.bindings.pop("browser",None)
+                    cleanup.callback(pool.browser.close)
+                for key,app in tuple(pool.apps.items()):
+                    if previous.get(key) is not app:
+                        pool.apps.pop(key)
+                        pool.bindings.pop(key,None)
+                        cleanup.callback(app.close)
+                if "foxglove" not in pool.apps:
+                    pool.recorded_from=None
+                cleanup.callback(run.native.close)
+            raise
 
     @staticmethod
     def add(run,window):
@@ -293,6 +333,9 @@ class DesktopSession:
         if self.loader is not None:
             self.loader.join(timeout=.4)
         try:
+            if self.real_apps is not None:
+                self.real_apps.close()
+                self.real_apps=None
             if self.lab:
                 self.lab.close()
                 self.lab=None

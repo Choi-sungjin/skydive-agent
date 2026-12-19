@@ -127,7 +127,7 @@ def pane(height):
 
 PHASES = {"interrupted":"새 지시 반영 중", "preparing": "기기 권한과 영상 모델 확인", "thinking": "다음 단계 계획", "acting": "실행 중", "watching": "창 영상 확인",
           "verified": "검증 완료", "retry": "다시 시도"}
-TASKS = {"mujoco":"MuJoCo 전환", "gazebo":"Gazebo Physics 전환", "foxglove":"Foxglove에서 궤적 열기",
+TASKS = {"mujoco":"MuJoCo 전환", "gazebo":"Gazebo Sim 전환", "foxglove":"Foxglove에서 궤적 열기",
          "log_play":"궤적 재생", "log_pause":"궤적 일시정지", "log_loop":"궤적 반복", "log_topics":"토픽 보기",
          "target_left":"왼쪽 표적 배치", "target_right":"오른쪽 표적 배치", "marker_ball":"구형 기준점", "marker_box":"상자 기준점",
          "gravity_up":"중력 높이기", "gravity_down":"중력 낮추기", "height_up":"높이 올리기", "height_down":"높이 낮추기",
@@ -137,6 +137,15 @@ TASKS = {"mujoco":"MuJoCo 전환", "gazebo":"Gazebo Physics 전환", "foxglove":
          "enter": "숫자 입력", "reset": "입력 지우기", "verify": "입력 검증", "observe": "창 영상 분석",
          "note": "텍스트 작성", "pdf": "PDF 생성", "reveal": "Finder에서 선택", "finish": "마무리",
          "invalid": "응답 확인", "blocked": "진행 불가"}
+for app_id,title in (("mujoco","MuJoCo"),("gazebo","Gazebo"),("foxglove","Foxglove"),("browser","Chrome")):
+    for command,description in {"play":"재생","pause":"일시정지","reset":"초기화","step":"단계 진행",
+            "slower":"감속","faster":"가속","side":"측면","top":"위에서 보기","back":"뒤로",
+            "up":"위로","down":"아래로","refresh":"새로고침","open":"페이지 열기","loop":"반복",
+            "forward":"앞으로","backward":"뒤로 감기","topics":"토픽","joints_on":"관절 표시",
+            "joints_off":"관절 숨기기","contacts_on":"접촉점 표시","contacts_off":"접촉점 숨기기",
+            "squat":"웅크리기","stand":"서기","one_leg":"한 발 서기","prone":"엎드리기",
+            "supine":"눕기"}.items():
+        TASKS[f"{app_id}.{command}"]=title+" "+description
 OUTPUTS = {"move_text":"문구 이동", "refresh":"새로고침", "note": "텍스트", "pdf": "PDF", "finder": "Finder에서 선택", "motion": "영상 실습"}
 VIDEO_NOTICE = ("목표와 작업 결과, 실제 창 화면이 담긴 MP4 영상이 Google Gemini에 전송됩니다. "
                 "개인정보와 비밀 정보를 가리고 시작하세요. 모델 사용량이 차감될 수 있습니다.")
@@ -180,6 +189,9 @@ def summary(result):
             media += f"  ·  영상 {result.get('video_clips', 0)}개"
         driver = "로컬 명령" if mode=="local_command" else _driver(planner, result.get("model"))
         lines = [driver, f"{len(steps)}단계  ·  {media}"]
+        live_report=result.get("native")
+        if isinstance(live_report,dict):
+            lines.append(f'실제 창 {len(live_report.get("apps",[]))}개 · 추가 영상 전송 {live_report.get("updates",0)}회')
         if result.get("refreshed"):
             lines.append("새로고침 검증 완료")
         if (position := result.get("placement")) and position.get("confirmed"):
@@ -211,8 +223,27 @@ def summary(result):
                 "app_not_allowed": "앱 이름을 직접 말씀해 주세요. 보호된 앱은 사용할 수 없습니다.",
                 "untrusted_application": "설치한 앱의 서명을 확인하지 못했습니다.",
                 "url_not_approved": "로그인이나 쿼리가 없는 공개 HTTPS 웹페이지만 열 수 있습니다.",
+                "gazebo_not_installed": "Gazebo Sim 8 설치 상태를 확인하세요.",
+                "mujoco_model_unavailable": "공식 Humanoid 모델 설치를 확인하세요.",
+                "gazebo_stale_stats": "Gazebo Sim이 최신 상태를 보내지 않았습니다.",
+                "gazebo_action_unconfirmed": "Gazebo Sim의 시간 또는 단계 변화가 확인되지 않았습니다.",
+                "mujoco_action_unconfirmed": "MuJoCo 동작을 확인하지 못했습니다.",
+                "missing_window": "대상 창이 없습니다. 실제 앱 이름을 지시에 포함해 주세요.",
                 "invalid_auto_grant": "선택한 모델에서 자동 모드를 다시 켜세요.",
-                "gazebo_not_installed": "Gazebo Physics 실행 도구를 먼저 설치하세요.",
+                "gazebo_not_available": "실제 Gazebo Sim 설치를 확인하세요.",
+                "simulator_not_owned": "세션이 연 시뮬레이터 창만 제어할 수 있습니다.",
+                "recording_not_ready": "MuJoCo 또는 Gazebo Sim의 실제 측정 기록이 필요합니다.",
+                "missing_requested_app": "요청한 앱 중 일부의 실행 결과가 없습니다.",
+                "invalid_native_plan": "모델의 앱 제어 응답이 올바르지 않습니다.",
+                "conflicting_speed": "가속과 감속을 동시에 요청해 둘 다 실행하지 않았습니다.",
+                "observation_only": "관찰만 하는 동안에는 현재 창의 내용이나 기록을 바꿀 수 없습니다.",
+                "cue_unresolved": "신호에 연결할 동작을 결정하지 못했습니다. 앱 이름과 동작을 함께 알려 주세요.",
+                "stream_stopped": "실시간 영상 수신이 중단되었습니다. 창과 화면 공유 상태를 확인하세요.",
+                "ambiguous_window": "하나의 창을 확인할 수 없어 조작을 멈췄습니다.",
+                "premature_cue": "예약한 동작은 신호가 들린 후에만 실행할 수 있습니다.",
+                "native_unverified": "앱에서 동작 결과를 확인할 수 없습니다.",
+                "video_timeout": "창의 새 영상이 늦어졌습니다. 최소화된 창이 있는지 확인하세요.",
+                "provider_timeout": "모델이 제한 시간 안에 답하지 않아 작업을 중단했습니다.",
                 "simulator_closed": "시뮬레이션 창이 닫혔습니다. MuJoCo 설치와 화면 설정을 확인하세요.",
                 "simulator_timeout": "시뮬레이션에서 최신 영상을 받지 못했습니다.",
                 "foxglove_studio_required": "서명이 확인된 별도 Foxglove Studio가 필요합니다.",
@@ -235,7 +266,8 @@ def summary(result):
         lines.extend(result.get("artifacts", {}).values())
         for i, step in enumerate(steps, 1):
             mark = "✓" if step.get("ok") else "×"
-            lines.append(f"{i:02}  {mark}  " + operation(step.get("app"), step.get("action"))
+            origin={"voice_binding":"모델 예약 · ", "direct_speech":"직접 음성 · ", "native_video":"영상 판단 · "}.get(step.get("origin"),"")
+            lines.append(f"{i:02}  {mark}  " + origin + operation(step.get("app"), step.get("action"))
                          + ("  ·  " + step["error"] if step.get("error") else ""))
         return "\n".join(lines)
     if not result.get("ok"):
@@ -1643,7 +1675,7 @@ class Bridge(Gtk.Application):
         if item.command.action == "live":
             names = {f"w{n}": window.name for n,window in enumerate(item.command.windows,1)}
             names.update(note="TextEdit", pdf="미리보기", browser="전용 브라우저",
-                         mujoco="MuJoCo", gazebo="Gazebo Physics", foxglove="Foxglove Studio")
+                         mujoco="MuJoCo", gazebo="Gazebo Sim", foxglove="Foxglove Studio")
             active = names.get(active, active)
         mode = progress.get("transport") or _transport(item.command)
         transport = TRANSPORT_NAMES.get(mode, "화면 전달 방식 미확인")

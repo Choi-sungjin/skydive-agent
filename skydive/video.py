@@ -91,7 +91,7 @@ class WindowVideo:
     """One producer with bounded history. Inference never blocks the reader."""
 
     def __init__(self, app, *, browser_pid=None, document=None, hd=False, window=None, sequence=False,
-                 realtime=False, preview=None):
+                 realtime=False, preview=None, child_root=None):
         self.app = app
         self.hd = hd
         self.sequence = sequence
@@ -106,7 +106,17 @@ class WindowVideo:
             self.fps = 6
             self.frames = 6 if sequence else 9
         self.size = self.width * self.height * 4
-        if window is not None:
+        if child_root is not None:
+            # Match the signed pid_t and unsigned CGWindowID checks in ChildTarget.
+            owner = getattr(window, "pid", None)
+            number = getattr(window, "window", None)
+            if (app not in ("gazebo", "mujoco")
+                    or any(type(v) is not int or not 1 < v < 2**31 for v in (child_root, owner))
+                    or type(number) is not int or not 0 < number < 2**32
+                    or browser_pid is not None or document is not None):
+                raise ValueError("invalid_simulator_binding")
+            self.selector = ["--watch-child", str(child_root), str(owner), str(number)]
+        elif window is not None:
             self.selector = ["--watch-window", str(window.pid), window.bundle, str(window.window)]
         elif app == "browser":
             if type(browser_pid) is not int or browser_pid < 2:
@@ -120,6 +130,7 @@ class WindowVideo:
         self.changed = Condition()
         self.done = Event()
         self.count = 0
+        self.received = 0  # SDV1 serials can skip when capture misses a tick.
         self.error = None
         self.proc = None
         self.reader = None
@@ -196,6 +207,7 @@ class WindowVideo:
                 with self.changed:
                     if not self.done.is_set():
                         self.samples.append(packet)
+                        self.received += 1
                         self.count = packet.number if self.realtime else self.count + 1
                         self.changed.notify_all()
         except ValueError:

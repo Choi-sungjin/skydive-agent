@@ -258,6 +258,7 @@ class LiveRun:
     def __init__(self, scope, engine, progress, *, automatic=None):
         self.automatic=automatic
         self.lab=None
+        self.native=None
         self.reviewed=set()
         self.seen_pages=set()
         self.scope, self.engine, self.progress = scope, engine, progress
@@ -615,9 +616,27 @@ If it conflicts with the user or evidence, select a better action. Return only J
             self.pending.clear()
         self.generation = generation
         if self.pending:
-            self.origin = "visual" if self.lab else "delivery"
+            if self.native and self.pending[0]["action"]=="finish":
+                self.native.await_cue(self)
+            self.origin = "native_video" if self.native else "visual" if self.lab else "delivery"
             return self.pending.pop(0)
         self.origin = "model"
+        if self.native:
+            self.native.restrict(self)
+            direct=self.native.armed(self)
+            if direct:
+                self.origin="voice_binding"
+                return direct
+            direct=self.native.direct_speech(self)
+            if direct:
+                self.origin="direct_speech"
+                return direct
+            start_planner()
+            self.origin="native_video"
+            self.pending=self.native.plan(self)
+            if self.pending[0]["action"]=="finish":
+                self.native.await_cue(self)
+            return self.pending.pop(0)
         if self.lab and self.active not in self.windows:
             start_planner()
             self.origin="visual"
@@ -753,6 +772,10 @@ If it conflicts with the user or evidence, select a better action. Return only J
     def act(self, cmd):
         self.guard()
         name = cmd["action"]
+        if self.native and name not in ("observe","blocked","finish"):
+            self.native.act(self,name,**({"url":cmd["url"]} if "url" in cmd else {}))
+            self.verified.add(name)
+            return
         if self.lab and self.origin=="visual":
             from . import sim_control
             if name in (*sim_control.COMMANDS,*sim_control.ENGINES,"foxglove",*sim_control.FOX_OPS):
@@ -777,12 +800,13 @@ If it conflicts with the user or evidence, select a better action. Return only J
             self.refreshed=False
             self.verified.discard("refresh")
         elif name=="launch":
-            from .sim_control import Lab,targets
+            from .sim_control import targets
             if cmd["app"] in targets(self.user_goal):
-                if not self.automatic.lab:
-                    self.automatic.lab=Lab(self.automatic)
-                self.lab=self.automatic.lab
-                self.lab.show(self,cmd["app"])
+                from .native_apps import RealApps, NativeOperator
+                if not self.automatic.real_apps:
+                    self.automatic.real_apps=RealApps(self.browser)
+                self.leave()
+                self.native=NativeOperator(self.automatic.real_apps,self)
                 return
             self.leave()
             self.before_effect()
@@ -837,6 +861,8 @@ If it conflicts with the user or evidence, select a better action. Return only J
             if name == "blocked":
                 self.answer = cmd["summary"]
                 raise Fault("planner_blocked")
+            if self.native:
+                self.native.validate(self)
             if self.lab:
                 self.lab.check_finish(self)
             if self.workspace:
@@ -854,6 +880,8 @@ If it conflicts with the user or evidence, select a better action. Return only J
                       video=self.video, video_clips=len(self.video), transport=self.transport,
                       placement=self.last_placement, refreshed=self.refreshed,
                       artifacts={kind:f"{p.parent.name}/{p.name}" for kind,p in paths.items() if kind in self.verified})
+        if self.native:
+            result["native"]=self.native.metrics()
         if self.selected_file and "finder" in self.verified:
             result["finder_target"] = self.selected_file
         if self.steps and all(s.get("origin")=="local" for s in self.steps) and not self.video and not result["turns"]:
@@ -875,6 +903,7 @@ If it conflicts with the user or evidence, select a better action. Return only J
                     cleanup.callback(self.control.finish)
                 if self.automatic:
                     self.browser=self.automatic.enter(self.scope)
+                    cleanup.callback(lambda: self.native.close() if self.native else None)
                     self.automatic.bind(self)
                     cleanup.callback(lambda: self.lab.detach() if self.lab else None)
                 elif self.browser:
@@ -921,6 +950,11 @@ If it conflicts with the user or evidence, select a better action. Return only J
                     cmd = {}
                     if self.control:
                         self.turn = self.control.begin(self.deadline)
+                    if self.native and not self.native.scope:
+                        # Start only under this turn's cancellation guard. A setup
+                        # failure must not enter the model's decision retry loop.
+                        self.revise()
+                        self.automatic.start_native(self)
                     dispatched = False
                     prior_memory = self.memory.copy()
                     prior_video = len(self.video)
@@ -959,6 +993,8 @@ If it conflicts with the user or evidence, select a better action. Return only J
                             self.vision.mark_action()
                             if self.lab:
                                 self.lab.since=monotonic()
+                            if self.native:
+                                self.native.feeds.mark()
                             self.report("interrupted")
                             session = self.planner.session
                             if (n < self.scope.limit and self.agent in drivers.DIRECT and session
@@ -992,7 +1028,12 @@ If it conflicts with the user or evidence, select a better action. Return only J
                             self.turn, settle_local_until=self.deadline if self.origin=="local" else None)):
                         self.answer = ""
                         continue
-                    if (self.origin=="local" and self.error) or self.answer or (self.scope.frames and self.error in frame_media.TERMINAL) or self.error in ("cancelled","live_timeout","provider_timeout","auth","quota","login_required","usage_limit",
+                    # A spoken effect can have succeeded even if verification failed.
+                    # Never repeat it on the same transcript.
+                    if self.native and self.error and self.origin in ("direct_speech", "voice_binding"):
+                        return self.receipt(self.error)
+                    if (self.native and self.error in ("observation_only","simulator_not_owned","control_target_changed","missing_window",
+                         "native_cleanup_failed","native_unverified","repeated_action","codex_steer_failed")) or (self.origin=="local" and self.error) or self.answer or (self.scope.frames and self.error in frame_media.TERMINAL) or self.error in ("cancelled","live_timeout","provider_timeout","auth","quota","login_required","usage_limit",
                         "video_transport_unavailable","model_not_confirmed","unexpected_provider_tool",
                         "protected_window","selected_window_changed","browser_not_owned","foreground_changed"):
                         if self.automatic:

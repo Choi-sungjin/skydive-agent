@@ -263,6 +263,30 @@ class VisualPlanTests(TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete_video"):
                 self.plan()
 
+    def test_perception_always_submits_new_pixels_even_with_a_cached_prefix(self):
+        first = dict(self.reply, prompt_eval_cached_count=0)
+        second = dict(self.reply, response='{"action":"right"}', prompt_eval_cached_count=82,
+                      prompt_eval_duration=123_000_000)
+        self.post.side_effect = [INFO, first, INFO, second]
+        before, _, _ = muse.perceive("Observe", self.clip, 6, self.stop, schema=SCHEMA)
+        self.clip[-1] = 230
+        after, model, stats = muse.perceive("Observe", self.clip, 6, self.stop, schema=SCHEMA)
+        self.assertNotEqual(before, after)
+        self.assertEqual(model, TAG)
+        a, b = [self.post.call_args_list[i].args[1] for i in (1, 3)]
+        self.assertEqual(a["images"][:-1], b["images"][:-1])
+        self.assertNotEqual(a["images"][-1], b["images"][-1])
+        self.assertEqual(stats["frames"], 3)
+        self.assertEqual(stats["cached_tokens"], 82)
+        self.assertEqual(stats["prompt_tokens"], 280)
+        self.assertEqual(stats["prompt_eval_duration_ms"], 123)
+        self.assertNotIn("Observe", str(stats))
+
+    def test_perception_rejects_invalid_cached_token_count(self):
+        self.reply["prompt_eval_cached_count"] = 281
+        with self.assertRaisesRegex(ValueError, "ollama_invalid_response"):
+            muse.perceive("Observe", self.clip, 6, self.stop, schema=SCHEMA)
+
     def test_short_codes_never_default_to_an_action(self):
         for code in ('"A"', '"B"', '"Z"', '0'):
             self.post.side_effect = [INFO, dict(self.reply, response=code)]

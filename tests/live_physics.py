@@ -75,7 +75,9 @@ def trial(profile, mode, path, *, after_effect=False, decisions=6):
             held = False
 
     exclusive()
+    from skydive.sim_control import Lab
     session = DesktopSession(profile)
+    session.lab = Lab(session)  # Explicitly opt into the historical, non-native experiment.
     engine = Engine()
     control = engine.steering = Steering(engine.stopped)
     ready, played, heard, ended = Event(), Event(), Event(), Event()

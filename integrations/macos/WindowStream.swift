@@ -67,6 +67,47 @@ private func processParent(_ pid: pid_t) -> pid_t? {
     return pid_t(exactly: info.pbi_ppid)
 }
 
+// Some genuine simulation viewers run as Qt executables or mjpython,
+// without an installed application bundle. Never relax LivePolicy for them.
+// Accept a single window only in the launcher's own child process tree.
+private struct ChildTarget {
+    let root: pid_t
+    let owner: pid_t
+    let number: CGWindowID
+
+    init?(_ args: [String]) {
+        guard args.count == 4, args[0] == "--watch-child",
+              let root = pid_t(args[1]), root > 1,
+              let owner = pid_t(args[2]), owner > 1,
+              let number = CGWindowID(args[3]), number > 0 else { return nil }
+        self.root = root
+        self.owner = owner
+        self.number = number
+    }
+
+    func valid() -> Bool {
+        var candidate = owner
+        for _ in 0..<12 {
+            guard let parent = processParent(candidate) else { return false }
+            if candidate == root { return parent == getppid() && parent > 1 }
+            if parent == getppid() { return false }
+            candidate = parent
+        }
+        return false
+    }
+
+    func select() async throws -> SCWindow {
+        guard valid() else { throw Block("simulator_not_owned") }
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let matches = content.windows.filter {
+            $0.windowID == number && $0.owningApplication?.processID == owner
+                && $0.isOnScreen && $0.windowLayer == 0 && $0.frame.width >= 240 && $0.frame.height >= 140
+        }
+        guard matches.count == 1, valid() else { throw Block("window_unavailable") }
+        return matches[0]
+    }
+}
+
 private func browser(_ pid: pid_t) throws -> NSRunningApplication {
     var path = [CChar](repeating: 0, count: 4096)
     guard let driver = processParent(pid), processParent(driver) == getppid(),
@@ -271,12 +312,41 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 }
 
+// A busy Electron renderer may briefly miss an AX query under GPU pressure.
+// During that gap no packet is written. Never search for a replacement node,
+// or retry a protection failure, a lost window or a stopped capture.
+private func confirmWindow(_ live: BoundWindow) async throws {
+    for attempt in 0...5 {
+        do {
+            let current = try LivePolicy.bind(live.id)
+            guard current.app.isEqual(live.app), CFEqual(current.node, live.node)
+            else { throw Block("window_unavailable") }
+            return
+        } catch let error as LiveFailure {
+            guard realtime, live.id.bundle == "dev.foxglove.studio",
+                  error.name == "ambiguous_window", attempt < 5 else { throw error }
+            try await Task.sleep(nanoseconds: 90_000_000)
+        }
+    }
+    throw Block("window_unavailable")
+}
+
 private func watch(_ arguments: [String]) async throws {
     // Refuse accidental terminal display, files or network sockets.
     var info = stat()
     guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFIFO
     else { throw Block("pipe_required") }
-    let (selected, document, live) = try await target(arguments)
+    let child = ChildTarget(arguments)
+    let selected: SCWindow
+    let document: String?
+    let live: BoundWindow?
+    if let child {
+        selected = try await child.select()
+        document = nil
+        live = nil
+    } else {
+        (selected, document, live) = try await target(arguments)
+    }
     let filter = SCContentFilter(desktopIndependentWindow: selected)
     let config = SCStreamConfiguration()
     config.width = width
@@ -307,11 +377,10 @@ private func watch(_ arguments: [String]) async throws {
         var number: UInt64 = 1
         var started = false
         while true {
+            if let child, !child.valid() { throw Block("simulator_not_owned") }
             guard stillVisible(selected, document: document) else { throw Block("window_unavailable") }
             if let live {
-                let current = try LivePolicy.bind(live.id)
-                guard current.app.isEqual(live.app), CFEqual(current.node, live.node)
-                else { throw Block("window_unavailable") }
+                try await confirmWindow(live)
             }
             if let (frame, observed) = try frames.read() {
                 // Hold the latest complete frame at the selected rate when idle.

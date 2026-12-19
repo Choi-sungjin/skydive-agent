@@ -6,6 +6,7 @@ from queue import Queue, Full
 import re
 import subprocess
 from threading import Event, Thread
+from time import monotonic
 
 from . import automatic, drivers, frame_media, listening
 from .commands import parse, valid_prose
@@ -53,7 +54,7 @@ def event(raw):
     if type(data) is not dict or not isinstance(data.get("op"),str):
         raise ValueError("invalid_event")
     op = data["op"]
-    if op in ("send","screen") and set(data)=={"op","text"} and type(data["text"]) is str:
+    if op in ("send","screen","watch") and set(data)=={"op","text"} and type(data["text"]) is str:
         if (op=="screen" and data["text"]=="") or valid_prose(data["text"]):
             return data
     if (op=="select" and set(data)=={"op","model"} and isinstance(data["model"],str)
@@ -142,6 +143,7 @@ class Vibe:
             self.profile=key
             self.answer=""
         listening_now=bool(self.recorder or desk.live_desk.listener)
+        answer=self.answer
         status=self.note or "입력 대기"
         if desk.running:
             status=desk.headline.get_text()
@@ -153,6 +155,16 @@ class Vibe:
                 status="발화 감지 · 다음 동작 보류"
             elif live and desk.live_desk.controller.revision:
                 status=f"변경 {desk.live_desk.controller.revision} · {status}"
+            if live:
+                c=desk.live_desk.controller
+                if isinstance(c.views,tuple) and c.views and not c.paused and not c.pending:
+                    if c.observation:
+                        answer=c.observation
+                    if c.cue_label and monotonic()<c.cue_until:
+                        from .bridge import TASKS
+                        status=f"‘{c.cue_label[:10]}’ → {TASKS.get(c.cue_move,c.cue_move)}"
+                    else:
+                        status=f"실시간 {len(c.views)}창 · {status}"
         elif (not self.recorder and self.session and self.session.loader and self.session.loader.is_alive()):
             status=f"{badge(key)} 준비 중 · 지금 입력 가능"
         elif self.session and self.session.preparing_muse and self.note=="Muse 준비 중" and not self.recorder:
@@ -163,7 +175,7 @@ class Vibe:
             status=self.note or "마이크 준비 중…"
         elif desk.gate.snapshot() is None:
             status="중지됨 · 다시 시작"
-        state=dict(choices=CHOICES,model=key,status=status[:128],answer=self.answer,
+        state=dict(choices=CHOICES,model=key,status=status[:128],answer=answer,
                    automatic=bool(self.session and not self.session.revoked.is_set()),
                    automaticAvailable=key in automatic.AVAILABLE and automatic.HOST.is_file(),
                    running=bool(desk.running),live=live,busy=bool(self.chat or desk.preparing),
@@ -292,6 +304,15 @@ class Vibe:
             if not desk.running and not self.chat:
                 desk.model.set_active_id(data["model"])
                 self.note=""
+            return
+        if op=="watch":
+            if self.session and not desk.live_desk.active:
+                from .native_apps import named
+                goal=compose(data["text"].strip())
+                if not named(goal) and not (self.session.real_apps and self.session.real_apps.bindings):
+                    self.note="관찰할 앱 이름을 지시에 적어 주세요."
+                elif self.automatic_send("연속 관찰 "+goal):
+                    self.post("accepted",text=data["text"])
             return
         if op not in ("send","screen"):
             return

@@ -7,7 +7,7 @@ import signal
 import subprocess
 from threading import Event
 from unittest import TestCase, skipUnless
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
 from skydive import codex_media as media, frame_media
 from skydive.live import LiveRun
@@ -107,6 +107,95 @@ class CodexMediaTests(TestCase):
 
     def sent(self):
         return [json.loads(line) for line in self.wire.getvalue().splitlines()]
+
+    def run_feed(self, feed, respond, *, initial=READY):
+        """Use real queue, timeout and upload code with a synthetic JSON-RPC peer."""
+        self.wire = io.BytesIO()
+        self.child.stdin.write.side_effect = self.wire.write
+        self.child.stdout = io.BytesIO()
+        original = media._Server._send
+
+        def begin(server):
+            self.server = server
+            for message in initial:
+                server.events.put(message)
+
+        def send(server, **packet):
+            original(server, **packet)
+            if packet.get("method") == "turn/steer":
+                for message in respond(packet):
+                    server.events.put(message)
+
+        with patch.object(media._Server, "_read", begin), patch.object(media._Server, "_send", send), \
+                patch.object(media, "_STEER_INTERVAL", .002):
+            return media.ask("original instruction", self.clip, 2, self.stopped, feed=feed)
+
+    def test_steer_uses_only_the_latest_clip_and_exact_turn(self):
+        latest = self.clip[::-1].copy()
+        feed = Mock(side_effect=[None, (latest, 6)])
+
+        def reply(packet):
+            return [item(phase="commentary", text="working"),
+                    dict(id=packet["id"], result=dict(turnId="turn")), FINAL, DONE]
+
+        self.assertEqual(self.run_feed(feed, reply), ("approved result", MODEL))
+        self.assertEqual(media.steer_count(), 1)
+        self.assertEqual(feed.call_count, 2)
+        steering, = [row for row in self.sent() if row.get("method") == "turn/steer"]
+        self.assertEqual(steering["id"], 5)
+        params = steering["params"]
+        self.assertEqual(set(params), {"threadId", "expectedTurnId", "input"})
+        self.assertEqual((params["threadId"], params["expectedTurnId"]), ("thread", "turn"))
+        label, *images = params["input"]
+        self.assertIn("6 fps", label["text"])
+        self.assertNotIn("original instruction", label["text"])
+        self.assertEqual(len(images), len(latest))
+        for expected, block in zip(latest, images):
+            with Image.open(io.BytesIO(base64.b64decode(block["url"].split(",")[1]))) as image:
+                np.testing.assert_allclose(np.asarray(image), expected, atol=4)
+        self.assertEqual(self.run_script([*READY, FINAL, DONE]), ("approved result", MODEL))
+        self.assertEqual(media.steer_count(), 0)
+
+    def test_steering_is_bounded_and_never_uploads_after_final_or_interrupt(self):
+        def reply(packet):
+            ack = dict(id=packet["id"], result=dict(turnId="turn"))
+            return [ack, FINAL, DONE] if packet["id"] == 8 else [ack]
+
+        feed = Mock(return_value=(self.clip, 2))
+        self.assertEqual(self.run_feed(feed, reply), ("approved result", MODEL))
+        self.assertEqual((media.steer_count(), feed.call_count), (4, 4))
+        feed.reset_mock()
+        self.assertEqual(self.run_feed(feed, reply, initial=[*READY, FINAL, DONE]), ("approved result", MODEL))
+        feed.assert_not_called()
+        self.assertEqual(media.steer_count(), 0)
+
+        def interrupted():
+            self.stopped.set()
+            return self.clip, 6
+
+        with self.assertRaisesRegex(ValueError, "^cancelled$"):
+            self.run_feed(interrupted, reply)
+        self.assertNotIn("turn/steer", str(self.sent()))
+
+    def test_unconfirmed_steering_failure_and_tool_race_never_return_a_result(self):
+        for event, error in (
+            (dict(id=5, error={"message":"private"}), "codex_steer_failed"),
+            (dict(id=5, result={"turnId":"wrong"}), "codex_steer_failed"),
+            (dict(id=44, result={"turnId":"turn"}), "codex_steer_failed"),
+            (DONE, "codex_steer_failed"),
+            (item("commandExecution"), "unexpected_provider_tool"),
+            (dict(method="model/rerouted",params=dict(threadId="thread")), "model_not_confirmed"),
+            (dict(method="account/updated",params=dict(authMode="apiKey")), "subscription_login_required"),
+        ):
+            with self.subTest(event=event), self.assertRaisesRegex(ValueError, "^" + error + "$"):
+                self.run_feed(lambda: (self.clip, 6), lambda _: [event, FINAL, DONE])
+            self.assertEqual(media.steer_count(), 0)
+
+    def test_malformed_feed_is_not_a_stealth_text_turn(self):
+        for sample in ("text", (self.clip,), (self.clip[:1], 6), (self.clip, 0), (self.clip, True)):
+            with self.assertRaisesRegex(ValueError, "^invalid_frames$"):
+                self.run_feed(lambda: sample, lambda _: [FINAL, DONE])
+            self.assertNotIn("turn/steer", str(self.sent()))
 
     def test_ordered_blocks_in_single_ephemeral_turn_with_verified_identity(self):
         other = [item(phase="final_answer", text="different", tid="other"),

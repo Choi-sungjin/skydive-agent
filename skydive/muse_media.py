@@ -147,7 +147,7 @@ def _tokenizer():
     return None
 
 
-def _visual(prompt, frames, fps, stopped, schema, limit, *, detail=False):
+def _visual(prompt, frames, fps, stopped, schema, limit, *, detail=False, metrics=None):
     """Generate a short visible response from an ordered clip, without a chat reasoning turn."""
     import numpy as np
     from PIL import Image
@@ -200,6 +200,19 @@ def _visual(prompt, frames, fps, stopped, schema, limit, *, detail=False):
     minimum = text_tokens + len(sequence) * max(8, (h // 28) * (w // 28))
     if type(count) is not int or count < minimum:
         raise ValueError("incomplete_video")
+    if metrics is not None:
+        # Ollama counts cached tokens in the total. A cache hit means shared
+        # prompt bytes, never proof of a new capture or a completed action.
+        cached = result.get("prompt_eval_cached_count")
+        if cached is not None and (type(cached) is not int or not 0 <= cached <= count):
+            raise ValueError("ollama_invalid_response")
+        metrics.update(prompt_tokens=count, cached_tokens=cached, frames=len(sequence), fps=fps,
+                       width=w, height=h, min_visual_tokens=minimum-text_tokens,
+                       visual_tokens=count-text_tokens if tokenizer else None)
+        for key in ("load_duration", "prompt_eval_duration", "eval_duration", "total_duration"):
+            duration = result.get(key)
+            if type(duration) is int and duration >= 0:
+                metrics[key + "_ms"] = round(duration / 1_000_000, 2)
     answer = result.get("response")
     if not isinstance(answer, str) or not 0 < len(answer) <= 2048:
         raise ValueError("ollama_incomplete")
@@ -235,6 +248,26 @@ def plan(prompt, frames, fps, stopped, *, schema, detail=False):
     if not isinstance(answer, dict):
         raise ValueError("invalid_json")
     return json.dumps(answer, ensure_ascii=False, separators=(",", ":")), MODEL
+
+
+def perceive(prompt, frames, fps, stopped, *, schema, detail=False):
+    """Observe one ordered clip without dispatching actions or retaining user data.
+
+    Always submit the supplied frames. Media comes before the question so
+    Ollama can reuse exact matching prefixes, including an unchanged opening
+    frame. Capture identities and timestamps belong to the caller.
+    """
+    _guard(stopped)
+    if not isinstance(schema, dict) or not schema:
+        raise ValueError("invalid_schema")
+    metrics = {}
+    limit = 120 if detail and "visible_text" in schema.get("properties", {}) else 96 if detail else 64
+    answer = _visual(prompt, frames, fps, stopped, schema, limit,
+                     detail=detail, metrics=metrics)
+    if not isinstance(answer, dict):
+        raise ValueError("invalid_json")
+    _guard(stopped)
+    return json.dumps(answer, ensure_ascii=False, separators=(",", ":")), MODEL, metrics
 
 
 def prewarm(stopped=None):

@@ -1,0 +1,5888 @@
+{
+  "profiles": {
+    "gemini-helium-xhigh": "Helium",
+    "gemini-helium-xhigh-2": "Helium 2",
+    "gemini-first": "Gemini 1",
+    "gemini-second": "Gemini 2",
+    "codex": "Codex",
+    "claude-personal": "Claude 1",
+    "claude-team": "Claude 2",
+    "grok": "Grok",
+    "ollama-vl": "Qwen VL",
+    "muse-glimmer-1.5": "Muse"
+  },
+  "launches": [
+    {
+      "batch": 1,
+      "profile": "claude-personal",
+      "first_ready_seconds": 20.93,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 2,
+      "profile": "codex",
+      "first_ready_seconds": 21.04,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 2,
+      "profile": "claude-team",
+      "first_ready_seconds": 27.93,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 3,
+      "profile": "claude-personal",
+      "first_ready_seconds": 30.22,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 4,
+      "profile": "gemini-helium-xhigh-2",
+      "first_ready_seconds": 21.58,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 5,
+      "profile": "gemini-first",
+      "first_ready_seconds": 23.21,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 6,
+      "profile": "grok",
+      "first_ready_seconds": 22.94,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 7,
+      "profile": "gemini-helium-xhigh",
+      "first_ready_seconds": 21.84,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 8,
+      "profile": "gemini-second",
+      "first_ready_seconds": 31.47,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 9,
+      "profile": "claude-team",
+      "first_ready_seconds": 29.52,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 10,
+      "profile": "ollama-vl",
+      "first_ready_seconds": 30.03,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 11,
+      "profile": "muse-glimmer-1.5",
+      "first_ready_seconds": 68.73,
+      "warm_seconds": 31.49,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 12,
+      "profile": "grok",
+      "first_ready_seconds": 31.55,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 13,
+      "profile": "gemini-second",
+      "first_ready_seconds": 22.87,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 14,
+      "profile": "ollama-vl",
+      "first_ready_seconds": 30.14,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 15,
+      "profile": "muse-glimmer-1.5",
+      "first_ready_seconds": 53.99,
+      "warm_seconds": 27.71,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 16,
+      "profile": "ollama-vl",
+      "first_ready_seconds": 22.93,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 17,
+      "profile": "muse-glimmer-1.5",
+      "first_ready_seconds": 55.03,
+      "warm_seconds": 28.59,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 18,
+      "profile": "ollama-vl",
+      "first_ready_seconds": 29.21,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 19,
+      "profile": "ollama-vl",
+      "first_ready_seconds": 30.73,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    },
+    {
+      "batch": 20,
+      "profile": "ollama-vl",
+      "first_ready_seconds": 31.71,
+      "warm_seconds": 0,
+      "exited": 4,
+      "verified": true
+    }
+  ],
+  "trials": [
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.pause",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 197,
+        "mujoco": 191,
+        "foxglove": 182,
+        "browser": 175
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 289,
+          "ranges": {
+            "gazebo": [
+              66,
+              68
+            ],
+            "mujoco": [
+              59,
+              61
+            ],
+            "foxglove": [
+              50,
+              52
+            ],
+            "browser": [
+              44,
+              46
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 34.83,
+      "stt_ms": 2980,
+      "cancel_ms": 24,
+      "first_ms": 12392,
+      "correction_ms": 12392,
+      "speech_to_effect_ms": 15372,
+      "complete_ms": 22371,
+      "batch": 1,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "trial": "cue",
+      "ok": false,
+      "microphone": false,
+      "voice_during_work": false,
+      "corrected": false,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "scipy",
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 213,
+        "mujoco": 205,
+        "foxglove": 196,
+        "browser": 189
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 282,
+          "ranges": {
+            "gazebo": [
+              26,
+              28
+            ],
+            "mujoco": [
+              18,
+              20
+            ],
+            "foxglove": [
+              9,
+              11
+            ],
+            "browser": [
+              2,
+              4
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 296,
+          "ranges": {
+            "gazebo": [
+              100,
+              102
+            ],
+            "mujoco": [
+              91,
+              93
+            ],
+            "foxglove": [
+              83,
+              85
+            ],
+            "browser": [
+              76,
+              78
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 294,
+          "ranges": {
+            "gazebo": [
+              161,
+              163
+            ],
+            "mujoco": [
+              152,
+              154
+            ],
+            "foxglove": [
+              144,
+              146
+            ],
+            "browser": [
+              137,
+              139
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "invalid_native_plan",
+        "invalid_native_plan",
+        "invalid_native_plan"
+      ],
+      "error": "invalid_native_plan",
+      "mic_closed": false,
+      "seconds": 37.35,
+      "batch": 1,
+      "cleanup": true,
+      "method": null
+    },
+    {
+      "profile": "codex",
+      "model": "gpt-6.3-astra",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.pause",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 362,
+        "mujoco": 356,
+        "foxglove": 349,
+        "browser": 342
+      },
+      "updates": 8,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 343,
+          "ranges": {
+            "gazebo": [
+              63,
+              65
+            ],
+            "mujoco": [
+              57,
+              59
+            ],
+            "foxglove": [
+              50,
+              52
+            ],
+            "browser": [
+              43,
+              45
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 251,
+          "ranges": {
+            "gazebo": [
+              275,
+              277
+            ],
+            "mujoco": [
+              269,
+              271
+            ],
+            "foxglove": [
+              262,
+              264
+            ],
+            "browser": [
+              254,
+              256
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 62.73,
+      "stt_ms": 2510,
+      "cancel_ms": 169,
+      "first_ms": 25496,
+      "correction_ms": 25496,
+      "speech_to_effect_ms": 28006,
+      "complete_ms": 50718,
+      "batch": 2,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "codex",
+      "model": "gpt-6.3-astra",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "browser.down",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "mujoco.contacts_on",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.backward",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.loop",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 623,
+        "mujoco": 618,
+        "foxglove": 610,
+        "browser": 603
+      },
+      "updates": 16,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 287,
+          "ranges": {
+            "gazebo": [
+              22,
+              24
+            ],
+            "mujoco": [
+              16,
+              18
+            ],
+            "foxglove": [
+              9,
+              11
+            ],
+            "browser": [
+              2,
+              4
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 269,
+          "ranges": {
+            "gazebo": [
+              206,
+              208
+            ],
+            "mujoco": [
+              201,
+              203
+            ],
+            "foxglove": [
+              194,
+              196
+            ],
+            "browser": [
+              187,
+              189
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 308,
+          "ranges": {
+            "gazebo": [
+              369,
+              371
+            ],
+            "mujoco": [
+              364,
+              366
+            ],
+            "foxglove": [
+              356,
+              358
+            ],
+            "browser": [
+              349,
+              351
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 262,
+          "ranges": {
+            "gazebo": [
+              506,
+              508
+            ],
+            "mujoco": [
+              501,
+              503
+            ],
+            "foxglove": [
+              493,
+              495
+            ],
+            "browser": [
+              486,
+              488
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "foxglove_clock_stalled",
+        "foxglove_control_unavailable"
+      ],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 105.8,
+      "stt_ms": 3121,
+      "cancel_ms": 1402,
+      "first_ms": 423,
+      "correction_ms": 423,
+      "speech_to_effect_ms": 3544,
+      "complete_ms": 70184,
+      "batch": 2,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 323,
+        "mujoco": 318,
+        "foxglove": 310,
+        "browser": 303
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 244,
+          "ranges": {
+            "gazebo": [
+              62,
+              64
+            ],
+            "mujoco": [
+              56,
+              58
+            ],
+            "foxglove": [
+              49,
+              51
+            ],
+            "browser": [
+              42,
+              44
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 289,
+          "ranges": {
+            "gazebo": [
+              154,
+              156
+            ],
+            "mujoco": [
+              148,
+              150
+            ],
+            "foxglove": [
+              141,
+              143
+            ],
+            "browser": [
+              134,
+              136
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 242,
+          "ranges": {
+            "gazebo": [
+              262,
+              264
+            ],
+            "mujoco": [
+              257,
+              259
+            ],
+            "foxglove": [
+              249,
+              251
+            ],
+            "browser": [
+              242,
+              244
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "foxglove_clock_stalled"
+      ],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 55.75,
+      "stt_ms": 2625,
+      "cancel_ms": 21,
+      "first_ms": 8825,
+      "correction_ms": 9209,
+      "speech_to_effect_ms": 11834,
+      "complete_ms": 44221,
+      "batch": 2,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "trial": "cue",
+      "ok": false,
+      "microphone": false,
+      "voice_during_work": false,
+      "corrected": false,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "python",
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 161,
+        "mujoco": 156,
+        "foxglove": 149,
+        "browser": 142
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 235,
+          "ranges": {
+            "gazebo": [
+              22,
+              24
+            ],
+            "mujoco": [
+              17,
+              19
+            ],
+            "foxglove": [
+              10,
+              12
+            ],
+            "browser": [
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 271,
+          "ranges": {
+            "gazebo": [
+              62,
+              64
+            ],
+            "mujoco": [
+              57,
+              59
+            ],
+            "foxglove": [
+              50,
+              52
+            ],
+            "browser": [
+              43,
+              45
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 211,
+          "ranges": {
+            "gazebo": [
+              109,
+              111
+            ],
+            "mujoco": [
+              104,
+              106
+            ],
+            "foxglove": [
+              97,
+              99
+            ],
+            "browser": [
+              90,
+              92
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "invalid_native_plan",
+        "invalid_native_plan",
+        "invalid_native_plan"
+      ],
+      "error": "invalid_native_plan",
+      "mic_closed": false,
+      "seconds": 28.68,
+      "batch": 2,
+      "cleanup": true,
+      "method": null
+    },
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "numpy",
+      "actions": [
+        {
+          "move": "gazebo.pause",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.step",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 339,
+        "mujoco": 334,
+        "foxglove": 324,
+        "browser": 317
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 251,
+          "ranges": {
+            "gazebo": [
+              26,
+              28
+            ],
+            "mujoco": [
+              21,
+              23
+            ],
+            "foxglove": [
+              11,
+              13
+            ],
+            "browser": [
+              4,
+              6
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 250,
+          "ranges": {
+            "gazebo": [
+              138,
+              140
+            ],
+            "mujoco": [
+              132,
+              134
+            ],
+            "foxglove": [
+              123,
+              125
+            ],
+            "browser": [
+              115,
+              117
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 361,
+          "ranges": {
+            "gazebo": [
+              264,
+              266
+            ],
+            "mujoco": [
+              258,
+              260
+            ],
+            "foxglove": [
+              248,
+              250
+            ],
+            "browser": [
+              241,
+              243
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 58.11,
+      "stt_ms": 3018,
+      "cancel_ms": 107,
+      "first_ms": 316,
+      "correction_ms": 316,
+      "speech_to_effect_ms": 3334,
+      "complete_ms": 34951,
+      "batch": 3,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "model": "gemini-helium-xhigh",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 929,
+        "mujoco": 924,
+        "foxglove": 917,
+        "browser": 910
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 637,
+          "ranges": {
+            "gazebo": [
+              76,
+              78
+            ],
+            "mujoco": [
+              71,
+              73
+            ],
+            "foxglove": [
+              64,
+              66
+            ],
+            "browser": [
+              57,
+              59
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 678,
+          "ranges": {
+            "gazebo": [
+              506,
+              508
+            ],
+            "mujoco": [
+              501,
+              503
+            ],
+            "foxglove": [
+              494,
+              496
+            ],
+            "browser": [
+              487,
+              489
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 156.55,
+      "stt_ms": 2649,
+      "cancel_ms": 198,
+      "first_ms": 61048,
+      "correction_ms": 61048,
+      "speech_to_effect_ms": 63697,
+      "complete_ms": 142627,
+      "batch": 4,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "model": "gemini-helium-xhigh",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "numpy",
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.side",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 754,
+        "mujoco": 749,
+        "foxglove": 741,
+        "browser": 734
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 639,
+          "ranges": {
+            "gazebo": [
+              39,
+              41
+            ],
+            "mujoco": [
+              33,
+              35
+            ],
+            "foxglove": [
+              25,
+              27
+            ],
+            "browser": [
+              18,
+              20
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 654,
+          "ranges": {
+            "gazebo": [
+              384,
+              386
+            ],
+            "mujoco": [
+              379,
+              381
+            ],
+            "foxglove": [
+              371,
+              373
+            ],
+            "browser": [
+              364,
+              366
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 127.93,
+      "stt_ms": 2790,
+      "cancel_ms": 236,
+      "first_ms": 337,
+      "correction_ms": 337,
+      "speech_to_effect_ms": 3127,
+      "complete_ms": 62571,
+      "batch": 4,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "gemini-first",
+      "model": "gemini-4-neon-high",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 939,
+        "mujoco": 933,
+        "foxglove": 923,
+        "browser": 915
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 944,
+          "ranges": {
+            "gazebo": [
+              91,
+              93
+            ],
+            "mujoco": [
+              85,
+              87
+            ],
+            "foxglove": [
+              75,
+              77
+            ],
+            "browser": [
+              67,
+              69
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 766,
+          "ranges": {
+            "gazebo": [
+              688,
+              690
+            ],
+            "mujoco": [
+              682,
+              684
+            ],
+            "foxglove": [
+              672,
+              674
+            ],
+            "browser": [
+              664,
+              666
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 159.11,
+      "stt_ms": 3480,
+      "cancel_ms": 175,
+      "first_ms": 87588,
+      "correction_ms": 87588,
+      "speech_to_effect_ms": 91068,
+      "complete_ms": 141564,
+      "batch": 5,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "gemini-first",
+      "model": "gemini-4-neon-high",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "mujoco.side",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.joints_on",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 1162,
+        "mujoco": 1157,
+        "foxglove": 1148,
+        "browser": 1141
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 655,
+          "ranges": {
+            "gazebo": [
+              36,
+              38
+            ],
+            "mujoco": [
+              30,
+              32
+            ],
+            "foxglove": [
+              22,
+              24
+            ],
+            "browser": [
+              15,
+              17
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 551,
+          "ranges": {
+            "gazebo": [
+              410,
+              412
+            ],
+            "mujoco": [
+              404,
+              406
+            ],
+            "foxglove": [
+              396,
+              398
+            ],
+            "browser": [
+              389,
+              391
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 798,
+          "ranges": {
+            "gazebo": [
+              809,
+              811
+            ],
+            "mujoco": [
+              804,
+              806
+            ],
+            "foxglove": [
+              795,
+              797
+            ],
+            "browser": [
+              788,
+              790
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 196.06,
+      "stt_ms": 1993,
+      "first_ms": 347,
+      "correction_ms": 347,
+      "speech_to_effect_ms": 2340,
+      "complete_ms": 126192,
+      "batch": 5,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.pause",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 474,
+        "mujoco": 468,
+        "foxglove": 461,
+        "browser": 453
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 212,
+          "ranges": {
+            "gazebo": [
+              63,
+              65
+            ],
+            "mujoco": [
+              57,
+              59
+            ],
+            "foxglove": [
+              49,
+              51
+            ],
+            "browser": [
+              42,
+              44
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 81.37,
+      "stt_ms": 2440,
+      "cancel_ms": 66,
+      "first_ms": 58320,
+      "correction_ms": 58320,
+      "speech_to_effect_ms": 60760,
+      "complete_ms": 69261,
+      "batch": 6,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "trial": "cue",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": false,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "numpy",
+      "actions": [
+        {
+          "move": "mujoco.side",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 1304,
+        "mujoco": 1299,
+        "foxglove": 1291,
+        "browser": 1284
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 258,
+          "ranges": {
+            "gazebo": [
+              24,
+              26
+            ],
+            "mujoco": [
+              18,
+              20
+            ],
+            "foxglove": [
+              11,
+              13
+            ],
+            "browser": [
+              4,
+              6
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 279,
+          "ranges": {
+            "gazebo": [
+              315,
+              317
+            ],
+            "mujoco": [
+              310,
+              312
+            ],
+            "foxglove": [
+              303,
+              305
+            ],
+            "browser": [
+              295,
+              297
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 242,
+          "ranges": {
+            "gazebo": [
+              601,
+              603
+            ],
+            "mujoco": [
+              595,
+              597
+            ],
+            "foxglove": [
+              588,
+              590
+            ],
+            "browser": [
+              581,
+              583
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "mujoco_action_unconfirmed",
+        "grok_media_failed",
+        "grok_media_failed"
+      ],
+      "error": "grok_media_failed",
+      "mic_closed": true,
+      "seconds": 219.31,
+      "stt_ms": 2686,
+      "first_ms": 459,
+      "correction_ms": 37462,
+      "speech_to_effect_ms": 40148,
+      "batch": 6,
+      "cleanup": true,
+      "method": "voice_binding",
+      "duplicate": true
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "model": "gemini-helium-xhigh",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 864,
+        "mujoco": 859,
+        "foxglove": 851,
+        "browser": 844
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 944,
+          "ranges": {
+            "gazebo": [
+              81,
+              83
+            ],
+            "mujoco": [
+              75,
+              77
+            ],
+            "foxglove": [
+              67,
+              69
+            ],
+            "browser": [
+              61,
+              63
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 644,
+          "ranges": {
+            "gazebo": [
+              514,
+              516
+            ],
+            "mujoco": [
+              509,
+              511
+            ],
+            "foxglove": [
+              501,
+              503
+            ],
+            "browser": [
+              494,
+              496
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 146.56,
+      "stt_ms": 2998,
+      "cancel_ms": 179,
+      "first_ms": 62267,
+      "correction_ms": 62267,
+      "speech_to_effect_ms": 65265,
+      "complete_ms": 131499,
+      "batch": 7,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "model": "gemini-helium-xhigh",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "mujoco.joints_on",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.contacts_on",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.topics",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.side",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.squat",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 1108,
+        "mujoco": 1102,
+        "foxglove": 1095,
+        "browser": 1088
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 727,
+          "ranges": {
+            "gazebo": [
+              33,
+              35
+            ],
+            "mujoco": [
+              28,
+              30
+            ],
+            "foxglove": [
+              20,
+              22
+            ],
+            "browser": [
+              13,
+              15
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 585,
+          "ranges": {
+            "gazebo": [
+              470,
+              472
+            ],
+            "mujoco": [
+              465,
+              467
+            ],
+            "foxglove": [
+              457,
+              459
+            ],
+            "browser": [
+              450,
+              452
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 547,
+          "ranges": {
+            "gazebo": [
+              839,
+              841
+            ],
+            "mujoco": [
+              833,
+              835
+            ],
+            "foxglove": [
+              826,
+              828
+            ],
+            "browser": [
+              819,
+              821
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 186.96,
+      "stt_ms": 2120,
+      "cancel_ms": 113,
+      "first_ms": 390,
+      "correction_ms": 390,
+      "speech_to_effect_ms": 2511,
+      "complete_ms": 107052,
+      "batch": 7,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "trial": "open",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": false,
+      "direct_video": false,
+      "recognized_site": false,
+      "site": "numpy",
+      "actions": [],
+      "apps": [],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 629,
+        "mujoco": 623,
+        "foxglove": 615,
+        "browser": 608
+      },
+      "updates": 0,
+      "clips": [],
+      "retry_errors": [
+        "provider_timeout"
+      ],
+      "error": "provider_timeout",
+      "mic_closed": true,
+      "seconds": 107.13,
+      "stt_ms": 2859,
+      "cancel_ms": 211,
+      "batch": 8,
+      "cleanup": true,
+      "method": null
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.side",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.joints_on",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 853,
+        "mujoco": 847,
+        "foxglove": 840,
+        "browser": 832
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 829,
+          "ranges": {
+            "gazebo": [
+              37,
+              39
+            ],
+            "mujoco": [
+              32,
+              34
+            ],
+            "foxglove": [
+              25,
+              27
+            ],
+            "browser": [
+              17,
+              19
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 664,
+          "ranges": {
+            "gazebo": [
+              520,
+              522
+            ],
+            "mujoco": [
+              515,
+              517
+            ],
+            "foxglove": [
+              508,
+              510
+            ],
+            "browser": [
+              500,
+              502
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 144.85,
+      "stt_ms": 2221,
+      "first_ms": 486,
+      "correction_ms": 486,
+      "speech_to_effect_ms": 2706,
+      "complete_ms": 56444,
+      "batch": 8,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "mujoco.side",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.contacts_on",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 275,
+        "mujoco": 269,
+        "foxglove": 262,
+        "browser": 255
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 240,
+          "ranges": {
+            "gazebo": [
+              23,
+              25
+            ],
+            "mujoco": [
+              17,
+              19
+            ],
+            "foxglove": [
+              10,
+              12
+            ],
+            "browser": [
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 247,
+          "ranges": {
+            "gazebo": [
+              103,
+              105
+            ],
+            "mujoco": [
+              97,
+              99
+            ],
+            "foxglove": [
+              90,
+              92
+            ],
+            "browser": [
+              83,
+              85
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 265,
+          "ranges": {
+            "gazebo": [
+              215,
+              217
+            ],
+            "mujoco": [
+              209,
+              211
+            ],
+            "foxglove": [
+              202,
+              204
+            ],
+            "browser": [
+              195,
+              197
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 47.88,
+      "stt_ms": 2333,
+      "first_ms": 438,
+      "correction_ms": 438,
+      "speech_to_effect_ms": 2772,
+      "complete_ms": 29362,
+      "batch": 9,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "open",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": false,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "gazebo.step",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.faster",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.pause",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.reset",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.forward",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.backward",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.loop",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 386,
+        "mujoco": 381,
+        "foxglove": 373,
+        "browser": 365
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 168,
+          "ranges": {
+            "gazebo": [
+              63,
+              64
+            ],
+            "mujoco": [
+              58,
+              59
+            ],
+            "foxglove": [
+              50,
+              51
+            ],
+            "browser": [
+              42,
+              43
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 66.37,
+      "stt_ms": 2740,
+      "cancel_ms": 25,
+      "first_ms": 25292,
+      "correction_ms": 25960,
+      "speech_to_effect_ms": 28700,
+      "complete_ms": 54431,
+      "batch": 10,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "cue",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": false,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "python",
+      "actions": [
+        {
+          "move": "gazebo.reset",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.reset",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 287,
+        "mujoco": 282,
+        "foxglove": 170,
+        "browser": 267
+      },
+      "updates": 0,
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 146,
+          "ranges": {
+            "gazebo": [
+              26,
+              27
+            ],
+            "mujoco": [
+              21,
+              22
+            ],
+            "foxglove": [
+              13,
+              14
+            ],
+            "browser": [
+              6,
+              7
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 197,
+          "ranges": {
+            "gazebo": [
+              177,
+              178
+            ],
+            "mujoco": [
+              172,
+              173
+            ],
+            "foxglove": [
+              165,
+              166
+            ],
+            "browser": [
+              158,
+              159
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "ambiguous_window",
+        "ambiguous_window",
+        "ambiguous_window"
+      ],
+      "error": "ambiguous_window",
+      "mic_closed": true,
+      "seconds": 49.58,
+      "stt_ms": 2630,
+      "cancel_ms": 91,
+      "first_ms": 16660,
+      "correction_ms": 17054,
+      "speech_to_effect_ms": 19684,
+      "batch": 10,
+      "cleanup": true,
+      "method": "native_video",
+      "duplicate": true
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5",
+      "trial": "open",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": false,
+      "direct_video": false,
+      "recognized_site": false,
+      "site": "numpy",
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 140,
+        "mujoco": 131,
+        "foxglove": 101,
+        "browser": 111
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [],
+      "retry_errors": [
+        "stream_stopped",
+        "stream_stopped",
+        "stream_stopped"
+      ],
+      "error": "stream_stopped",
+      "mic_closed": true,
+      "seconds": 32.72,
+      "stt_ms": 12054,
+      "cancel_ms": 37,
+      "batch": 11,
+      "cleanup": true,
+      "method": null
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5:30b",
+      "trial": "cue",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "python",
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        }
+      ],
+      "apps": [
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 293,
+        "mujoco": 287,
+        "foxglove": 60,
+        "browser": 271
+      },
+      "updates": 0,
+      "local_inference": [
+        {
+          "prompt_tokens": 942,
+          "cached_tokens": 3,
+          "frames": 2,
+          "fps": 6,
+          "width": 512,
+          "height": 320,
+          "min_visual_tokens": 396,
+          "visual_tokens": 460,
+          "load_duration_ms": 18.58,
+          "prompt_eval_duration_ms": 25410.8,
+          "eval_duration_ms": 8363.14,
+          "total_duration_ms": 33972.63
+        }
+      ],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 297,
+          "ranges": {
+            "gazebo": [
+              29,
+              30
+            ],
+            "mujoco": [
+              23,
+              24
+            ],
+            "foxglove": [
+              14,
+              15
+            ],
+            "browser": [
+              6,
+              7
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "ambiguous_window",
+        "ambiguous_window",
+        "ambiguous_window"
+      ],
+      "error": "ambiguous_window",
+      "mic_closed": true,
+      "seconds": 51.65,
+      "stt_ms": 2741,
+      "cancel_ms": 279,
+      "first_ms": 313,
+      "correction_ms": 313,
+      "speech_to_effect_ms": 3054,
+      "batch": 11,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "trial": "cue",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.side",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "mujoco.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 846,
+        "mujoco": 841,
+        "foxglove": 834,
+        "browser": 826
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 331,
+          "ranges": {
+            "gazebo": [
+              22,
+              24
+            ],
+            "mujoco": [
+              17,
+              19
+            ],
+            "foxglove": [
+              10,
+              12
+            ],
+            "browser": [
+              2,
+              4
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 223,
+          "ranges": {
+            "gazebo": [
+              287,
+              289
+            ],
+            "mujoco": [
+              282,
+              284
+            ],
+            "foxglove": [
+              274,
+              276
+            ],
+            "browser": [
+              267,
+              269
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 313,
+          "ranges": {
+            "gazebo": [
+              583,
+              585
+            ],
+            "mujoco": [
+              578,
+              580
+            ],
+            "foxglove": [
+              570,
+              572
+            ],
+            "browser": [
+              563,
+              565
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 144.3,
+      "stt_ms": 2565,
+      "cancel_ms": 79,
+      "first_ms": 368,
+      "correction_ms": 368,
+      "speech_to_effect_ms": 2933,
+      "complete_ms": 94401,
+      "batch": 12,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "source_frames": {
+        "gazebo": 877,
+        "mujoco": 872,
+        "foxglove": 865,
+        "browser": 857
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 719,
+          "ranges": {
+            "gazebo": [
+              80,
+              82
+            ],
+            "mujoco": [
+              75,
+              77
+            ],
+            "foxglove": [
+              68,
+              70
+            ],
+            "browser": [
+              60,
+              62
+            ]
+          }
+        },
+        {
+          "frames": 3,
+          "age_ms": 860,
+          "ranges": {
+            "gazebo": [
+              581,
+              583
+            ],
+            "mujoco": [
+              576,
+              578
+            ],
+            "foxglove": [
+              569,
+              571
+            ],
+            "browser": [
+              561,
+              563
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 148.56,
+      "stt_ms": 2964,
+      "cancel_ms": 191,
+      "first_ms": 72965,
+      "correction_ms": 72965,
+      "speech_to_effect_ms": 75929,
+      "complete_ms": 133214,
+      "batch": 13,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "open",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.forward",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 474,
+        "mujoco": 469,
+        "foxglove": 461,
+        "browser": 454
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 160,
+          "ranges": {
+            "gazebo": [
+              62,
+              63
+            ],
+            "mujoco": [
+              57,
+              58
+            ],
+            "foxglove": [
+              49,
+              50
+            ],
+            "browser": [
+              42,
+              43
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 274,
+          "ranges": {
+            "gazebo": [
+              169,
+              170
+            ],
+            "mujoco": [
+              163,
+              164
+            ],
+            "foxglove": [
+              155,
+              156
+            ],
+            "browser": [
+              148,
+              149
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 265,
+          "ranges": {
+            "gazebo": [
+              263,
+              264
+            ],
+            "mujoco": [
+              257,
+              258
+            ],
+            "foxglove": [
+              250,
+              251
+            ],
+            "browser": [
+              243,
+              244
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "missing_requested_app"
+      ],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 81.21,
+      "stt_ms": 3109,
+      "cancel_ms": 75,
+      "first_ms": 17737,
+      "correction_ms": 51003,
+      "speech_to_effect_ms": 54113,
+      "complete_ms": 69033,
+      "batch": 14,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "cue",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "numpy",
+      "actions": [
+        {
+          "move": "gazebo.pause",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.pause",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.step",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.stand",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.forward",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.step",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.stand",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.forward",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 894,
+        "mujoco": 888,
+        "foxglove": 882,
+        "browser": 875
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 106,
+          "ranges": {
+            "gazebo": [
+              23,
+              24
+            ],
+            "mujoco": [
+              18,
+              19
+            ],
+            "foxglove": [
+              11,
+              12
+            ],
+            "browser": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 162,
+          "ranges": {
+            "gazebo": [
+              108,
+              109
+            ],
+            "mujoco": [
+              103,
+              104
+            ],
+            "foxglove": [
+              96,
+              97
+            ],
+            "browser": [
+              89,
+              90
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 106,
+          "ranges": {
+            "gazebo": [
+              375,
+              376
+            ],
+            "mujoco": [
+              370,
+              371
+            ],
+            "foxglove": [
+              363,
+              364
+            ],
+            "browser": [
+              356,
+              357
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 128,
+          "ranges": {
+            "gazebo": [
+              462,
+              463
+            ],
+            "mujoco": [
+              457,
+              458
+            ],
+            "foxglove": [
+              450,
+              451
+            ],
+            "browser": [
+              443,
+              444
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 118,
+          "ranges": {
+            "gazebo": [
+              677,
+              678
+            ],
+            "mujoco": [
+              672,
+              673
+            ],
+            "foxglove": [
+              665,
+              666
+            ],
+            "browser": [
+              659,
+              660
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 150.67,
+      "stt_ms": 2191,
+      "cancel_ms": 157,
+      "first_ms": 14592,
+      "correction_ms": 14592,
+      "speech_to_effect_ms": 16783,
+      "complete_ms": 86953,
+      "batch": 14,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5:30b",
+      "trial": "open",
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.squat",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 525,
+        "mujoco": 519,
+        "foxglove": 512,
+        "browser": 504
+      },
+      "updates": 0,
+      "local_inference": [
+        {
+          "prompt_tokens": 321,
+          "cached_tokens": 3,
+          "frames": 2,
+          "fps": 6,
+          "width": 288,
+          "height": 135,
+          "min_visual_tokens": 80,
+          "visual_tokens": 114,
+          "load_duration_ms": 62.93,
+          "prompt_eval_duration_ms": 7298.99,
+          "eval_duration_ms": 2484.21,
+          "total_duration_ms": 11437.16
+        },
+        {
+          "prompt_tokens": 762,
+          "cached_tokens": 3,
+          "frames": 2,
+          "fps": 6,
+          "width": 512,
+          "height": 240,
+          "min_visual_tokens": 288,
+          "visual_tokens": 346,
+          "load_duration_ms": 3.94,
+          "prompt_eval_duration_ms": 20001.88,
+          "eval_duration_ms": 14609.63,
+          "total_duration_ms": 34865.19
+        }
+      ],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 124,
+          "ranges": {
+            "gazebo": [
+              150,
+              151
+            ],
+            "mujoco": [
+              144,
+              145
+            ],
+            "foxglove": [
+              137,
+              138
+            ],
+            "browser": [
+              129,
+              130
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 176,
+          "ranges": {
+            "gazebo": [
+              228,
+              229
+            ],
+            "mujoco": [
+              222,
+              223
+            ],
+            "foxglove": [
+              215,
+              216
+            ],
+            "browser": [
+              207,
+              208
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 90.06,
+      "stt_ms": 6910,
+      "cancel_ms": 104,
+      "first_ms": 21336,
+      "correction_ms": 21336,
+      "speech_to_effect_ms": 28245,
+      "complete_ms": 71351,
+      "batch": 15,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5:30b",
+      "trial": "cue",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "browser.down",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.side",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "mujoco.top",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.pause",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.up",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 610,
+        "mujoco": 603,
+        "foxglove": 595,
+        "browser": 585
+      },
+      "updates": 0,
+      "local_inference": [
+        {
+          "prompt_tokens": 860,
+          "cached_tokens": 0,
+          "frames": 2,
+          "fps": 6,
+          "width": 512,
+          "height": 240,
+          "min_visual_tokens": 288,
+          "visual_tokens": 346,
+          "load_duration_ms": 17.55,
+          "prompt_eval_duration_ms": 22767.41,
+          "eval_duration_ms": 11083.89,
+          "total_duration_ms": 33962.9
+        },
+        {
+          "prompt_tokens": 802,
+          "cached_tokens": 3,
+          "frames": 2,
+          "fps": 6,
+          "width": 512,
+          "height": 240,
+          "min_visual_tokens": 288,
+          "visual_tokens": 346,
+          "load_duration_ms": 13.81,
+          "prompt_eval_duration_ms": 20819.56,
+          "eval_duration_ms": 14083.57,
+          "total_duration_ms": 35026.1
+        }
+      ],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 251,
+          "ranges": {
+            "gazebo": [
+              28,
+              29
+            ],
+            "mujoco": [
+              21,
+              22
+            ],
+            "foxglove": [
+              13,
+              14
+            ],
+            "browser": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 240,
+          "ranges": {
+            "gazebo": [
+              322,
+              323
+            ],
+            "mujoco": [
+              315,
+              316
+            ],
+            "foxglove": [
+              306,
+              307
+            ],
+            "browser": [
+              298,
+              299
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 104.21,
+      "stt_ms": 4938,
+      "cancel_ms": 322,
+      "first_ms": 406,
+      "correction_ms": 406,
+      "speech_to_effect_ms": 5343,
+      "complete_ms": 49691,
+      "batch": 15,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "open",
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 499,
+        "mujoco": 494,
+        "foxglove": 486,
+        "browser": 479
+      },
+      "packets": {
+        "gazebo": 463,
+        "mujoco": 456,
+        "foxglove": 439,
+        "browser": 430
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 116,
+          "ranges": {
+            "gazebo": [
+              76,
+              77
+            ],
+            "mujoco": [
+              71,
+              72
+            ],
+            "foxglove": [
+              63,
+              64
+            ],
+            "browser": [
+              56,
+              57
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 137,
+          "ranges": {
+            "gazebo": [
+              185,
+              186
+            ],
+            "mujoco": [
+              180,
+              181
+            ],
+            "foxglove": [
+              172,
+              173
+            ],
+            "browser": [
+              164,
+              165
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 156,
+          "ranges": {
+            "gazebo": [
+              296,
+              297
+            ],
+            "mujoco": [
+              291,
+              292
+            ],
+            "foxglove": [
+              283,
+              284
+            ],
+            "browser": [
+              276,
+              277
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 222,
+          "ranges": {
+            "gazebo": [
+              406,
+              407
+            ],
+            "mujoco": [
+              401,
+              402
+            ],
+            "foxglove": [
+              393,
+              394
+            ],
+            "browser": [
+              386,
+              387
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "invalid_native_plan"
+      ],
+      "error": "decision_budget",
+      "mic_closed": true,
+      "seconds": 85.41,
+      "stt_ms": 2824,
+      "cancel_ms": 74,
+      "first_ms": 18198,
+      "correction_ms": 18198,
+      "speech_to_effect_ms": 21022,
+      "batch": 16,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "cue",
+      "ok": false,
+      "microphone": false,
+      "voice_during_work": false,
+      "corrected": false,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "scipy",
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 449,
+        "mujoco": 444,
+        "foxglove": 436,
+        "browser": 430
+      },
+      "packets": {
+        "gazebo": 410,
+        "mujoco": 405,
+        "foxglove": 380,
+        "browser": 375
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 143,
+          "ranges": {
+            "gazebo": [
+              23,
+              24
+            ],
+            "mujoco": [
+              18,
+              19
+            ],
+            "foxglove": [
+              10,
+              11
+            ],
+            "browser": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 81,
+          "ranges": {
+            "gazebo": [
+              106,
+              107
+            ],
+            "mujoco": [
+              101,
+              102
+            ],
+            "foxglove": [
+              93,
+              94
+            ],
+            "browser": [
+              87,
+              88
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 133,
+          "ranges": {
+            "gazebo": [
+              222,
+              223
+            ],
+            "mujoco": [
+              217,
+              218
+            ],
+            "foxglove": [
+              209,
+              210
+            ],
+            "browser": [
+              203,
+              204
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 113,
+          "ranges": {
+            "gazebo": [
+              340,
+              341
+            ],
+            "mujoco": [
+              335,
+              336
+            ],
+            "foxglove": [
+              327,
+              328
+            ],
+            "browser": [
+              321,
+              322
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "invalid_native_plan",
+        "invalid_native_plan",
+        "invalid_native_plan"
+      ],
+      "error": "invalid_native_plan",
+      "mic_closed": false,
+      "seconds": 76.92,
+      "batch": 16,
+      "cleanup": true,
+      "method": null
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5:30b",
+      "trial": "cue",
+      "decision_limit": 5,
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "mujoco.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.play",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "voice_binding"
+        },
+        {
+          "move": "mujoco.side",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.pause",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.down",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 568,
+        "mujoco": 561,
+        "foxglove": 553,
+        "browser": 545
+      },
+      "packets": {
+        "gazebo": 421,
+        "mujoco": 410,
+        "foxglove": 367,
+        "browser": 337
+      },
+      "updates": 0,
+      "local_inference": [
+        {
+          "prompt_tokens": 886,
+          "cached_tokens": 0,
+          "frames": 2,
+          "fps": 6,
+          "width": 512,
+          "height": 240,
+          "min_visual_tokens": 288,
+          "visual_tokens": 346,
+          "load_duration_ms": 11.21,
+          "prompt_eval_duration_ms": 23203.18,
+          "eval_duration_ms": 10142.24,
+          "total_duration_ms": 33524.03
+        },
+        {
+          "prompt_tokens": 825,
+          "cached_tokens": 3,
+          "frames": 2,
+          "fps": 6,
+          "width": 512,
+          "height": 240,
+          "min_visual_tokens": 288,
+          "visual_tokens": 346,
+          "load_duration_ms": 13.09,
+          "prompt_eval_duration_ms": 20814.09,
+          "eval_duration_ms": 11661.4,
+          "total_duration_ms": 32638.34
+        }
+      ],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 152,
+          "ranges": {
+            "gazebo": [
+              27,
+              28
+            ],
+            "mujoco": [
+              21,
+              22
+            ],
+            "foxglove": [
+              13,
+              14
+            ],
+            "browser": [
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 391,
+          "ranges": {
+            "gazebo": [
+              288,
+              289
+            ],
+            "mujoco": [
+              282,
+              283
+            ],
+            "foxglove": [
+              274,
+              275
+            ],
+            "browser": [
+              266,
+              267
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 97.32,
+      "stt_ms": 2441,
+      "cancel_ms": 1583,
+      "first_ms": 464,
+      "correction_ms": 464,
+      "speech_to_effect_ms": 2905,
+      "complete_ms": 47407,
+      "batch": 17,
+      "cleanup": true,
+      "method": "voice_binding"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "open",
+      "decision_limit": 8,
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 419,
+        "mujoco": 413,
+        "foxglove": 406,
+        "browser": 399
+      },
+      "packets": {
+        "gazebo": 381,
+        "mujoco": 369,
+        "foxglove": 357,
+        "browser": 346
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 218,
+          "ranges": {
+            "gazebo": [
+              59,
+              60
+            ],
+            "mujoco": [
+              53,
+              54
+            ],
+            "foxglove": [
+              46,
+              47
+            ],
+            "browser": [
+              39,
+              40
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 112,
+          "ranges": {
+            "gazebo": [
+              165,
+              166
+            ],
+            "mujoco": [
+              159,
+              160
+            ],
+            "foxglove": [
+              152,
+              153
+            ],
+            "browser": [
+              145,
+              146
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 112,
+          "ranges": {
+            "gazebo": [
+              251,
+              252
+            ],
+            "mujoco": [
+              245,
+              246
+            ],
+            "foxglove": [
+              238,
+              239
+            ],
+            "browser": [
+              231,
+              232
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 149,
+          "ranges": {
+            "gazebo": [
+              336,
+              337
+            ],
+            "mujoco": [
+              330,
+              331
+            ],
+            "foxglove": [
+              323,
+              324
+            ],
+            "browser": [
+              316,
+              317
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "missing_requested_app",
+        "missing_requested_app",
+        "missing_requested_app"
+      ],
+      "error": "missing_requested_app",
+      "mic_closed": true,
+      "seconds": 71.81,
+      "stt_ms": 2337,
+      "cancel_ms": 50,
+      "first_ms": 17186,
+      "correction_ms": 17186,
+      "speech_to_effect_ms": 19523,
+      "batch": 18,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "cue",
+      "decision_limit": 8,
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "numpy",
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 757,
+        "mujoco": 752,
+        "foxglove": 744,
+        "browser": 737
+      },
+      "packets": {
+        "gazebo": 686,
+        "mujoco": 686,
+        "foxglove": 630,
+        "browser": 624
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 101,
+          "ranges": {
+            "gazebo": [
+              26,
+              27
+            ],
+            "mujoco": [
+              20,
+              21
+            ],
+            "foxglove": [
+              13,
+              14
+            ],
+            "browser": [
+              6,
+              7
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 255,
+          "ranges": {
+            "gazebo": [
+              112,
+              113
+            ],
+            "mujoco": [
+              106,
+              107
+            ],
+            "foxglove": [
+              99,
+              100
+            ],
+            "browser": [
+              92,
+              93
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 250,
+          "ranges": {
+            "gazebo": [
+              210,
+              211
+            ],
+            "mujoco": [
+              204,
+              205
+            ],
+            "foxglove": [
+              197,
+              198
+            ],
+            "browser": [
+              190,
+              191
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 164,
+          "ranges": {
+            "gazebo": [
+              411,
+              412
+            ],
+            "mujoco": [
+              405,
+              406
+            ],
+            "foxglove": [
+              398,
+              399
+            ],
+            "browser": [
+              391,
+              392
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 153,
+          "ranges": {
+            "gazebo": [
+              497,
+              498
+            ],
+            "mujoco": [
+              491,
+              492
+            ],
+            "foxglove": [
+              483,
+              484
+            ],
+            "browser": [
+              477,
+              478
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 162,
+          "ranges": {
+            "gazebo": [
+              589,
+              590
+            ],
+            "mujoco": [
+              583,
+              584
+            ],
+            "foxglove": [
+              576,
+              577
+            ],
+            "browser": [
+              569,
+              570
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 131,
+          "ranges": {
+            "gazebo": [
+              674,
+              675
+            ],
+            "mujoco": [
+              668,
+              669
+            ],
+            "foxglove": [
+              661,
+              662
+            ],
+            "browser": [
+              654,
+              655
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "missing_requested_app",
+        "missing_requested_app",
+        "missing_requested_app",
+        "missing_requested_app"
+      ],
+      "error": "missing_requested_app",
+      "mic_closed": true,
+      "seconds": 128.31,
+      "stt_ms": 2955,
+      "cancel_ms": 25,
+      "first_ms": 14258,
+      "correction_ms": 14258,
+      "speech_to_effect_ms": 17213,
+      "batch": 18,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "open",
+      "decision_limit": 8,
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "numpy",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.reset",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 674,
+        "mujoco": 669,
+        "foxglove": 661,
+        "browser": 655
+      },
+      "packets": {
+        "gazebo": 629,
+        "mujoco": 621,
+        "foxglove": 594,
+        "browser": 593
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 265,
+          "ranges": {
+            "gazebo": [
+              59,
+              60
+            ],
+            "mujoco": [
+              53,
+              54
+            ],
+            "foxglove": [
+              46,
+              47
+            ],
+            "browser": [
+              39,
+              40
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 168,
+          "ranges": {
+            "gazebo": [
+              157,
+              158
+            ],
+            "mujoco": [
+              152,
+              153
+            ],
+            "foxglove": [
+              144,
+              145
+            ],
+            "browser": [
+              138,
+              139
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 208,
+          "ranges": {
+            "gazebo": [
+              322,
+              323
+            ],
+            "mujoco": [
+              316,
+              317
+            ],
+            "foxglove": [
+              309,
+              310
+            ],
+            "browser": [
+              302,
+              303
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 218,
+          "ranges": {
+            "gazebo": [
+              433,
+              434
+            ],
+            "mujoco": [
+              428,
+              429
+            ],
+            "foxglove": [
+              420,
+              421
+            ],
+            "browser": [
+              414,
+              415
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 280,
+          "ranges": {
+            "gazebo": [
+              522,
+              523
+            ],
+            "mujoco": [
+              517,
+              518
+            ],
+            "foxglove": [
+              510,
+              511
+            ],
+            "browser": [
+              503,
+              504
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 260,
+          "ranges": {
+            "gazebo": [
+              612,
+              613
+            ],
+            "mujoco": [
+              607,
+              608
+            ],
+            "foxglove": [
+              600,
+              601
+            ],
+            "browser": [
+              593,
+              594
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 178,
+          "ranges": {
+            "gazebo": [
+              644,
+              645
+            ],
+            "mujoco": [
+              638,
+              639
+            ],
+            "foxglove": [
+              631,
+              632
+            ],
+            "browser": [
+              624,
+              625
+            ]
+          }
+        }
+      ],
+      "retry_errors": [],
+      "error": "decision_budget",
+      "mic_closed": true,
+      "seconds": 114.41,
+      "stt_ms": 2492,
+      "cancel_ms": 57,
+      "first_ms": 16288,
+      "correction_ms": 16288,
+      "speech_to_effect_ms": 18780,
+      "batch": 19,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "cue",
+      "decision_limit": 8,
+      "ok": false,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": false,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.reset",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 692,
+        "mujoco": 687,
+        "foxglove": 680,
+        "browser": 673
+      },
+      "packets": {
+        "gazebo": 630,
+        "mujoco": 621,
+        "foxglove": 598,
+        "browser": 597
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 126,
+          "ranges": {
+            "gazebo": [
+              23,
+              24
+            ],
+            "mujoco": [
+              18,
+              19
+            ],
+            "foxglove": [
+              11,
+              12
+            ],
+            "browser": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 184,
+          "ranges": {
+            "gazebo": [
+              104,
+              105
+            ],
+            "mujoco": [
+              99,
+              100
+            ],
+            "foxglove": [
+              92,
+              93
+            ],
+            "browser": [
+              85,
+              86
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 130,
+          "ranges": {
+            "gazebo": [
+              207,
+              208
+            ],
+            "mujoco": [
+              202,
+              203
+            ],
+            "foxglove": [
+              195,
+              196
+            ],
+            "browser": [
+              188,
+              189
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 203,
+          "ranges": {
+            "gazebo": [
+              399,
+              400
+            ],
+            "mujoco": [
+              394,
+              395
+            ],
+            "foxglove": [
+              386,
+              387
+            ],
+            "browser": [
+              380,
+              381
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 226,
+          "ranges": {
+            "gazebo": [
+              462,
+              463
+            ],
+            "mujoco": [
+              457,
+              458
+            ],
+            "foxglove": [
+              450,
+              451
+            ],
+            "browser": [
+              443,
+              444
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 97,
+          "ranges": {
+            "gazebo": [
+              557,
+              558
+            ],
+            "mujoco": [
+              552,
+              553
+            ],
+            "foxglove": [
+              545,
+              546
+            ],
+            "browser": [
+              538,
+              539
+            ]
+          }
+        },
+        {
+          "frames": 2,
+          "age_ms": 102,
+          "ranges": {
+            "gazebo": [
+              661,
+              662
+            ],
+            "mujoco": [
+              656,
+              657
+            ],
+            "foxglove": [
+              649,
+              650
+            ],
+            "browser": [
+              642,
+              643
+            ]
+          }
+        }
+      ],
+      "retry_errors": [
+        "scroll_limit"
+      ],
+      "error": "decision_budget",
+      "mic_closed": true,
+      "seconds": 117.27,
+      "stt_ms": 2492,
+      "cancel_ms": 23,
+      "first_ms": 10937,
+      "correction_ms": 10937,
+      "speech_to_effect_ms": 13429,
+      "batch": 19,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "open",
+      "decision_limit": 8,
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "scipy",
+      "actions": [
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "browser.refresh",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.reset",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.play",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 540,
+        "mujoco": 535,
+        "foxglove": 527,
+        "browser": 521
+      },
+      "packets": {
+        "gazebo": 499,
+        "mujoco": 497,
+        "foxglove": 479,
+        "browser": 469
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 236,
+          "ranges": {
+            "gazebo": [
+              56,
+              57
+            ],
+            "mujoco": [
+              51,
+              52
+            ],
+            "foxglove": [
+              43,
+              44
+            ],
+            "browser": [
+              37,
+              38
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 249,
+          "ranges": {
+            "gazebo": [
+              152,
+              153
+            ],
+            "mujoco": [
+              147,
+              148
+            ],
+            "foxglove": [
+              140,
+              141
+            ],
+            "browser": [
+              133,
+              134
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 123,
+          "ranges": {
+            "gazebo": [
+              316,
+              317
+            ],
+            "mujoco": [
+              311,
+              312
+            ],
+            "foxglove": [
+              304,
+              305
+            ],
+            "browser": [
+              297,
+              298
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 133,
+          "ranges": {
+            "gazebo": [
+              412,
+              413
+            ],
+            "mujoco": [
+              407,
+              408
+            ],
+            "foxglove": [
+              400,
+              401
+            ],
+            "browser": [
+              393,
+              394
+            ]
+          },
+          "detail_view": "foxglove"
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 91.99,
+      "stt_ms": 2241,
+      "cancel_ms": 56,
+      "first_ms": 16078,
+      "correction_ms": 16078,
+      "speech_to_effect_ms": 18319,
+      "complete_ms": 80972,
+      "batch": 20,
+      "cleanup": true,
+      "method": "native_video"
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "trial": "cue",
+      "decision_limit": 8,
+      "ok": true,
+      "microphone": true,
+      "voice_during_work": true,
+      "corrected": true,
+      "direct_video": true,
+      "recognized_site": true,
+      "site": "python",
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "revision": 0,
+          "source": "native_video"
+        },
+        {
+          "move": "mujoco.slower",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "gazebo.pause",
+          "revision": 1,
+          "source": "native_video"
+        },
+        {
+          "move": "foxglove.forward",
+          "revision": 1,
+          "source": "native_video"
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "source_frames": {
+        "gazebo": 645,
+        "mujoco": 640,
+        "foxglove": 633,
+        "browser": 627
+      },
+      "packets": {
+        "gazebo": 581,
+        "mujoco": 584,
+        "foxglove": 554,
+        "browser": 561
+      },
+      "updates": 0,
+      "local_inference": [],
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 103,
+          "ranges": {
+            "gazebo": [
+              22,
+              23
+            ],
+            "mujoco": [
+              17,
+              18
+            ],
+            "foxglove": [
+              10,
+              11
+            ],
+            "browser": [
+              4,
+              5
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 245,
+          "ranges": {
+            "gazebo": [
+              103,
+              104
+            ],
+            "mujoco": [
+              98,
+              99
+            ],
+            "foxglove": [
+              91,
+              92
+            ],
+            "browser": [
+              85,
+              86
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 101,
+          "ranges": {
+            "gazebo": [
+              211,
+              212
+            ],
+            "mujoco": [
+              206,
+              207
+            ],
+            "foxglove": [
+              199,
+              200
+            ],
+            "browser": [
+              193,
+              194
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 309,
+          "ranges": {
+            "gazebo": [
+              368,
+              369
+            ],
+            "mujoco": [
+              363,
+              364
+            ],
+            "foxglove": [
+              356,
+              357
+            ],
+            "browser": [
+              350,
+              351
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 87,
+          "ranges": {
+            "gazebo": [
+              433,
+              434
+            ],
+            "mujoco": [
+              428,
+              429
+            ],
+            "foxglove": [
+              421,
+              422
+            ],
+            "browser": [
+              415,
+              416
+            ]
+          },
+          "detail_view": "browser"
+        },
+        {
+          "frames": 2,
+          "age_ms": 76,
+          "ranges": {
+            "gazebo": [
+              526,
+              527
+            ],
+            "mujoco": [
+              521,
+              522
+            ],
+            "foxglove": [
+              514,
+              515
+            ],
+            "browser": [
+              508,
+              509
+            ]
+          },
+          "detail_view": "foxglove"
+        }
+      ],
+      "retry_errors": [
+        "scroll_limit"
+      ],
+      "error": null,
+      "mic_closed": true,
+      "seconds": 109.81,
+      "stt_ms": 2554,
+      "cancel_ms": 76,
+      "first_ms": 11099,
+      "correction_ms": 11099,
+      "speech_to_effect_ms": 13653,
+      "complete_ms": 47000,
+      "batch": 20,
+      "cleanup": true,
+      "method": "native_video"
+    }
+  ],
+  "monitor": [
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "ok": true,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            141,
+            303
+          ],
+          "range": {
+            "gazebo": [
+              7,
+              9
+            ],
+            "mujoco": [
+              1,
+              3
+            ]
+          },
+          "age": 170
+        },
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            833,
+            1663,
+            3551,
+            4334,
+            5555,
+            5718,
+            5889
+          ],
+          "range": {
+            "gazebo": [
+              12,
+              47
+            ],
+            "mujoco": [
+              6,
+              42
+            ]
+          },
+          "age": 271
+        }
+      ],
+      "updates": 0,
+      "preview": 66,
+      "closed": true,
+      "error": null
+    },
+    {
+      "profile": "codex",
+      "model": "gpt-6.3-astra",
+      "ok": true,
+      "video": [
+        {
+          "count": 3,
+          "history": null,
+          "offsets": null,
+          "range": {
+            "gazebo": [
+              8,
+              10
+            ],
+            "mujoco": [
+              1,
+              3
+            ]
+          },
+          "age": 202
+        },
+        {
+          "count": 3,
+          "history": null,
+          "offsets": null,
+          "range": {
+            "gazebo": [
+              93,
+              95
+            ],
+            "mujoco": [
+              86,
+              88
+            ]
+          },
+          "age": 232
+        }
+      ],
+      "updates": 8,
+      "preview": 117,
+      "closed": true,
+      "error": null
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "model": "gemini-helium-xhigh",
+      "ok": false,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            166,
+            344
+          ],
+          "range": {
+            "gazebo": [
+              20,
+              22
+            ],
+            "mujoco": [
+              13,
+              15
+            ]
+          },
+          "age": 730
+        }
+      ],
+      "updates": 0,
+      "preview": 61,
+      "closed": true,
+      "error": "video_timeout"
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "model": "gemini-helium-xhigh",
+      "ok": false,
+      "video": [],
+      "updates": 0,
+      "preview": 0,
+      "closed": true,
+      "error": "video_timeout"
+    },
+    {
+      "profile": "gemini-first",
+      "model": "gemini-4-neon-high",
+      "ok": false,
+      "video": [],
+      "updates": 0,
+      "preview": 1,
+      "closed": true,
+      "error": "stale_video"
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "ok": false,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            156,
+            323
+          ],
+          "range": {
+            "gazebo": [
+              24,
+              26
+            ],
+            "mujoco": [
+              15,
+              17
+            ]
+          },
+          "age": 720
+        }
+      ],
+      "updates": 0,
+      "preview": 30,
+      "closed": true,
+      "error": "stream_stopped"
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "ok": true,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            171,
+            338
+          ],
+          "range": {
+            "gazebo": [
+              7,
+              9
+            ],
+            "mujoco": [
+              1,
+              3
+            ]
+          },
+          "age": 140
+        },
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            504,
+            1493,
+            2920,
+            4043,
+            5422,
+            5600,
+            5757
+          ],
+          "range": {
+            "gazebo": [
+              13,
+              47
+            ],
+            "mujoco": [
+              6,
+              41
+            ]
+          },
+          "age": 197
+        }
+      ],
+      "updates": 0,
+      "preview": 71,
+      "closed": true,
+      "error": null
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "ok": true,
+      "video": [
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            2045,
+            4654,
+            9152,
+            11484,
+            14648,
+            14815,
+            14985
+          ],
+          "range": {
+            "gazebo": [
+              15,
+              105
+            ],
+            "mujoco": [
+              8,
+              98
+            ]
+          },
+          "age": 149
+        },
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            2157,
+            4329,
+            9832,
+            12702,
+            16705,
+            16868,
+            17035
+          ],
+          "range": {
+            "gazebo": [
+              223,
+              325
+            ],
+            "mujoco": [
+              216,
+              319
+            ]
+          },
+          "age": 231
+        }
+      ],
+      "updates": 0,
+      "preview": 413,
+      "closed": true,
+      "error": null
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "ok": true,
+      "video": [
+        {
+          "count": 5,
+          "history": 3,
+          "offsets": [
+            0,
+            5294,
+            10936,
+            17596,
+            17776
+          ],
+          "range": {
+            "gazebo": [
+              51,
+              158
+            ],
+            "mujoco": [
+              46,
+              152
+            ]
+          },
+          "age": 180
+        },
+        {
+          "count": 5,
+          "history": 3,
+          "offsets": [
+            0,
+            3500,
+            6327,
+            15334,
+            15498
+          ],
+          "range": {
+            "gazebo": [
+              288,
+              381
+            ],
+            "mujoco": [
+              282,
+              375
+            ]
+          },
+          "age": 258
+        }
+      ],
+      "updates": 0,
+      "preview": 205,
+      "closed": true,
+      "error": null
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5:30b",
+      "ok": true,
+      "video": [
+        {
+          "count": 2,
+          "history": 0,
+          "offsets": [
+            0,
+            186
+          ],
+          "range": {
+            "gazebo": [
+              6,
+              7
+            ],
+            "mujoco": [
+              1,
+              2
+            ]
+          },
+          "age": 108
+        },
+        {
+          "count": 5,
+          "history": 3,
+          "offsets": [
+            0,
+            7266,
+            10186,
+            13098,
+            13258
+          ],
+          "range": {
+            "gazebo": [
+              733,
+              812
+            ],
+            "mujoco": [
+              727,
+              807
+            ]
+          },
+          "age": 112
+        }
+      ],
+      "updates": 0,
+      "preview": 601,
+      "closed": true,
+      "error": null
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "model": "gemini-helium-xhigh",
+      "ok": true,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            156,
+            313
+          ],
+          "range": {
+            "gazebo": [
+              16,
+              18
+            ],
+            "mujoco": [
+              10,
+              12
+            ]
+          },
+          "age": 700
+        },
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            2831,
+            5663,
+            9166,
+            11835,
+            15996,
+            16164,
+            16334
+          ],
+          "range": {
+            "gazebo": [
+              234,
+              332
+            ],
+            "mujoco": [
+              228,
+              326
+            ]
+          },
+          "age": 789
+        }
+      ],
+      "updates": 0,
+      "preview": 647,
+      "closed": true,
+      "error": null,
+      "repeat": true
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "model": "gemini-helium-xhigh",
+      "ok": true,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            169,
+            338
+          ],
+          "range": {
+            "gazebo": [
+              20,
+              22
+            ],
+            "mujoco": [
+              14,
+              16
+            ]
+          },
+          "age": 549
+        },
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            2098,
+            4499,
+            10936,
+            14432,
+            14829,
+            14995,
+            15166
+          ],
+          "range": {
+            "gazebo": [
+              146,
+              237
+            ],
+            "mujoco": [
+              141,
+              232
+            ]
+          },
+          "age": 687
+        }
+      ],
+      "updates": 0,
+      "preview": 509,
+      "closed": true,
+      "error": null,
+      "repeat": true
+    },
+    {
+      "profile": "gemini-first",
+      "model": "gemini-4-neon-high",
+      "ok": true,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            168,
+            335
+          ],
+          "range": {
+            "gazebo": [
+              16,
+              18
+            ],
+            "mujoco": [
+              11,
+              13
+            ]
+          },
+          "age": 541
+        },
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            2162,
+            5443,
+            9775,
+            12111,
+            15950,
+            16123,
+            16282
+          ],
+          "range": {
+            "gazebo": [
+              185,
+              283
+            ],
+            "mujoco": [
+              180,
+              277
+            ]
+          },
+          "age": 615
+        }
+      ],
+      "updates": 0,
+      "preview": 589,
+      "closed": true,
+      "error": null,
+      "repeat": true
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "ok": false,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            157,
+            322
+          ],
+          "range": {
+            "gazebo": [
+              16,
+              18
+            ],
+            "mujoco": [
+              11,
+              13
+            ]
+          },
+          "age": 660
+        }
+      ],
+      "updates": 0,
+      "preview": 672,
+      "closed": true,
+      "error": "provider_timeout",
+      "repeat": true
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "ok": true,
+      "video": [
+        {
+          "count": 3,
+          "history": 0,
+          "offsets": [
+            0,
+            166,
+            332
+          ],
+          "range": {
+            "gazebo": [
+              18,
+              20
+            ],
+            "mujoco": [
+              11,
+              13
+            ]
+          },
+          "age": 551
+        },
+        {
+          "count": 8,
+          "history": 5,
+          "offsets": [
+            0,
+            1839,
+            4339,
+            10505,
+            13838,
+            15836,
+            16005,
+            16169
+          ],
+          "range": {
+            "gazebo": [
+              171,
+              268
+            ],
+            "mujoco": [
+              164,
+              261
+            ]
+          },
+          "age": 567
+        }
+      ],
+      "updates": 0,
+      "preview": 574,
+      "closed": true,
+      "error": null,
+      "repeat": true,
+      "brief": true
+    }
+  ],
+  "discovery": [
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "ok": false,
+      "domain": null,
+      "actions": [],
+      "clips": [
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove"
+        ],
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove"
+        ],
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove"
+        ]
+      ],
+      "closed": 3,
+      "error": "url_not_approved",
+      "retries": [
+        "url_not_approved",
+        "url_not_approved",
+        "url_not_approved"
+      ],
+      "seconds": 45.64
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "ok": true,
+      "domain": "mujoco.readthedocs.io",
+      "actions": [
+        "gazebo.play",
+        "mujoco.contacts_on",
+        "mujoco.play",
+        "foxglove.topics",
+        "foxglove.play",
+        "browser.open",
+        "mujoco.contacts_on",
+        "browser.down",
+        "gazebo.pause",
+        "mujoco.pause",
+        "browser.down"
+      ],
+      "clips": [
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove"
+        ],
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove",
+          "browser"
+        ],
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove",
+          "browser"
+        ],
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove",
+          "browser"
+        ],
+        [
+          "gazebo",
+          "mujoco",
+          "foxglove",
+          "browser"
+        ]
+      ],
+      "closed": 4,
+      "error": null,
+      "retries": [
+        "foxglove_control_unavailable",
+        "foxglove_control_unavailable"
+      ],
+      "seconds": 95.66
+    }
+  ]
+}

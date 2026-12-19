@@ -188,6 +188,20 @@ class ComposerTests(TestCase):
         with self.assertRaises(ValueError):
             vibe.event(json.dumps(dict(op="warm_muse",model="codex",prompt="extra")))
 
+    def test_continuous_watch_only_in_local_auto_mode_and_no_implicit_mic(self):
+        self.send("watch",text="MuJoCo 관찰만")
+        self.desk.approve.assert_not_called()
+        self.enable_auto()
+        self.send("watch",text="지켜봐")
+        self.desk.approve.assert_not_called()
+        with patch.object(vibe.automatic,"current_window",return_value=None):
+            self.send("watch",text="MuJoCo 관찰만")
+        self.assertEqual(self.desk.running.command.goal,"연속 관찰 MuJoCo 관찰만")
+        self.assertFalse(self.desk.listen_jobs)
+        self.listeners.assert_not_called()
+        with self.assertRaises(ValueError):
+            vibe.event(json.dumps(dict(op="watch",text="MuJoCo",authorize=True)))
+
     def test_auto_approval_is_bound_to_selected_profile(self):
         self.send("auto",model="grok")
         self.assertIsNone(self.panel.session)

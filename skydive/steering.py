@@ -9,7 +9,8 @@ from .hangul import compose
 
 class Turn:
     """Soft cancellation is permanent for this decision, independent of emergency stop."""
-    def __init__(self, stop, number, messages, generation=0):
+    def __init__(self, stop, number, messages, generation=0, voice=False):
+        self.voice = voice
         self.generation = generation
         self.stop = stop
         self.obsolete = Event()
@@ -36,10 +37,35 @@ class Steering:
         self.changed = Condition()
         self.generation = self.revision = self.pending = self.received = self.interruptions = 0
         self.paused = self.closed = self.cancelled = False
+        self.voice = False
         self.messages = []
         self.turn = None
         self.latest = None
         self.samples = 0
+        self.microphone=False
+        self.views = ()
+        self.vision_turns = 0
+        self.live_updates = 0
+        self.cue_label = self.cue_move = ""
+        self.cue_until = 0.
+        self.observation = ""
+
+    def local_microphone(self,enabled):
+        with self.changed:
+            self.microphone=bool(enabled and not self.closed)
+            self.changed.notify_all()
+
+    def visual_state(self, views, turns, updates, *, cue="", move="", until=0., reply=""):
+        """Session-local display state. Never transmitted over the public socket."""
+        with self.changed:
+            if not self.closed:
+                self.views=tuple(views)
+                self.vision_turns=turns
+                self.live_updates=updates
+                self.cue_label=cue
+                self.cue_move=move
+                self.cue_until=until
+                self.observation=reply[:320]
 
     def preview(self, frame):
         with self.changed:
@@ -91,6 +117,7 @@ class Steering:
                 return "full"
             self.messages.append(text)
             self.revision += 1
+            self.voice = voice
             self.received += int(voice)
             return "accepted"
 
@@ -104,7 +131,7 @@ class Steering:
                 self.changed.wait(.05)
             if self.closed or self.stop.is_set():
                 raise ValueError("cancelled")
-            self.turn = Turn(self.stop, self.revision, tuple(self.messages), self.generation)
+            self.turn = Turn(self.stop, self.revision, tuple(self.messages), self.generation, self.voice)
             return self.turn
 
     def commit(self, token):
@@ -143,6 +170,9 @@ class Steering:
     def finish(self):
         with self.changed:
             self.closed = True
+            self.microphone=False
+            self.views=()
+            self.cue_label=self.cue_move=self.observation=""
             self.messages.clear()
             self.latest = None
             self.turn = None

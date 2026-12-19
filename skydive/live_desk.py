@@ -1,5 +1,6 @@
 """Local steering widgets. No IPC method can start a microphone or post speech."""
 from threading import Lock
+from time import monotonic
 
 from . import listening
 from .steering import Steering
@@ -101,7 +102,15 @@ class LiveDesk:
             w,h,data = latest
             self.image.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_bytes(
                 GLib.Bytes.new(data),GdkPixbuf.Colorspace.RGB,False,8,w,h,w*3))
-            self.samples.set_text(f"실시간 미리보기  ·  수신 {count}프레임")
+            if c.views:
+                self.samples.set_text(f"{len(c.views)}개 창 · 미리보기 {count} · 모델 응답 {c.vision_turns} · 추가 전송 {c.live_updates}")
+                if c.cue_label and monotonic()<c.cue_until:
+                    from .bridge import TASKS
+                    self.feedback.set_text(f"‘{c.cue_label}’ → {TASKS.get(c.cue_move,c.cue_move)}")
+                elif c.observation:
+                    self.feedback.set_text(c.observation)
+            else:
+                self.samples.set_text(f"실시간 미리보기  ·  수신 {count}프레임")
         return True
 
     def pause(self, *_):
@@ -165,6 +174,7 @@ class LiveDesk:
         if not reuse:
             listener = listening.Listener(event)
         self.listener = listener
+        c.local_microphone(True)
         self.owner.mic.set_label("듣기 끄기")
         self.owner.mic.get_style_context().add_class("recording")
         if reuse:
@@ -203,6 +213,7 @@ class LiveDesk:
         with self.lock:
             old, self.listener = self.listener, None
             if self.controller:
+                self.controller.local_microphone(False)
                 self.controller.silence(reset=True)
         if old:
             old.stop()

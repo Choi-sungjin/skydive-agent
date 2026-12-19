@@ -69,7 +69,7 @@ private final class BarPanel: NSPanel {
             return true
         }
         // Non-Latin input sources may report a composed letter for a keyboard shortcut.
-        let physical: [UInt16:String] = [0:"a", 35:"p", 6:"z", 7:"x", 8:"c", 9:"v", 12:"q", 13:"w", 2:"d"]
+        let physical: [UInt16:String] = [0:"a", 37:"l", 35:"p", 6:"z", 7:"x", 8:"c", 9:"v", 12:"q", 13:"w", 2:"d"]
         let key = physical[event.keyCode] ?? event.charactersIgnoringModifiers?.lowercased()
         if flags == [.command, .shift], key == "a" {
             if !event.isARepeat { shortcut?("automatic") }
@@ -79,6 +79,10 @@ private final class BarPanel: NSPanel {
         if reviewing {
             if flags == .command && key == "w" { shortcut?("hide") }
             if flags == .command && key == "q" { shortcut?("quit") }
+            return true
+        }
+        if flags == [.command, .shift], key == "l" {
+            if !event.isARepeat { shortcut?("watch") }
             return true
         }
         if flags == [.command, .shift], key == "p" {
@@ -298,14 +302,14 @@ private final class ConsentPage: NSView {
             y += height + 10
         }
         paragraph("\(model) 자동 모드를 켤까요?", amber, 17)
-        paragraph("요청할 때마다 다른 앱의 현재 활성 창 화면과 지시가 선택한 모델에 전송됩니다. 개인정보와 기밀이 유출될 수 있으니 민감한 창은 닫아 주세요.")
-        paragraph("별도 확인 없이 공개 웹사이트로 이동하고 계산기 등 앱을 열거나 새 문서를 만듭니다. 직접 이름을 말한 앱의 창도 공유될 수 있습니다. 모델 사용량이 차감될 수 있습니다.")
+        paragraph("현재 창 또는 요청한 Gazebo Sim·MuJoCo·Foxglove·Chrome 창의 실시간 영상과 지시가 선택한 모델에 전송됩니다. 민감한 창을 닫아 주세요.")
+        paragraph("요청한 여러 창을 함께 보며 공개 웹 탐색과 앱 조작을 실행합니다. 연속 관찰은 반복 호출로 사용량이 늘어납니다. Esc로 중지하세요.")
         if model == "Muse" {
             paragraph("자동 모드에서 ⌘⇧P로 Muse를 미리 준비할 수 있습니다. 약 19GB의 메모리가 필요합니다.", quiet, 12)
         } else if model == "Qwen VL" {
             paragraph("작업 시작을 앞당기기 위해 로컬 모델을 미리 불러옵니다. 메모리 사용량이 늘어납니다.", quiet, 12)
         }
-        paragraph("마이크를 켜면 이 Mac에서 인식한 문장이 새 요청이나 추가 지시로 즉시 전송됩니다.", amber)
+        paragraph("마이크를 켜면 인식한 문장을 즉시 전달합니다. 지정한 음성 신호는 모델이 준비한 동작을 바로 실행할 수 있습니다.", amber)
         paragraph("이 세션의 선택한 모델에만 적용됩니다. 모델 변경, 중지 또는 종료 시 해제됩니다.", quiet, 12)
         let back = Chip("자동 모드 취소  Esc", target, cancel)
         back.style("xmark", "수동 유지", fill: shade)
@@ -358,6 +362,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let answerTitle = NSTextField(labelWithString: "응답")
     private lazy var model = Chip("모델 선택", self, #selector(chooseModel))
     private lazy var automatic = Chip("자동 모드  ⌘⇧A", self, #selector(toggleAutomatic))
+    private lazy var watch = Chip("연속 관찰 시작  ⌘⇧L  ·  지시한 창의 영상을 반복해서 보냅니다", self, #selector(startWatching))
+    private lazy var watchItem = NSMenuItem(title: "이 지시로 연속 관찰 시작", action: #selector(startWatching),
+                                           keyEquivalent: "l")
     private lazy var warmItem = NSMenuItem(title: "Muse 미리 준비 · 메모리 약 19GB",
                                           action: #selector(warmMuse), keyEquivalent: "p")
     private lazy var autoItem = NSMenuItem(title: "자동 모드 켜기", action: #selector(toggleAutomatic),
@@ -399,6 +406,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             switch key {
             case "automatic": self.toggleAutomatic()
             case "warm": self.warmMuse()
+            case "watch": self.startWatching()
             case "mic": self.mic()
             case "hide": self.hide()
             case "quit": self.shutdown(notify: true)
@@ -408,7 +416,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         configure(typing, text: input, editing: true)
         configure(reading, text: answer, editing: false)
         input.setAccessibilityLabel("Skydive 명령 입력")
-        input.toolTip = "Enter 보내기  ·  ⇧↩ 줄바꿈  ·  ⌥↩ 화면 작업  ·  ⌘D 음성 입력  ·  ⌘⇧A 자동 모드"
+        input.toolTip = "Enter 보내기  ·  ⇧↩ 줄바꿈  ·  ⌥↩ 화면 작업  ·  ⌘D 음성 입력  ·  ⌘⇧A 자동 모드  ·  ⌘⇧L 연속 관찰"
         answer.setAccessibilityLabel("응답 내용")
         input.submit = { [weak self] in self?.send() }
         input.screen = { [weak self] in self?.startScreen() }
@@ -430,7 +438,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             label.maximumNumberOfLines = 1
             label.isSelectable = false
         }
-        for view in [typing, reading, status, summary, answerTitle, model, automatic, screen, details, voice,
+        for view in [typing, reading, status, summary, answerTitle, model, automatic, screen, watch, details, voice,
                      submit, stop, fold, dismiss, reopen, expand, copy] as [NSView] {
             surface.addSubview(view)
         }
@@ -442,6 +450,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         autoItem.keyEquivalentModifierMask = [.command, .shift]
         autoItem.target = self
         menu.addItem(autoItem)
+        watchItem.keyEquivalentModifierMask = [.command, .shift]
+        watchItem.target = self
+        menu.addItem(watchItem)
         warmItem.keyEquivalentModifierMask = [.command, .shift]
         warmItem.target = self
         menu.addItem(warmItem)
@@ -567,6 +578,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !panel.frame.equalTo(frame) { panel.setFrame(frame, display: true) }
         for view in [status, summary, model, fold] as [NSView] { view.isHidden = small }
         for view in [reading, answerTitle, copy] as [NSView] { view.isHidden = !open }
+        watch.isHidden = small || !state.automaticOn || working || width < 540
         screen.isHidden = false
         submit.isHidden = false
         dismiss.isHidden = false
@@ -606,7 +618,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             stop.frame = NSRect(x: right - 61, y: 65, width: 56, height: 27)
             let end = right - (working ? 66 : 5)
             let hasAnswer = !state.answer.isEmpty
-            let start = screen.frame.maxX + 11
+            let shortWatch = width < 640
+            watch.frame = NSRect(x: screen.frame.maxX + 6, y: 65, width: shortWatch ? 32 : 91, height: 27)
+            watch.style("eye", shortWatch ? "" : "연속 관찰", tint: mint, fill: mint.withAlphaComponent(0.10), size: 12)
+            let start = (watch.isHidden ? screen.frame.maxX : watch.frame.maxX) + 10
             let textWidth = max(0, end - start - (hasAnswer ? 28 : 1))
             status.frame = NSRect(x: start, y: hasAnswer ? 65 : 71, width: textWidth, height: 15)
             summary.frame = NSRect(x: start, y: 79, width: textWidth, height: 15)
@@ -639,6 +654,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         warmItem.isEnabled = enabled && !active && !changing && !state.listening && !state.busy
             && !state.status.contains("준비 중")
         let canSubmit = !changing && state.armed && (!state.listening || active) && (!state.busy || active)
+        watchItem.isEnabled = enabled && canSubmit && !active && !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        watch.isEnabled = watchItem.isEnabled
+        watch.alphaValue = watch.isEnabled ? 1 : 0.65
         submit.isEnabled = canSubmit && !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         submit.style("arrow.up", tint: ink, fill: mint, size: 16, round: surface.compact ? 15 : 18.5)
         submit.toolTip = active ? "추가 지시 보내기  ↩" : enabled ? "자동으로 요청 보내기  ↩" : "보내기  ↩"
@@ -694,6 +712,12 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         reopen.toolTip = state.answer.isEmpty ? state.modelName + " · 모델 선택 및 상세 창" : "응답과 작업 도구 열기"
         updateButtons()
         layout()
+    }
+
+    @objc private func startWatching() {
+        guard state.automaticOn, panel.isVisible, watch.isEnabled, !input.hasMarkedText() else { return }
+        submitted = input.string
+        emit("watch", text: input.string)
     }
 
     @objc private func warmMuse() {
