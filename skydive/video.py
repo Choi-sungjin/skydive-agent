@@ -26,8 +26,16 @@ def availability():
 class WindowVideo:
     """One producer with a bounded three-second history, even if inference lags."""
 
-    def __init__(self, app):
+    def __init__(self, app, *, browser_pid=None, document=None):
         self.app = app
+        if app == "browser":
+            if type(browser_pid) is not int or browser_pid < 2:
+                raise ValueError("missing_owned_browser")
+            self.selector = ["--watch-browser", str(browser_pid)]
+        elif document is not None:
+            self.selector = ["--watch-document", app, document]
+        else:
+            self.selector = ["--watch", app]
         self.samples = deque(maxlen=FRAMES)
         self.changed = Condition()
         self.done = Event()
@@ -42,7 +50,7 @@ class WindowVideo:
             raise RuntimeError(info.get("error") or "screen_permission_required")
         if (info["width"], info["height"], info["fps"], info["format"]) != (W, H, FPS, "BGRA"):
             raise RuntimeError("stream_format_changed")
-        self.proc = subprocess.Popen([STREAM, "--watch", self.app], stdout=subprocess.PIPE,
+        self.proc = subprocess.Popen([STREAM, *self.selector], stdout=subprocess.PIPE,
                                      stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
         self.reader = Thread(target=self._read, daemon=True)
         self.reader.start()
@@ -114,13 +122,17 @@ class WindowVideo:
             self.changed.notify_all()
 
 
-def describe(frames, question=PROMPT):
+def load_model():
     global _model
     with _inference:
         if _model is None:
             from .video_model import VideoModel
             _model = VideoModel()
-        return _model.describe(frames, float(FPS), question or PROMPT)
+        return _model
+
+
+def describe(frames, question=PROMPT):
+    return load_model().describe(frames, float(FPS), question or PROMPT)
 
 
 def observe(app, question, cancelled, publish=None):

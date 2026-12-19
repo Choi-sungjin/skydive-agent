@@ -16,6 +16,9 @@ from .inbox import LABEL
 from .identity import badge, color
 
 HOME = "https://skydive.invalid/"
+WORKBENCH = HOME + "workbench"
+SEQUENCE = HOME + "sequence"
+_LOCAL = {HOME, WORKBENCH, SEQUENCE}
 CHROME = ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
           "/Applications/Chromium.app/Contents/MacOS/Chromium",
           "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome-stable")
@@ -60,6 +63,102 @@ document.querySelector('#check').onclick=()=>{
 document.querySelector('#clear').onclick=()=>{
   field.value=''; result.textContent=''; document.title='Skydive · 브라우저 연습';
 };
+</script></html>"""
+
+
+# A disposable *local* visual exercise. The random target exists only in the
+# page's private closure. No element, URL, accessibility label or title holds
+# the answer. The canvas stays legible while its activity bar moves.
+_EXERCISE = """<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Skydive · Workbench</title>
+<style>
+body {margin:0; min-height:100vh; background:#edf4fa; color:#14233a; font:17px system-ui;
+      display:grid; place-items:center}
+main {background:white; width:min(94vw,152vh); border:1px solid #d2e0ec; border-radius:24px;
+      box-shadow:0 14px 45px #1535570f; overflow:hidden}
+header,footer {display:flex; align-items:center; justify-content:space-between; gap:14px;
+               padding:22px 4vw; flex-wrap:wrap}
+header {font-size:22px; font-weight:bold; color:#1c3558}
+small {font-size:15px; color:#087362}
+footer {justify-content:center; padding:26px; background:#f8fbfe}
+input, button {font:600 18px system-ui; border:1px solid #bbc9d9; border-radius:12px;
+               padding:12px 24px; background:white; color:#182e4d}
+input {width:120px; text-align:center; letter-spacing:.25em}
+button {cursor:pointer} #verify {background:#085d53; color:white; border-color:transparent}
+button:disabled {opacity:.5; cursor:default}
+output {font-size:16px; font-weight:600; color:#9b4728}
+</style>
+<main>
+  <header>Skydive · Workbench <small>Local exercise</small></header>
+  <div id="display" aria-hidden="true"></div>
+  <footer>
+    <label for="entry">Entry</label>
+    <input id="entry" type="text" autocomplete="off" maxlength="4" inputmode="numeric">
+    <button id="verify">Verify</button><button id="reset">Reset</button>
+    <output></output>
+  </footer>
+</main>
+<script>
+(() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1440; canvas.height = 510; canvas.style.cssText='display:block;width:100%';
+  document.getElementById('display').attachShadow({mode:'closed'}).append(canvas);
+  const ctx = canvas.getContext('2d');
+  const field = document.getElementById('entry'), verify = document.getElementById('verify');
+  const reset = document.getElementById('reset'), message = document.querySelector('output');
+  const choose = limit => {
+    let value;
+    do {value = crypto.getRandomValues(new Uint16Array(1))[0]}
+    while (value >= Math.floor(65536 / limit) * limit);
+    return value % limit;
+  };
+  const temporal = location.pathname === '/sequence';
+  let target, entry = '', verified = false;
+  if (temporal) {
+    const first = String(10 + choose(90));
+    let second;
+    do {second = String(10 + choose(90))} while (second === first);
+    target = first + second;
+    document.querySelector('header small').textContent = 'Local exercise · A then B';
+  } else {
+    target = String(1000 + choose(9000));
+  }
+  const draw = t => {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = verified ? '#045547' : '#111723';
+    ctx.font = verified ? 'bold 248px Arial' : 'bold 452px Arial';
+    ctx.textAlign = 'center';
+    const first = Math.floor(t / 1250) % 2 === 0;
+    const visible = temporal ? (first ? 'A ' + target.slice(0,2) : 'B ' + target.slice(2)) : target;
+    ctx.fillText(verified ? 'VERIFIED' : visible,720,395,1340);
+    ctx.fillStyle = verified ? '#047668' : '#2768c7';
+    ctx.fillRect((Math.sin(t/650)+1)*600,498,240,10);
+    requestAnimationFrame(draw);
+  };
+  draw(0);
+  field.oninput = () => {
+    entry = Array.from(field.value, (c,i) => c === '•' ? entry[i] || '' : c).join('');
+    field.value = '•'.repeat(entry.length);
+  };
+  verify.onclick = () => {
+    if (verified) return;
+    verified = entry === target;
+    if (verified) {
+      document.title = 'Skydive · Verified';
+      target = entry = field.value = message.textContent = '';
+      field.disabled = verify.disabled = reset.disabled = true;
+    } else {
+      document.title = 'Skydive · Try again';
+      message.textContent = 'Reset to retry';
+    }
+  };
+  reset.onclick = () => {
+    entry = field.value = message.textContent = '';
+    document.title = 'Skydive · Workbench';
+    field.focus();
+  };
+})();
 </script></html>"""
 
 
@@ -115,8 +214,8 @@ def _fetch(url):
             conn.close()
 
 
-# Only names of actionable controls leave Chromium. Never read field contents
-# into Python. The fixed script accepts no client selectors or executable text.
+# Inspection returns controls without field contents. The fixed scripts accept
+# no client selectors or executable text.
 _CONTROLS = r"""() => {
   const result = [], nodes = document.querySelectorAll('button,a[href],input,textarea');
   const clean = s => (s || '').replace(/[\s\p{C}]+/gu,' ').trim().slice(0,96);
@@ -147,6 +246,43 @@ _CONTROLS = r"""() => {
     if (label && href.length<=2048) result.push({pos:i,role,label,href});
   }
   return {title:clean(document.title), rows:result};
+}"""
+
+
+# Keep the public reading surface separate from control discovery and the
+# private exercises. In particular, do not include any text from form widgets.
+_PAGE_TEXT = r"""() => {
+  const clean = (s,n) => Array.from(s.replace(/[\s\p{C}]+/gu,' ').trim()).slice(0,n).join('');
+  const excluded = 'form,input,textarea,select,button,label,output,script,style,noscript,template,' +
+    '[contenteditable],[role=textbox],[role=searchbox],[hidden],[inert],[aria-hidden=true]';
+  function visible(root,n) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let text = '';
+    for (let i=0; i<128 && text.length<2*n && walker.nextNode(); i++) {
+      const node = walker.currentNode, el = node.parentElement;
+      if (el.closest(excluded) ||
+          !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width<=1 || rect.height<=1 || rect.right<=0 || rect.bottom<=0) continue;
+      text += node.data.slice(0,2*n);
+    }
+    return clean(text,n);
+  }
+  function collect(selector,n,limit) {
+    const result = [], nodes = document.querySelectorAll(selector);
+    for (let i=0; i<Math.min(128,nodes.length) && result.length<limit; i++) {
+      const node = nodes[i], label = visible(node,n);
+      if (!label) continue;
+      if (node.tagName==='A') {
+        if (node.href.length<=512 && !node.hasAttribute('download'))
+          result.push({label, url:node.href});
+      } else result.push(label);
+    }
+    return result;
+  }
+  return {title:clean(document.title.slice(0,512),160),
+          heading:collect('h1',180,1)[0] || collect('h2',180,1)[0] || '',
+          paragraphs:collect('p',440,8), links:collect('a[href]',96,40)};
 }"""
 
 
@@ -206,6 +342,60 @@ class Browser:
     def active(self):
         return self._page is not None and not self._page.is_closed()
 
+    def process_id(self) -> int:
+        """Only identify the browser launched here. Never search the user's apps."""
+        if self._owner is not current_thread() or not self.active:
+            return 0
+        try:
+            session = self._browser.new_browser_cdp_session()
+            try:
+                processes = session.send("SystemInfo.getProcessInfo")["processInfo"]
+                pids = [p["id"] for p in processes if p["type"] == "browser"]
+                if len(pids) == 1 and type(pids[0]) is int and pids[0] > 1:
+                    return pids[0]
+            finally:
+                session.detach()
+        except Exception:
+            pass
+        return 0
+
+    def bring_front(self) -> bool:
+        if self._owner is not current_thread() or not self.active:
+            return False
+        try:
+            self._page.bring_to_front()
+            return self._page.evaluate("document.visibilityState === 'visible'")
+        except Exception:
+            return False
+
+    def link_to(self, url):
+        """Bind an already approved destination to a visible link in the current revision."""
+        if self._owner is not current_thread() or not self.active or not self._view or not public_url(url):
+            return None
+        if not public_url(self._view["url"]) or self._view["url"] == url:
+            return None
+        for index, row in enumerate(self._view["rows"], 1):
+            if row["role"] == "link" and row["href"] == url:
+                return dict(index=index, snapshot=self._snapshot)
+        return None
+
+    def read_page(self) -> dict:
+        """Return bounded, untrusted public-page text. Never dispatch its contents."""
+        if self._owner is not current_thread() or not self.active or not self._view:
+            return {"ok": False, "error": "browser_unavailable"}
+        try:
+            url = self._page.url
+            if not public_url(url) or self._view["url"] != url:
+                return {"ok": False, "error": "public_page_required"}
+            data = self._page.evaluate(_PAGE_TEXT)
+            if self._page.url != url:
+                return {"ok": False, "error": "stale_snapshot"}
+            links = [link for link in data["links"] if public_url(link["url"])]
+            return dict(ok=True, title=data["title"], url=url, heading=data["heading"],
+                        paragraphs=data["paragraphs"], links=links[:16])
+        except Exception:
+            return {"ok": False, "error": "page_unavailable"}
+
     def _start(self):
         from playwright.sync_api import sync_playwright
 
@@ -233,8 +423,9 @@ class Browser:
         self._allowed = None
         if req.url.split("#")[0] != approved.split("#")[0]:
             return route.abort()
-        if req.url == HOME:
-            return route.fulfill(content_type="text/html; charset=utf-8", body=DEMO)
+        if req.url in _LOCAL:
+            return route.fulfill(content_type="text/html; charset=utf-8",
+                                 body=DEMO if req.url == HOME else _EXERCISE)
         try:
             body = _fetch(req.url)
         except Exception:
@@ -258,7 +449,7 @@ class Browser:
         self._view = self._allowed = None
 
     def _read(self):
-        if self._page.url != HOME and not public_url(self._page.url):
+        if self._page.url not in _LOCAL and not public_url(self._page.url):
             raise ValueError("outside the approved browser session")
         view = self._page.evaluate(_CONTROLS)
         view["url"] = self._page.url
@@ -287,7 +478,7 @@ class Browser:
         self._page.goto(url, wait_until="domcontentloaded")
 
     def _move(self, agent, control=None):
-        if self._page.url != HOME and not public_url(self._page.url):
+        if self._page.url not in _LOCAL and not public_url(self._page.url):
             raise ValueError("outside the approved browser session")
         if control is not None:
             control.scroll_into_view_if_needed()
@@ -302,6 +493,13 @@ class Browser:
         self._page.evaluate("window[Symbol.for('skydive.pointer')].tracking = false")
 
     def perform(self, action, text="", index=None, snapshot="", agent="worker"):
+        return self._perform(action, text, index, snapshot, agent, HOME)
+
+    def open_workbench(self, agent="worker", *, temporal=False):
+        """Open a fresh local visual exercise; no target value crosses this API."""
+        return self._perform("open", "", None, "", agent, SEQUENCE if temporal else WORKBENCH)
+
+    def _perform(self, action, text, index, snapshot, agent, local_page):
         if self._owner and self._owner is not current_thread():
             return dict(ok=False, app="browser", action=action, running=False, snapshot="",
                         elements=[], error="wrong_thread")
@@ -319,7 +517,7 @@ class Browser:
                 if not self.active:
                     self.close()
                     self._start()
-                self._navigate(text or HOME)
+                self._navigate(text or local_page)
             elif not self.active:
                 return self._reply(action, "browser_closed")
             elif action == "back":
@@ -330,7 +528,7 @@ class Browser:
                     history.detach()
                 pos = data["currentIndex"] - 1
                 previous = data["entries"][pos]["url"] if pos >= 0 else ""
-                if previous != HOME and not public_url(previous):
+                if previous not in _LOCAL and not public_url(previous):
                     return self._reply(action, "no_history")
                 self._allowed = previous
                 self._page.go_back(wait_until="domcontentloaded")
@@ -353,7 +551,8 @@ class Browser:
                     return self._reply(action, "stale_snapshot")
                 if action == "type":
                     control.fill(text)
-                    if not control.evaluate("(e,t) => e.value === t", text):
+                    expected = "•" * len(text) if self._page.url in (WORKBENCH, SEQUENCE) else text
+                    if not control.evaluate("(e,t) => e.value === t", expected):
                         return self._reply(action, "input_not_verified")
                 else:
                     self._allowed = row["href"] or None

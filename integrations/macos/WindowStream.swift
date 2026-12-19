@@ -49,7 +49,39 @@ private struct Block: Error {
     init(_ name: String) { self.name = name }
 }
 
-private func mainBounds(_ pid: pid_t) -> CGRect? {
+// The browser PID must come from the caller's own Playwright driver. A PID
+// alone, a matching name, or a user's default Chrome installation is insufficient.
+private func processParent(_ pid: pid_t) -> pid_t? {
+    var info = proc_bsdinfo()
+    let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+    guard pid > 1, proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
+          info.pbi_uid == getuid(), info.pbi_ppid > 1 else { return nil }
+    return pid_t(exactly: info.pbi_ppid)
+}
+
+private func browser(_ pid: pid_t) throws -> NSRunningApplication {
+    var path = [CChar](repeating: 0, count: 4096)
+    guard let driver = processParent(pid), processParent(driver) == getppid(),
+          proc_pidpath(driver, &path, UInt32(path.count)) > 0,
+          String(cString: path).hasSuffix("/playwright/driver/node"),
+          let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+          let url = app.bundleURL, let id = app.bundleIdentifier,
+          Bundle(url: url)?.bundleIdentifier == id, let executable = app.executableURL,
+          executable.path == url.appendingPathComponent("Contents/MacOS/" +
+              url.deletingPathExtension().lastPathComponent).path
+    else { throw Block("browser_not_owned") }
+    let installed = (url.path == "/Applications/Google Chrome.app" && id == "com.google.Chrome") ||
+        (url.path == "/Applications/Chromium.app" && id == "org.chromium.Chromium")
+    let cache = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Caches/ms-playwright").path + "/chromium-"
+    let bundled = url.resolvingSymlinksInPath().path.hasPrefix(cache) &&
+        ((url.lastPathComponent == "Chromium.app" && id == "org.chromium.Chromium") ||
+         (url.lastPathComponent == "Google Chrome for Testing.app" && id == "com.google.Chrome.forTesting"))
+    guard installed || bundled else { throw Block("browser_binary_invalid") }
+    return app
+}
+
+private func mainBounds(_ pid: pid_t, document: String? = nil) -> CGRect? {
     guard AXIsProcessTrusted() else { return nil }
     let app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, 0.3)
@@ -58,6 +90,19 @@ private func mainBounds(_ pid: pid_t) -> CGRect? {
           let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
     let window = raw as! AXUIElement
     AXUIElementSetMessagingTimeout(window, 0.3)
+    if let document {
+        var data: CFTypeRef?
+        let missions = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/share/skydive-agent/missions")
+        guard AXUIElementCopyAttributeValue(window, kAXDocumentAttribute as CFString, &data) == .success,
+              let name = data as? String, let url = URL(string: name), url.isFileURL,
+              url.path == url.resolvingSymlinksInPath().path,
+              url.lastPathComponent == document,
+              url.deletingLastPathComponent().lastPathComponent
+                .range(of: #"^[a-f0-9]{16}\z"#, options: .regularExpression) != nil,
+              url.deletingLastPathComponent().deletingLastPathComponent().path == missions.path
+        else { return nil }
+    }
     var position: CFTypeRef?, size: CFTypeRef?
     var origin = CGPoint.zero, dimensions = CGSize.zero
     guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &position) == .success,
@@ -69,35 +114,70 @@ private func mainBounds(_ pid: pid_t) -> CGRect? {
     return CGRect(origin: origin, size: dimensions)
 }
 
-private func target(_ alias: String) async throws -> SCWindow {
+private func native(_ alias: String) throws -> NSRunningApplication {
     guard let (path, id) = apps[alias] else { throw Block("unsupported_app") }
     let matches = NSRunningApplication.runningApplications(withBundleIdentifier: id)
         .filter { !$0.isTerminated }
     guard let app = matches.first else { throw Block("not_running") }
     guard matches.count == 1, app.processIdentifier > 0, app.bundleURL?.path == path,
           Bundle(path: path)?.bundleIdentifier == id else { throw Block("process_invalid") }
+    return app
+}
+
+private func target(_ arguments: [String]) async throws -> (SCWindow, String?) {
+    let app: NSRunningApplication
+    var document: String?
+    let mode = arguments.first
+    if mode == "--watch", arguments.count == 2 {
+        app = try native(arguments[1])
+    } else if mode == "--watch-browser", arguments.count == 2, let pid = pid_t(arguments[1]) {
+        app = try browser(pid)
+    } else if mode == "--watch-document", arguments.count == 3,
+              let ext = ["preview": "pdf", "editor": "txt"][arguments[1]],
+              arguments[2].range(of: #"^Skydive-[A-Za-z0-9]{8}\."# + ext + #"\z"#,
+                                 options: .regularExpression) != nil {
+        app = try native(arguments[1])
+        document = arguments[2]
+    } else {
+        throw Block("invalid_input")
+    }
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
     let windows = content.windows.filter {
         $0.owningApplication?.processID == app.processIdentifier &&
-        $0.owningApplication?.bundleIdentifier == id && $0.isOnScreen &&
+        $0.owningApplication?.bundleIdentifier == app.bundleIdentifier && $0.isOnScreen &&
         $0.windowLayer == 0 && !$0.frame.isEmpty
     }
     guard !app.isHidden, !app.isTerminated, !windows.isEmpty else { throw Block("window_unavailable") }
     // With multiple visible windows, require an unambiguous AX main window.
     let selected: [SCWindow]
-    if windows.count > 1, let bounds = mainBounds(app.processIdentifier) {
+    if mode == "--watch-browser" {
+        selected = windows.filter {
+            guard $0.frame.width >= 240 && $0.frame.height >= 140 else { return false }
+            if #available(macOS 13.1, *) { return $0.isActive }
+            return true
+        }
+    } else if let document {
+        guard let bounds = mainBounds(app.processIdentifier, document: document)
+        else { throw Block("document_not_matched") }
+        selected = windows.filter { $0.frame.integral == bounds.integral }
+    } else if windows.count > 1, let bounds = mainBounds(app.processIdentifier) {
         selected = windows.filter { $0.frame.integral == bounds.integral }
     } else {
         selected = windows
     }
     guard selected.count == 1 else { throw Block("ambiguous_window") }
-    return selected[0]
+    return (selected[0], document)
 }
 
-private func stillVisible(_ window: SCWindow) -> Bool {
+private func stillVisible(_ window: SCWindow, document: String?) -> Bool {
     guard let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.windowID)
             as? [[String: Any]], let current = info.first,
           let pid = window.owningApplication?.processID else { return false }
+    // Fail closed if tabs switch in a previously selected document window.
+    if let document {
+        guard let bounds = mainBounds(pid, document: document),
+              bounds.integral == window.frame.integral else { return false }
+    }
     return current[kCGWindowOwnerPID as String] as? pid_t == pid &&
         current[kCGWindowIsOnscreen as String] as? Bool == true
 }
@@ -132,6 +212,13 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
               let raw = info.first?[.status] as? Int, let status = SCFrameStatus(rawValue: raw) else { return }
         switch status {
         case .idle: return
+        case .blank, .suspended:
+            // The content has become unavailable. Do not replay old pixels
+            // while waiting for a fresh sample from the original window.
+            lock.lock()
+            latest = nil
+            lock.unlock()
+            return
         case .started, .complete: break
         default: stop(); return
         }
@@ -156,12 +243,12 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 }
 
-private func watch(_ alias: String) async throws {
+private func watch(_ arguments: [String]) async throws {
     // Refuse accidental terminal display, files or network sockets.
     var info = stat()
     guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFIFO
     else { throw Block("pipe_required") }
-    let selected = try await target(alias)
+    let (selected, document) = try await target(arguments)
     let filter = SCContentFilter(desktopIndependentWindow: selected)
     let config = SCStreamConfiguration()
     config.width = width
@@ -187,13 +274,14 @@ private func watch(_ alias: String) async throws {
     try await stream.startCapture()
     do {
         var tick = DispatchTime.now().uptimeNanoseconds
-        let deadline = tick + 4_000_000_000
+        var deadline = tick + 4_000_000_000
         let step = UInt64(1_000_000_000 / fps)
         while true {
-            guard stillVisible(selected) else { throw Block("window_unavailable") }
+            guard stillVisible(selected, document: document) else { throw Block("window_unavailable") }
             if let frame = try frames.read() {
                 // Hold the latest complete frame at 4 fps when the window is idle.
                 try FileHandle.standardOutput.write(contentsOf: frame)
+                deadline = DispatchTime.now().uptimeNanoseconds + 4_000_000_000
             } else if tick >= deadline {
                 throw Block("no_video")
             }
@@ -208,14 +296,13 @@ private func watch(_ alias: String) async throws {
 }
 
 if probe { report(CGPreflightScreenCaptureAccess() ? nil : "screen_recording_permission_required") }
-guard CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--watch" else { report("invalid_input") }
 guard CGPreflightScreenCaptureAccess() else { report("screen_recording_permission_required") }
 // Establish the window-server connection on the main thread before SCStream
 // dispatches work to a background queue. No windows, dock icon or activation.
 NSApplication.shared.setActivationPolicy(.prohibited)
 signal(SIGPIPE, SIG_IGN)
 do {
-    try await watch(CommandLine.arguments[2])
+    try await watch(Array(CommandLine.arguments.dropFirst()))
 } catch let blocked as Block {
     report(blocked.name)
 } catch {

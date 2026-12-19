@@ -1,4 +1,4 @@
-"""Set SKYDIVE_BROWSER_LIVE=1 for the headed browser and public HTTPS checks."""
+"""Set SKYDIVE_BROWSER_LIVE=1 for headed Chrome, example.com and www.python.org."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -27,6 +27,10 @@ class BrowserPolicyTests(TestCase):
         self.assertEqual(browser.perform("open", agent="<script>")["error"], "invalid_agent")
         self.assertFalse(browser.perform("inspect")["running"])
         self.assertFalse(browser.perform("close")["running"])
+        self.assertEqual(browser.process_id(), 0)
+        self.assertFalse(browser.bring_front())
+        self.assertFalse(browser.read_page()["ok"])
+        self.assertFalse(public_url("https://skydive.invalid/sequence"))
 
     def test_one_private_dns_result_blocks_the_entire_request(self):
         for ip in ("127.0.0.1", "10.0.0.10", "169.254.169.254", "224.0.0.1", "::1", "fc00::1"):
@@ -38,7 +42,7 @@ class BrowserPolicyTests(TestCase):
                 connect.assert_not_called()
 
 
-@skipUnless(os.environ.get("SKYDIVE_BROWSER_LIVE") == "1", "Opt in to headed Chrome + example.com")
+@skipUnless(os.environ.get("SKYDIVE_BROWSER_LIVE") == "1", "Opt in to headed Chrome and public HTTPS")
 class BrowserLiveTests(TestCase):
     def setUp(self):
         self.browser = Browser()
@@ -97,10 +101,73 @@ class BrowserLiveTests(TestCase):
         external = self.perform("open", "https://example.com")
         self.assertEqual(external.get("title"), "Example Domain", external)
         self.assert_pointer("worker")
+        page = self.browser.read_page()
+        self.assertEqual(page["title"], "Example Domain")
+        self.assertEqual(page["url"], "https://example.com/")
         self.assertEqual(self.perform("back")["title"], opened["title"])
         self.assert_pointer("worker")
+        self.assertFalse(self.browser.read_page()["ok"])
+        self.assertTrue(self.perform("open", "https://www.python.org/")["ok"])
+        public = self.browser.read_page()
+        self.assertTrue(public["ok"])
+        self.assertIn("Python", public["title"])
+        self.assertTrue(public["paragraphs"] and public["links"])
+        self.assertTrue(all(public_url(link["url"]) for link in public["links"]))
         self.assertFalse(self.perform("close")["running"])
         self.assertFalse(self.perform("inspect")["ok"])
+
+    def test_isolated_visual_exercises_allow_reset_without_publishing_target(self):
+        # Only a live video observer can provide a correct answer. Exercise
+        # failure and retry with a nonnumeric string. Never inspect the canvas.
+        with patch("skydive.browser._fetch") as fetch:
+            pid = None
+            for temporal in (False, True):
+                opened = self.browser.open_workbench("tester", temporal=temporal)
+                self.assertEqual(opened["title"], "Skydive · Workbench")
+                self.assertEqual([r["label"] for r in opened["elements"]], ["Entry", "Verify", "Reset"])
+                self.assertTrue(self.browser.bring_front())
+                if pid is None:
+                    pid = self.browser.process_id()
+                    self.assertGreater(pid, 1)
+                    self.assertNotEqual(pid, os.getpid())
+                self.assertEqual(self.browser.process_id(), pid)
+                self.assertFalse(self.browser.read_page()["ok"])
+                view = self.perform("inspect")
+                self.assertEqual(view["elements"], opened["elements"])
+                typed = self.perform("type", "test", 1, view["snapshot"])
+                self.assertEqual([r["label"] for r in typed["elements"]], ["Verify", "Reset"])
+                wrong = self.perform("press", index=1, snapshot=typed["snapshot"])
+                self.assertEqual(wrong["title"], "Skydive · Try again")
+                reset = self.perform("press", index=2, snapshot=wrong["snapshot"])
+                self.assertEqual(reset["elements"], opened["elements"])
+                self.assertEqual(reset["title"], opened["title"])
+            fetch.assert_not_called()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            self.assertEqual(pool.submit(self.browser.process_id).result(), 0)
+            self.assertFalse(pool.submit(self.browser.bring_front).result())
+        self.perform("close")
+        self.assertEqual(self.browser.process_id(), 0)
+
+    def test_public_readout_is_bounded_and_omits_forms_and_hidden_content(self):
+        html = """<title>Public report</title><h1>Daily update</h1>
+            <p>This is <strong>visible</strong>.<span hidden>private</span></p>
+            <p style="opacity:0">private</p><p contenteditable>private</p>
+            <form><p>private</p><input type="password" value="private"></form>
+            <p><textarea>private</textarea></p>
+            <a href="https://127.0.0.1/">private</a>
+            <a href="https://www.python.org/">Python</a>
+            """ + ("<p>" + "x"*500 + "</p>") * 30
+        with patch("skydive.browser._fetch", return_value=html.encode()):
+            opened = self.perform("open", "https://example.com")
+            self.assertTrue(opened["ok"])
+            data = self.browser.read_page()
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["heading"], "Daily update")
+            self.assertEqual(data["paragraphs"][0], "This is visible.")
+            self.assertEqual(len(data["paragraphs"]), 8)
+            self.assertTrue(all(len(p) <= 440 for p in data["paragraphs"]))
+            self.assertEqual(data["links"], [{"label": "Python", "url": "https://www.python.org/"}])
+            self.assertNotIn("private", json.dumps(data))
 
     def test_sensitive_hidden_and_changed_controls_are_excluded(self):
         html = """<title>Test</title><script>document.title='not trusted'</script>

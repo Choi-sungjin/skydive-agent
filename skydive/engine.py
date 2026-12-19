@@ -25,6 +25,23 @@ def error(name):
     return {"ok": False, "error": name}
 
 
+def mission_preflight():
+    """Check local dependencies before contacting a potentially metered planner."""
+    from .video import availability, load_model
+    if any(not (ROOT / ".build" / tool).is_file() for tool in
+           ("skydive-host", "window-stream", "video-text", "artifact-host")):
+        return "build_native_first"
+    if not native(Plan("editor", "status")).get("accessibility"):
+        return "accessibility_required"
+    if not availability().get("permission"):
+        return "screen_recording_permission_required"
+    try:
+        load_model()
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return "video_setup_required"
+    return None
+
+
 def native(cmd, agent="Skydive", pointer=None):
     if not HOST.is_file():
         return error("build_native_first")
@@ -51,7 +68,7 @@ class Engine:
         self.views = {}
         self.pointer = None
         self.agent = "Skydive"
-        self.apps = list(APPS) if sys.platform == "darwin" and HOST.is_file() else ["browser"]
+        self.apps = [*APPS, "workspace"] if sys.platform == "darwin" and HOST.is_file() else ["browser"]
 
     def selected(self, cmd):
         view = self.views.get(cmd.app)
@@ -67,11 +84,20 @@ class Engine:
         self.pointer = reply.get("pointer")
         return reply
 
-    def perform(self, cmd, agent="Skydive"):
+    def perform(self, cmd, agent="Skydive", progress=None):
         self.agent = agent
         cmd = plan(fields(cmd))
         if self.stopped.is_set():
             return error("cancelled")
+        if cmd.app == "workspace":
+            from .mission import Run
+            progress = progress or (lambda _: None)
+            progress(dict(step=0, phase="preparing", app="workspace", action="mission",
+                          planner=cmd.planner, clips=0, frames=0, verified=[]))
+            failure = mission_preflight()
+            if failure:
+                return dict(ok=False, error=failure, app=cmd.app, action=cmd.action, planner=cmd.planner)
+            return Run(cmd, self, progress).run()
         if cmd.index and not self.selected(cmd):
             return error("stale_snapshot")
         if cmd.action == "video":

@@ -1,0 +1,154 @@
+{
+  "scenario": "python-rust-visual-comparison",
+  "elapsed_seconds": 160,
+  "ok": true,
+  "app": "workspace",
+  "action": "mission",
+  "planner": "gemini-helium-xhigh-2",
+  "pdf_pages": 1,
+  "model": "gemini-helium-xhigh",
+  "settings": {
+    "model": "gemini-helium",
+    "thought_level": "xhigh"
+  },
+  "turns": 10,
+  "motion_evidence": [
+    {
+      "frame": 1,
+      "label": "A",
+      "digits": "37"
+    },
+    {
+      "frame": 4,
+      "label": "B",
+      "digits": "29"
+    },
+    {
+      "frame": 8,
+      "label": "B",
+      "digits": "29"
+    },
+    {
+      "frame": 12,
+      "label": "A",
+      "digits": "37"
+    }
+  ],
+  "steps": [
+    {
+      "action": "read",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "workbench",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "enter",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "verify",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "note",
+      "app": "editor",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "pdf",
+      "app": "preview",
+      "ok": true
+    },
+    {
+      "action": "reveal",
+      "app": "finder",
+      "ok": true
+    },
+    {
+      "action": "finish",
+      "app": "finder",
+      "ok": true
+    }
+  ],
+  "verified": [
+    "finder",
+    "motion",
+    "note",
+    "pdf"
+  ],
+  "video_clips": 8,
+  "video": [
+    {
+      "app": "browser",
+      "first_frame": 1,
+      "last_frame": 12,
+      "frames": 12,
+      "fps": 4
+    },
+    {
+      "app": "browser",
+      "first_frame": 1,
+      "last_frame": 12,
+      "frames": 12,
+      "fps": 4
+    },
+    {
+      "app": "browser",
+      "first_frame": 1,
+      "last_frame": 12,
+      "frames": 12,
+      "fps": 4
+    },
+    {
+      "app": "browser",
+      "first_frame": 43,
+      "last_frame": 54,
+      "frames": 12,
+      "fps": 4
+    },
+    {
+      "app": "browser",
+      "first_frame": 87,
+      "last_frame": 98,
+      "frames": 12,
+      "fps": 4
+    },
+    {
+      "app": "editor",
+      "first_frame": 1,
+      "last_frame": 12,
+      "frames": 12,
+      "fps": 4
+    },
+    {
+      "app": "browser",
+      "first_frame": 1,
+      "last_frame": 12,
+      "frames": 12,
+      "fps": 4
+    },
+    {
+      "app": "preview",
+      "first_frame": 1,
+      "last_frame": 12,
+      "frames": 12,
+      "fps": 4
+    }
+  ]
+}

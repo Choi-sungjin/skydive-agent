@@ -1,4 +1,4 @@
-"""Optional planners. Only send the reviewed instruction, never screen contents."""
+"""Optional inference clients. Autonomous jobs also send scoped, derived observations."""
 import json
 import os
 from pathlib import Path
@@ -6,6 +6,7 @@ import re
 import signal
 import subprocess
 import sys
+from time import monotonic
 from tempfile import TemporaryDirectory
 from urllib.request import ProxyHandler, Request, build_opener
 
@@ -17,6 +18,8 @@ AGENTS = {
     "codex": "Codex",
     "claude-personal": "Claude 개인",
     "claude-team": "Claude 팀",
+    "gemini-helium-xhigh": "Gemini Helium XHigh",
+    "gemini-helium-xhigh-2": "Gemini Helium XHigh 2",
     "gemini-first": "Antigravity 1",
     "gemini-second": "Antigravity 2",
     "grok": "Grok",
@@ -57,12 +60,15 @@ def command(name):
             raise ValueError("profile_missing")
         argv = ["claude", "-p", "--tools", "", "--no-session-persistence", "--strict-mcp-config",
                 "--output-format", "text"]
-    elif name in ("gemini-first", "gemini-second"):
-        profile = profile_root() / name
+    elif name in ("gemini-first", "gemini-second", "gemini-helium-xhigh", "gemini-helium-xhigh-2"):
+        slot = {"gemini-helium-xhigh": "gemini-first", "gemini-helium-xhigh-2": "gemini-second"}.get(name, name)
+        profile = profile_root() / slot
         if not profile.is_dir():
             raise ValueError("profile_missing")
         env.update(AGY_ADC_AUTH="false", AGY_CLI_FORCE_FILE_TOKEN_STORAGE="true")
         argv = [sys.executable, "-I", str(Path(__file__).with_name("acp.py").resolve()), str(profile)]
+        if name.startswith("gemini-helium"):
+            argv.append("gemini-helium-xhigh")
     elif name == "grok":
         argv = ["grok", "--tools", "", "--no-subagents", "--no-memory", "--disable-web-search", "-p"]
     else:
@@ -70,24 +76,32 @@ def command(name):
     return argv, env
 
 
-def run_cli(name, prompt):
+def run_cli(name, prompt, *, stopped=None):
     argv, env = command(name)
     with TemporaryDirectory() as work:
         proc = subprocess.Popen(argv, cwd=work, env=env, start_new_session=True, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        try:
-            out, diag = proc.communicate(prompt.encode(), timeout=80)
-        except subprocess.TimeoutExpired:
+        deadline = monotonic() + 80
+        pending = prompt.encode()
+        while True:
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                proc.wait(3)
+                out, diag = proc.communicate(pending, timeout=.3)
+                break
             except subprocess.TimeoutExpired:
-                os.killpg(proc.pid, signal.SIGKILL)
-                proc.wait()
-            raise ValueError("provider_timeout") from None
+                pending = None
+                abort = stopped is not None and stopped.is_set()
+                if not abort and monotonic() < deadline:
+                    continue
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.wait(3)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    proc.wait()
+                raise ValueError("cancelled" if abort else "provider_timeout") from None
         if proc.returncode or not out.strip():
             hint = (out + diag).decode(errors="ignore").lower()
             if any(s in hint for s in ("quota", "rate limit", "capacity", "usage limit", "credits")):
@@ -98,21 +112,26 @@ def run_cli(name, prompt):
         return out.decode().strip()
 
 
-def ask(name, instruction):
-    if not valid_text(instruction):
-        raise ValueError("invalid_instruction")
-    prompt = OPTIONS + json.dumps(instruction, ensure_ascii=False)
+def query(name, prompt, *, stopped=None, schema=None):
+    if stopped is not None and stopped.is_set():
+        raise ValueError("cancelled")
     if name == "ollama":
         body = dict(model=os.getenv("SKYDIVE_OLLAMA_MODEL", "qwen2.5:1.5b"), prompt=prompt,
-                    format="json", stream=False, options={"temperature": 0, "num_predict": 220})
+                    format=schema or "json", stream=False, options={"temperature": 0, "num_predict": 600 if schema else 220})
         request = Request("http://127.0.0.1:11434/api/generate", data=json.dumps(body).encode(),
                           headers={"Content-Type": "application/json"})
         with build_opener(ProxyHandler({})).open(request, timeout=70) as response:
             raw = json.loads(response.read(65536))["response"]
     else:
-        raw = run_cli(name, prompt)
+        raw = run_cli(name, prompt, stopped=stopped)
     fenced = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)
-    obj = json.loads(fenced[1] if fenced else raw, object_pairs_hook=_unique_object)
+    return json.loads(fenced[1] if fenced else raw, object_pairs_hook=_unique_object)
+
+
+def ask(name, instruction):
+    if not valid_text(instruction):
+        raise ValueError("invalid_instruction")
+    obj = query(name, OPTIONS + json.dumps(instruction, ensure_ascii=False))
     if type(obj) is dict and obj.keys() == {"answer"} and valid_text(obj["answer"]):
         return obj["answer"]
     return plan(obj)

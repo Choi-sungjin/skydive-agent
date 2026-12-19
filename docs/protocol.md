@@ -8,6 +8,7 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 
 | Tool | Arguments | Purpose |
 |---|---|---|
+| `skydive_mission` | `goal`, `planner`, optional `sources`, `outputs`, `required`, `motion_test`, `agent` | Propose a multi-app job and get a ticket |
 | `skydive_capabilities` | none | All known app and action combinations, including optional features |
 | `skydive_status` | none | Desk connection, armed state, adapters, pending and running counts |
 | `skydive_preview` | `app`, `action`, optional `text`, `index`, `snapshot` | Describe a request without submitting |
@@ -18,6 +19,31 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 | `skydive_cancel` | `request_id` | Withdraw a pending ticket |
 
 For any other client, pass one object to `./run-agent json` through stdin. The object has exactly two fields, `name` and `arguments`, with the same contract as MCP. The launcher works outside the checkout. Exit status 0 means a valid response. A receipt lookup can succeed for a failed action. Check `request.state`.
+
+## Goal-driven jobs
+
+```json
+{
+  "name": "skydive_mission",
+  "arguments": {
+    "planner": "gemini-helium-xhigh",
+    "agent": "research",
+    "goal": "Compare these two sites and write a one-page guide for a beginner.",
+    "sources": ["https://www.python.org/about/", "https://rust-lang.org/"],
+    "required": ["Python", "Rust"],
+    "outputs": ["note", "pdf", "finder"],
+    "motion_test": false
+  }
+}
+```
+
+The owner reviews the immutable goal, provider, public pages and outputs once. Do not put credentials in those fields. Poll the private ticket with `skydive_result`. While running, `request.progress` includes the phase, app, action, step, clip count and verified items. Check `request.state` and `request.result.verified` before announcing success. File references are relative to the local missions directory. A summary from a model does not attest to correctness.
+
+At most three public HTTPS pages, six mandatory phrases, 16 decisions and an eight-minute deadline between steps. Select a note, a PDF or both. Finder selection is optional. Retries count toward the limit. The agent can revisit a listed page or an artifact from this job, but cannot choose new URL destinations, executable code or paths. A page link matching an approved URL can be followed directly. The motion exercise only accepts a response supported by two labels observed in the local video. No page scripts from the network are enabled.
+
+The local model consumes time-ordered window clips and OCR. Provider prompts include derived observations and bounded public text, never raw video. Inference latency varies. Each window switch requires a new stream with verified ownership. The dedicated browser, TextEdit and Preview are video targets during a mission. Finder selection is verified by Accessibility without viewing other Finder windows.
+
+For Atlas Antigravity use `gemini-helium-xhigh` or `gemini-helium-xhigh-2`. Each opens one ACP session. Both the Helium family and the XHigh setting must be confirmed in the configuration reply. If unavailable, the request fails without a model substitution. Other planners are listed in `skydive_capabilities.mission_planners`.
 
 ## One browser interaction
 
@@ -30,13 +56,13 @@ A snapshot identifier is a short-lived **control list revision**. It contains no
 
 ## State and privacy
 
-Requests start at `pending`, then move to `running` after approval. Terminal states are `success`, `failed`, `cancelled`, `expired` and `rejected`. A maximum of 32 live requests share one execution thread. Pending requests expire after five minutes. Receipts remain in memory up to 15 minutes with a maximum of 128 total records. Stopping invalidates all live requests. Closing the desk drops all history.
+Requests start at `pending`, then move to `running` after approval. Terminal states are `success`, `failed`, `cancelled`, `expired` and `rejected`. An approved mission can contain several actions. A maximum of 32 live requests share one execution thread. Pending requests expire after five minutes. Receipts remain in memory up to 15 minutes with a maximum of 128 total records. Stopping invalidates all live requests. Closing the desk drops all history.
 
 Input is one printable line of at most 1,000 characters. Labels are short display hints. When omitted, MCP uses the client name. The pointer shortens names to at most eight characters. The original caller label remains visible in the queue. General agent tickets are accessible to holders of the corresponding request ID. Atlas example receipts are shared intentionally through the local `results` node, up to eight recent entries.
 
 ## Optional planners
 
-The desktop menu can translate text into a single structured request or display a text answer. A Mic click uses local Korean speech recognition and produces editable text. Sending that text to a planner is a separate action. Local commands use the deterministic parser and have no inference cost.
+The desktop menu can translate text into a single structured request, display a text answer or run a separately approved multi-app mission. A Mic click uses local Korean speech recognition and produces editable text. Sending that text to a planner is a separate action. Local commands use the deterministic parser and have no inference cost.
 
 | Selector | Interface |
 |---|---|

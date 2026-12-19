@@ -7,8 +7,14 @@ if [ ! -x .venv/bin/python ]; then
     echo '먼저 README의 설치 명령을 실행하세요.'
     exit 1
 fi
-if [ "$(/usr/bin/uname -s)" = Darwin ] && { [ ! -x .build/skydive-host ] || [ ! -x .build/dictate ] || [ ! -x .build/window-stream ] || [ ! -x .build/readout ] ||
-    [ integrations/macos/WindowStream.swift -nt .build/window-stream ] || [ integrations/macos/Readout.swift -nt .build/readout ] || [ integrations/macos/SkydiveHost.swift -nt .build/skydive-host ] || [ integrations/macos/Dictate.swift -nt .build/dictate ]; }; then
-    ./build-native
+if [ "$(/usr/bin/uname -s)" = Darwin ]; then
+    for item in SkydiveHost:skydive-host Dictate:dictate WindowStream:window-stream Readout:readout VideoText:video-text ArtifactHost:artifact-host StopHotkey:stop-hotkey; do
+        source_file="integrations/macos/${item%:*}.swift"
+        binary=".build/${item#*:}"
+        if [ ! -x "$binary" ] || [ "$source_file" -nt "$binary" ]; then
+            ./build-native
+            break
+        fi
+    done
 fi
 exec .venv/bin/python -E -s -B -m skydive.bridge

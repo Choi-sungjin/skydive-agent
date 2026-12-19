@@ -42,12 +42,15 @@ class Ticket:
     epoch: int
     deadline: float
     atlas: bool
+    progress: dict = None
     state: str = "pending"
     data: dict = field(default=None, repr=False)
     error: str = None
 
     def public(self):
         row = dict(number=self.number, agent=self.agent, app=self.app, action=self.action, state=self.state)
+        if self.progress is not None:
+            row["progress"] = self.progress
         if self.data is not None:
             row["result"] = self.data
         if self.error:
@@ -147,6 +150,11 @@ class Inbox:
             item.state = "running"
             return True
 
+    def update(self, item, progress):
+        with self.lock:
+            if item.state == "running" and self.gate.allows(item.epoch):
+                item.progress = dict(progress)
+
     def reject(self, item):
         with self.lock:
             self._prune()
@@ -159,7 +167,8 @@ class Inbox:
                 if not self.gate.allows(item.epoch):
                     self._end(item, "cancelled")
                 elif not result or result.get("ok") is not True:
-                    self._end(item, "failed", error=(result or {}).get("error", "no_receipt"))
+                    self._end(item, "failed", data=result if item.app == "workspace" else None,
+                              error=(result or {}).get("error", "no_receipt"))
                 else:
                     self._end(item, "success", data=result)
 

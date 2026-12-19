@@ -10,3 +10,6 @@ printf '%s' '{"app":"calculator","action":"status"}' | .build/skydive-host
     -Xlinker integrations/macos/Dictate-Info.plist -o .build/dictate
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/WindowStream.swift -o .build/window-stream
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/Readout.swift -o .build/readout
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/VideoText.swift -o .build/video-text
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/ArtifactHost.swift -o .build/artifact-host
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/StopHotkey.swift -o .build/stop-hotkey

@@ -1,5 +1,6 @@
 """A local command bar, named agent queue and human approval surface."""
 import json
+from pathlib import Path
 from queue import Queue
 import re
 import subprocess
@@ -11,13 +12,15 @@ from .agent import fields
 from .commands import APPS, NAMES, parse, plan
 from .drivers import AGENTS, ask
 from .engine import Engine, ROOT
+from .goals import LIMIT, PLANNERS, Mission, mission
 from .identity import badge
 from .inbox import Inbox
 from .ipc import Server
 from .safety import Gate
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gio, GLib, Gtk  # noqa: E402
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 CSS = b"""
 window, headerbar { background: #11181e; color: #eaf3f5; box-shadow: none; }
@@ -40,6 +43,10 @@ button:disabled, button.main:disabled { background:#19242c; color:#8296a2; borde
 button:focus,entry:focus { border-color:#92e5c4; outline-color:#92e5c4; }
 textview,textview text { background:#18232c; color:#f4fafc; }
 scrolledwindow { border:1px solid #334652; border-radius:7px; }
+checkbutton check { border:1px solid #72909e; border-radius:4px; background:#18232c; }
+checkbutton check:checked { background:#92e5c4; color:#0c2d2b; }
+progressbar trough { background:#283943; min-height:6px; border:0; }
+progressbar progress { background:#92e5c4; min-height:6px; border:0; }
 """
 
 
@@ -78,10 +85,49 @@ def pane(height):
     return scroll, view.get_buffer()
 
 
+PHASES = {"preparing": "기기 권한과 영상 모델 확인", "thinking": "다음 단계 계획", "acting": "실행 중", "watching": "창 영상 확인",
+          "verified": "검증 완료", "retry": "다시 시도"}
+TASKS = {"mission": "자율 작업", "read": "공개 페이지 읽기", "workbench": "영상 실습 열기",
+         "enter": "숫자 입력", "reset": "입력 지우기", "verify": "입력 검증", "observe": "창 영상 분석",
+         "note": "텍스트 작성", "pdf": "PDF 생성", "reveal": "Finder에서 선택", "finish": "마무리",
+         "invalid": "응답 확인", "blocked": "진행 불가"}
+OUTPUTS = {"note": "텍스트", "pdf": "PDF", "finder": "Finder에서 선택", "motion": "영상 실습"}
+
+
+def operation(app, action):
+    return "  /  ".join(s for s in (APPS.get(app, "작업 공간" if app == "workspace" else app),
+                                    NAMES.get(action, TASKS.get(action, action))) if s)
+
+
 def summary(result):
+    if result.get("action") == "mission" or result.get("app") == "workspace":
+        planner = result.get("planner", "")
+        steps = result.get("steps", [])
+        lines = [f"{AGENTS.get(planner, planner)}  ·  {result.get('model') or '자율 작업'}",
+                 f"{len(steps)}단계  ·  영상 {result.get('video_clips', 0)}개 분석"]
+        if result.get("pdf_pages") and "pdf" in result.get("verified", ()):
+            lines.append(f"PDF {result['pdf_pages']}쪽 · 본문 검사 완료")
+        if not result.get("ok"):
+            reason = result.get("error", "unknown")
+            lines.append("완료하지 못했습니다  ·  " + {
+                "accessibility_required": "Mac의 손쉬운 사용 권한을 확인하세요.",
+                "screen_recording_permission_required": "Mac의 화면 기록 권한을 확인하세요.",
+                "video_setup_required": "README의 영상 모델 설치 절차를 확인하세요.",
+                "model_not_confirmed": "선택한 모델과 추론 수준을 확인할 수 없습니다.",
+                "model_unavailable": "계정에서 선택한 모델을 제공하지 않습니다.",
+                "profile_missing": "선택한 Atlas 프로필에 먼저 로그인하세요.",
+            }.get(reason, reason))
+        if result.get("summary"):
+            lines.append(result["summary"])
+        lines.extend(result.get("artifacts", {}).values())
+        for i, step in enumerate(steps, 1):
+            mark = "✓" if step.get("ok") else "×"
+            lines.append(f"{i:02}  {mark}  " + operation(step.get("app"), step.get("action"))
+                         + ("  ·  " + step["error"] if step.get("error") else ""))
+        return "\n".join(lines)
     if not result.get("ok"):
         return "실행 확인 실패 · " + result.get("error", "unknown")
-    lines = [f"{APPS[result['app']]}   /   {NAMES[result['action']]}"]
+    lines = [operation(result["app"], result["action"])]
     if result.get("readout"):
         lines.append("영상에서 읽은 값   " + "  →  ".join(row["value"] for row in result["readout"]))
     if result.get("description"):
@@ -100,6 +146,73 @@ def summary(result):
     return "\n".join(lines)
 
 
+class MissionDialog(Gtk.Dialog):
+    """Collect a proposed scope. Only the main window can approve it."""
+
+    def __init__(self, parent, planner, goal):
+        super().__init__(title="새 자율 작업", transient_for=parent, modal=True,
+                         destroy_with_parent=True)
+        self.set_default_size(594, -1)
+        self.set_keep_above(True)
+        self.add_button("취소", Gtk.ResponseType.CANCEL)
+        submit = self.add_button("검토 목록에 추가", Gtk.ResponseType.OK)
+        submit.get_style_context().add_class("main")
+        self.connect("key-press-event", self.cancel_on_escape)
+        grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        grid.set_border_width(20)
+        self.get_content_area().add(grid)
+
+        def field(title, widget, line):
+            grid.attach(label(title, "muted"), 0, line, 1, 1)
+            widget.set_hexpand(True)
+            grid.attach(widget, 1, line, 1, 1)
+
+        grid.attach(label("목표와 허용 범위", "heading"), 0, 0, 2, 1)
+        self.planner = Gtk.ComboBoxText()
+        for key in PLANNERS:
+            self.planner.append(key, AGENTS[key])
+        self.planner.set_active_id(planner if planner in PLANNERS else PLANNERS[0])
+        field("계획 모델", self.planner, 1)
+        self.goal = Gtk.Entry(text=goal, placeholder_text="예시 페이지의 핵심 내용을 한국어로 정리해 줘")
+        field("목표", self.goal, 2)
+        self.sources = []
+        for index in range(3):
+            url = Gtk.Entry(placeholder_text="https://example.com" if not index else "추가 주소 · 선택")
+            url.get_accessible().set_name(f"공개 HTTPS 주소 {index + 1}")
+            self.sources.append(url)
+            field("공개 주소" if not index else "", url, 3 + index)
+        self.required = Gtk.Entry(placeholder_text="쉼표로 구분해 최대 6개 · 선택")
+        field("필수 문구", self.required, 6)
+        self.outputs = {key: Gtk.CheckButton(label=OUTPUTS[key]) for key in ("note", "pdf", "finder")}
+        for box in self.outputs.values():
+            box.set_active(True)
+        field("결과물", row(*[(box, False) for box in self.outputs.values()]), 7)
+        self.motion = Gtk.CheckButton(label="전용 브라우저에서 A·B 숫자를 영상으로 읽고 입력")
+        field("영상 실습", self.motion, 8)
+        notice = label(f"승인한 범위에서 모델이 최대 {LIMIT}회 다음 동작을 결정합니다. 창 영상은 이 기기에서 "
+                       "처리합니다. 목표와 공개 페이지 내용, 영상 분석 결과, 생성 문서가 선택한 모델에 "
+                       "전달되며 사용량이 차감될 수 있습니다. 비밀 정보는 입력하지 마세요.", "muted")
+        notice.set_max_width_chars(54)
+        grid.attach(notice, 0, 9, 2, 1)
+        self.info = label("목록에 추가한 뒤 메인 창에서 범위를 승인하면 시작합니다.", "live")
+        self.info.set_max_width_chars(54)
+        grid.attach(self.info, 0, 10, 2, 1)
+
+    def cancel_on_escape(self, _, event):
+        if event.keyval == Gdk.KEY_Escape:
+            self.response(Gtk.ResponseType.CANCEL)
+            return True
+        return False
+
+    def proposal(self):
+        sources = [field.get_text().strip() for field in self.sources]
+        words = [word.strip() for word in self.required.get_text().split(",")]
+        outputs = [key for key, box in self.outputs.items() if box.get_active()]
+        return mission(dict(goal=self.goal.get_text().strip(), planner=self.planner.get_active_id(),
+                            sources=list(filter(None, sources)), outputs=outputs,
+                            required=list(filter(None, words)), motion_test=self.motion.get_active()))
+
+
 class Bridge(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="io.github.choisungjin.skydive.agent")
@@ -114,6 +227,9 @@ class Bridge(Gtk.Application):
         self.local_names = {}
         self.video_stop = None
         self.recorder = None
+        self.folder = None
+        self.dialog = None
+        self.shortcut = None
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -127,7 +243,7 @@ class Bridge(Gtk.Application):
             self.window.present()
             return
         self.window = Gtk.ApplicationWindow(application=self, title="Skydive Agent")
-        self.window.set_default_size(680, 600)
+        self.window.set_default_size(720, 660)
         self.window.set_keep_above(True)
         bar = Gtk.HeaderBar(title="Skydive Agent", show_close_button=True)
         self.window.set_titlebar(bar)
@@ -135,8 +251,8 @@ class Bridge(Gtk.Application):
         provider.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(
             self.window.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        body.set_border_width(20)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        body.set_border_width(16)
         self.window.add(body)
 
         def add(view, expand=False):
@@ -144,7 +260,10 @@ class Bridge(Gtk.Application):
 
         self.headline = label("작업을 입력하세요", "heading")
         self.halt = button("중지  Esc", self.toggle, "stop")
-        add(row((self.headline, True), (self.halt, False)))
+        self.new_mission = button("새 자율 작업", self.create_mission, "main")
+        self.new_mission.set_tooltip_text("목표와 모델, 참고할 공개 페이지, 결과물 형식을 선택합니다."
+                                          if "workspace" in self.engine.apps else "Mac에서 네이티브 도구를 빌드하세요.")
+        add(row((self.headline, True), (self.new_mission, False), (self.halt, False)))
         self.speaker = label("", "live")
         self.model = Gtk.ComboBoxText()
         for key, name in AGENTS.items():
@@ -164,7 +283,7 @@ class Bridge(Gtk.Application):
         self.model_changed()
         self.video_app = Gtk.ComboBoxText()
         for app in self.engine.apps:
-            if app != "browser":
+            if app in APPS and app not in ("browser", "workspace"):
                 self.video_app.append(app, APPS[app])
         self.video_app.set_active(0)
         self.watch = button("영상 시작", self.toggle_video)
@@ -176,13 +295,19 @@ class Bridge(Gtk.Application):
         self.selection_handler = self.select.connect("changed", self.changed)
         self.reject = button("거절", self.decline)
         add(row((self.count, False), (self.select, True), (self.reject, False)))
-        frame, self.preview = pane(80)
-        add(frame)
+        self.scope, self.preview = pane(80)
+        add(self.scope)
         self.audience = label("한 건씩 검토하고 실행하세요.", "muted")
         self.apply = button("확인하고 실행", self.approve, "main")
         add(row((self.audience, True), (self.apply, False)))
         self.feedback = label("실행 결과", "live")
-        add(self.feedback)
+        self.feedback.set_max_width_chars(55)
+        self.reveal = button("결과 폴더 열기", self.open_folder)
+        self.reveal.set_no_show_all(True)
+        add(row((self.feedback, True), (self.reveal, False)))
+        self.meter = Gtk.ProgressBar()
+        self.meter.set_no_show_all(True)
+        add(self.meter)
         frame, self.output = pane(95)
         add(frame, True)
         self.output.set_text("앱을 열고 ‘계산기 화면 읽기’처럼 요청하면 버튼 목록을 확인할 수 있어요.\n"
@@ -195,12 +320,101 @@ class Bridge(Gtk.Application):
             self.halt.set_sensitive(False)
             self.refresh()
             return
+        self.start_shortcut()
         self.worker = Thread(target=self.run_jobs, name="Skydive owner", daemon=True)
         self.worker.start()
         self.gate.ready()
         self.timer = GLib.timeout_add(300, self.refresh)
         self.refresh()
         self.entry.grab_focus()
+
+    def start_shortcut(self):
+        # Register one specific hotkey without listening to other keyboard events.
+        binary = ROOT / ".build/stop-hotkey"
+        if not binary.is_file():
+            return
+        try:
+            proc = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, text=True)
+        except OSError:
+            return
+        self.shortcut = proc
+
+        def read():
+            for line in proc.stdout:
+                GLib.idle_add(self.shortcut_event, proc, line.strip())
+            GLib.idle_add(self.shortcut_event, proc, "unavailable")
+
+        Thread(target=read, name="Skydive stop shortcut", daemon=True).start()
+
+    def shortcut_event(self, proc, event):
+        if self.shortcut is not proc:
+            return False
+        if event == "stop":
+            self.stop()
+        elif event == "ready":
+            self.halt.set_tooltip_text("다른 앱에서도 Ctrl+Shift+F12로 작업 중지")
+            self.window.get_titlebar().set_subtitle("전역 중지  Ctrl+Shift+F12")
+        elif event == "unavailable":
+            self.window.get_titlebar().set_subtitle("이 창에서 Esc로 중지")
+            self.halt.set_tooltip_text("전역 단축키를 사용할 수 없습니다.")
+        return False
+
+    def close_shortcut(self):
+        proc, self.shortcut = self.shortcut, None
+        if proc:
+            proc.stdin.close()
+            try:
+                proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=2)
+            proc.stdout.close()
+
+    def create_mission(self, *_):
+        if self.running or self.preparing or self.gate.snapshot() is None or self.dialog:
+            return
+        self.dialog = MissionDialog(self.window, self.model.get_active_id(), self.entry.get_text())
+        self.dialog.connect("response", self.submit_mission)
+        self.dialog.show_all()
+        self.dialog.goal.grab_focus()
+
+    def submit_mission(self, dialog, response):
+        if response == Gtk.ResponseType.OK and self.gate.snapshot() is not None:
+            if not dialog.goal.get_text().strip():
+                dialog.info.set_text("작업 목표를 입력하세요.")
+                return
+            if not any(dialog.outputs[k].get_active() for k in ("note", "pdf")):
+                dialog.info.set_text("텍스트 또는 PDF를 선택하세요.")
+                return
+            try:
+                cmd = dialog.proposal()
+                reply = self.inbox.handle(dict(op="submit", agent="local", command=cmd.wire()))
+            except ValueError:
+                dialog.info.set_text("목표는 1,000자까지, 필수 문구는 각 80자까지입니다. 서로 다른 공개 HTTPS 주소를 확인하세요.")
+                return
+            if not reply.get("ok"):
+                dialog.info.set_text("등록하지 못했습니다  ·  " + reply["error"])
+                return
+            number = reply["request"]["number"]
+            self.local_names[number] = "사용자"
+            self.entry.set_text("")
+            self.refresh()
+            self.select.set_active_id(str(number))
+        dialog.destroy()
+        self.dialog = None
+
+    def open_folder(self, *_):
+        if not self.folder:
+            return
+        root = Path.home() / ".local/share/skydive-agent/missions"
+        path = root / self.folder
+        try:
+            if path.parent != root or not path.is_dir() or path.resolve() != path:
+                raise OSError()
+            subprocess.run(["/usr/bin/open", str(path)], check=True, timeout=5, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            self.feedback.set_text("결과 폴더를 열 수 없습니다. 파일 위치를 확인하세요.")
 
     def model_changed(self, *_):
         key = self.model.get_active_id()
@@ -216,7 +430,7 @@ class Bridge(Gtk.Application):
             self.watch.set_label("영상 시작")
             self.video_label.set_text("창 영상 꺼짐  ·  기기 내 분석")
             self.video_app.set_sensitive(True)
-        elif self.gate.snapshot() is not None:
+        elif self.gate.snapshot() is not None and not (self.running and self.running.action == "mission"):
             self.video_stop = Event()
             self.video_app.set_sensitive(False)
             self.watch.set_label("영상 중지")
@@ -335,7 +549,7 @@ class Bridge(Gtk.Application):
             self.select.handler_block(self.selection_handler)
             self.select.remove_all()
             for key, item in items.items():
-                self.select.append(key, f"#{key}    {self.agent(item)}   ·   {APPS[item.app]}  /  {NAMES[item.action]}")
+                self.select.append(key, f"#{key}    {self.agent(item)}   ·   {operation(item.app, item.action)}")
             if active in items:
                 self.select.set_active_id(active)
             elif items and not self.choices and not self.running:
@@ -348,18 +562,26 @@ class Bridge(Gtk.Application):
         self.select.set_sensitive(bool(items) and available)
         for widget in (self.prepare, self.entry, self.model):
             widget.set_sensitive(available)
+        self.new_mission.set_sensitive(available and "workspace" in self.engine.apps)
+        watching_allowed = self.gate.snapshot() is not None and not (
+            self.running and self.running.action == "mission")
+        self.watch.set_sensitive(watching_allowed)
+        self.video_app.set_sensitive(watching_allowed and not self.video_stop)
         self.mic.set_sensitive(available and (ROOT / ".build/dictate").is_file())
         self.changed()
         return GLib.SOURCE_CONTINUE
 
     def changed(self, *_):
-        item = self.choices.get(self.select.get_active_id())
+        item = self.running or self.choices.get(self.select.get_active_id())
         cmd = item.command if item else None
         element = self.engine.selected(cmd) if cmd and cmd.index and not self.running else None
         fresh = bool(cmd and (not cmd.index or element))
-        if item != self.current or not getattr(self, "rendered", False):
+        if item is not self.current or not getattr(self, "rendered", False):
             self.rendered = True
             self.current = item
+            scope = isinstance(cmd, Mission)
+            self.scope.set_min_content_height(164 if scope else 80)
+            self.apply.set_label("범위 승인하고 실행" if scope else "확인하고 실행")
             if not cmd:
                 message = "목록에서 다음 요청을 선택하세요." if self.choices else "에이전트의 요청이 여기에 표시됩니다."
                 audience = "한 건씩 검토하고 실행하세요."
@@ -369,8 +591,13 @@ class Bridge(Gtk.Application):
                     message += "\n화면을 다시 읽고 새 번호로 요청하세요."
                 audience = ("Atlas 팀에 결과 공유" if item.atlas else
                             "이 창에서 요청" if item.number in self.local_names else "외부 에이전트에 결과 전달")
-                audience += "  ·  화면 정보가 포함될 수 있습니다."
+                if scope:
+                    audience += (f"  ·  실행 모델 {AGENTS[cmd.planner]}\n"
+                                 f"승인 후 최대 {LIMIT}회 자동으로 결정하며 모델 사용량이 차감될 수 있습니다.")
+                else:
+                    audience += "  ·  화면 정보가 포함될 수 있습니다."
             self.preview.set_text(message)
+            self.preview.place_cursor(self.preview.get_start_iter())
             self.audience.set_text(audience)
         self.apply.set_sensitive(fresh and not self.running and not self.preparing)
         self.reject.set_sensitive(bool(item) and not self.running)
@@ -390,17 +617,56 @@ class Bridge(Gtk.Application):
             self.refresh()
             return
         self.running = item
-        self.headline.set_text(f"{badge(self.agent(item))}  ·  {NAMES[item.action]} 진행 중")
+        self.reveal.hide()
+        if isinstance(command, Mission):
+            if self.video_stop:
+                self.toggle_video()
+            self.video_label.set_text("자율 작업에서 창 영상을 확인합니다.")
+            self.headline.set_text(f"{AGENTS[command.planner]}  ·  자율 작업 중")
+            self.feedback.set_text(f"#{item.number}  {self.agent(item)} 요청  ·  실행 모델 {AGENTS[command.planner]}")
+            self.meter.set_fraction(0)
+            self.meter.show()
+            self.output.set_text("승인한 범위를 확인하고 있습니다.")
+            self.audience.set_text(f"요청  {self.agent(item)}  ·  실행  {AGENTS[command.planner]}\n중지하려면 Esc를 누르세요.")
+        else:
+            self.headline.set_text(f"{badge(self.agent(item))}  ·  {NAMES.get(item.action, item.action)} 진행 중")
         self.refresh()
         self.jobs.put((item, command, self.agent(item)))
+
+    def progress(self, item, progress):
+        self.inbox.update(item, progress)
+        GLib.idle_add(self.show_progress, item, dict(progress))
+
+    def show_progress(self, item, progress):
+        if self.running is not item or not self.gate.allows(item.epoch):
+            return False
+        planner = progress.get("planner") or item.command.planner
+        step, limit = progress.get("step", 0), progress.get("limit") or LIMIT
+        phase = PHASES.get(progress.get("phase"), "진행 중")
+        self.headline.set_text(f"{AGENTS.get(planner, planner)}  ·  {phase}")
+        self.feedback.set_text(f"#{item.number}  {self.agent(item)} 요청  ·  실행 모델 {AGENTS.get(planner, planner)}")
+        self.meter.set_fraction(min(1, max(0, step / limit)))
+        activity = operation(progress.get("app"), progress.get("action"))
+        lines = [f"{step} / {limit}단계  ·  {activity or phase}"]
+        if "frames" in progress or "clips" in progress:
+            lines.append(f"영상 {progress.get('clips', 0)}개  ·  {progress.get('frames', 0)}프레임")
+        if progress.get("verified"):
+            lines.append("검증 완료  ·  " + ", ".join(OUTPUTS.get(k, k) for k in progress["verified"]))
+        self.output.set_text("\n".join(lines))
+        return False
 
     def run_jobs(self):
         try:
             while (job := self.jobs.get()) is not None:
                 item, command, agent = job
                 try:
-                    result = (self.engine.perform(command, agent) if self.gate.allows(item.epoch)
-                              else {"ok": False, "error": "cancelled"})
+                    if not self.gate.allows(item.epoch):
+                        result = {"ok": False, "error": "cancelled"}
+                    elif isinstance(command, Mission):
+                        result = self.engine.perform(command, agent,
+                                                     progress=lambda p, t=item: self.progress(t, p))
+                    else:
+                        result = self.engine.perform(command, agent)
                 except Exception:
                     result = {"ok": False, "error": "adapter_failed"}
                 GLib.idle_add(self.finish, item, result)
@@ -409,10 +675,23 @@ class Bridge(Gtk.Application):
 
     def finish(self, item, result):
         self.running = None
+        cmd = item.command
         self.inbox.complete(item, result)
+        self.meter.hide()
+        if item.action == "mission":
+            self.video_label.set_text("창 영상 꺼짐  ·  기기 내 분석")
         if self.gate.allows(item.epoch):
             self.headline.set_text("작업을 입력하세요")
-            self.feedback.set_text(f"#{item.number}  {self.agent(item)}  ·  " + ("완료" if result["ok"] else "실패"))
+            actor = self.agent(item)
+            if isinstance(cmd, Mission):
+                planner = result.get("planner") or cmd.planner
+                actor = f"{actor} 요청  ·  실행 모델 {AGENTS.get(planner, planner)}"
+                paths = [Path(p) for p in result.get("artifacts", {}).values()]
+                if paths and all(len(p.parts) == 2 and not p.is_absolute()
+                                 and p.parent == paths[0].parent and ".." not in p.parts for p in paths):
+                    self.folder = paths[0].parent
+                    self.reveal.show()
+            self.feedback.set_text(f"#{item.number}  {actor}  ·  " + ("완료" if result["ok"] else "실패"))
             self.output.set_text(summary(result))
         self.refresh()
         return False
@@ -425,6 +704,10 @@ class Bridge(Gtk.Application):
             proc.terminate()
         self.inbox.invalidate()
         self.engine.stopped.set()
+        self.meter.hide()
+        self.rendered = False
+        if self.running and self.running.action == "mission":
+            self.video_label.set_text("창 영상 중지 요청 중")
         self.halt.set_label("다시 시작")
         self.headline.set_text("중지됨")
         self.feedback.set_text("대기 요청을 취소했습니다. 이미 실행된 동작은 유지됩니다.")
@@ -442,6 +725,7 @@ class Bridge(Gtk.Application):
             self.refresh()
 
     def do_shutdown(self):
+        self.close_shortcut()
         if self.video_stop:
             self.toggle_video()
         self.gate.invalidate()

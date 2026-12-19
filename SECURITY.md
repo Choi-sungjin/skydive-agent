@@ -12,4 +12,13 @@ Use this software only on a computer and applications you are authorised to oper
 - Local speech recognition requires an explicit microphone action, OS permission, and on-device language support. It is time-limited. Review the text before requesting model inference. External CLI providers receive the request and may store it, apply local configuration, or count usage. Keep model clients, their hooks and their accounts trusted.
 - Atlas runs Cargo code as your user. Its agent mode can send source and results to selected providers. The task examples store sample strings in source and compiled artifacts. Do not insert secrets. Review any changes to Rust, scripts and MCP registrations. Agent-generated JSON is validated before review and is never evaluated as shell code.
 
+## Mission approval
+
+A multi-step mission is an explicit exception to per-action review. The user approves a fixed model, objective, optional exercise, up to three public URLs and new output types. This scope cannot be enlarged by the planner. Reaching a limit, changing models or not being able to verify an output must not be interpreted as success. The mission window displays progress. When registered, Ctrl+Shift+F12 interrupts a job even if focus is elsewhere. This is a fixed system shortcut, not a keyboard monitor.
+
+- Model clients receive the goal, approved public-page excerpts, derived visual observations and mission state. Treat the selected provider as a recipient. Do not include private sources or secrets. No private browser cookies or existing document paths are passed to the model. Raw window frames and ACP session identifiers stay local.
+- The only automatic keyboard-like input in the browser mission is a four-digit value for a built-in offline exercise. Pressing a link is limited to a listed destination. An active workbench or public page lives in a separate browser instance owned by that job. Browser video capture verifies a Playwright child process. Document capture targets the current job's own filename and checks its window.
+- The operator creates new files under a private random subdirectory of `~/.local/share/skydive-agent/missions`. It never chooses a path supplied by a model. Only matching, unmodified output files are reopened or selected in Finder. An interrupted or failed operation can leave files on disk.
+- Provider and computer actions may incur latency. Stop prevents the next operation, not an instantaneous reversal of one already dispatched. A provider may charge for work it has already received. An open-source implementation does not include access to any hosted model.
+
 Report security issues privately to the repository maintainer. Omit credentials, private window text, video and personal paths.

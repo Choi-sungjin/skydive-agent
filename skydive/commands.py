@@ -55,6 +55,11 @@ class Plan:
 
 
 def plan(data):
+    if type(data) is dict and data.get("app") == "workspace":
+        from .goals import mission
+        if data.get("action") != "mission":
+            raise ValueError("not a mission")
+        return mission(data)
     if type(data) is not dict or set(data) - {"app", "action", "text", "index", "snapshot"}:
         raise ValueError("invalid fields")
     app, action = data.get("app"), data.get("action")
