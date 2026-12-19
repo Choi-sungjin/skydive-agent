@@ -63,7 +63,7 @@ def run(profile):
                 assert reads == ["pcm","whisper"] and not app.inbox.pending()
                 heard = app.entry.committed()
                 assert all(term in heard for term in ("브라우저","사이트","제목","메모","PDF","파인더"))
-                expected = live_goal(dict(goal=heard, planner=profile, frames=True, sites=[PUBLIC],
+                expected = live_goal(dict(goal=heard, planner=profile, frames=True, sites=[PUBLIC],start_on_target=True,
                                           documents=True, limit=12))
                 app.new_live.clicked()
                 dialog = app.dialog

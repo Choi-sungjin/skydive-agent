@@ -12,6 +12,10 @@ Use this software only on a computer and applications you are authorised to oper
 - Local speech recognition requires an explicit microphone action, OS permission, and on-device language support. It is time-limited. Review ordinary dictation before requesting inference. Opt-in continuous Live speech sends recognized instructions automatically to the selected planner. External CLI providers receive the request and may store it, apply local configuration, or count usage. Keep model clients, their hooks and their accounts trusted.
 - Atlas runs Cargo code as your user. Its agent mode can send source and results to selected providers. The task examples store sample strings in source and compiled artifacts. Do not insert secrets. Review any changes to Rust, scripts and MCP registrations. Agent-generated JSON is validated before review and is never evaluated as shell code.
 
+## Floating input
+
+The AppKit panel uses a private pipe to its parent. The desktop client never accepts typed or spoken updates through the public review socket. Text chat goes to the visible profile with up to four previous exchanges kept in memory. A model can request the screen review dialog but cannot select a private window or approve a job. Apps selected in the local open panel are checked for location, bundle identity and code signing. Launching and granting access are separate gestures. The local screen review button authorizes only the exact request just reviewed. A remote queued task cannot replace it. The ordinary review queue still requires explicit approval.
+
 ## Direct video and local window grants
 
 **Only approve a window you are comfortable sharing with the selected model provider.** For any Gemini video request, the ACP prompt contains selected window video as an inline `video/mp4` resource. The CLI and service can process or retain this material under their own settings and terms. Do not assume local-only processing. The desk's encoder uses anonymous pipes, without an audio track, files or clipboard. Receipts exclude media bytes. Summaries can contain screen information and are returned to the requesting client.

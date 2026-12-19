@@ -168,6 +168,38 @@ class LiveFlowTests(TestCase):
         self.assertNotIn("NOT_FOR_PLANNER", json.dumps([receipt, self.progress]))
         return receipt
 
+    def test_first_turn_contains_approved_window_and_no_site(self):
+        result = self.execute(lambda _:DONE,windows=[ONE],browser=False,start_on_target=True)
+        self.assertTrue(result["ok"],result)
+        self.assertEqual(len(self.states),1)
+        self.assertEqual(self.states[0]["active"],"w1")
+        self.assertEqual(self.states[0]["video"]["app"],"w1")
+        self.assertEqual([c.args[0] for c in self.native.call_args_list],["focus","inspect"])
+        self.browser.perform.assert_not_called()
+
+    def test_first_turn_contains_only_approved_site_and_never_practice(self):
+        result = self.execute(lambda _: DONE, sites=[SITE],start_on_target=True)
+        self.assertTrue(result["ok"],result)
+        self.assertEqual(self.states[0]["active"],"browser")
+        self.assertEqual(self.states[0]["video"]["app"],"browser")
+        self.assertEqual(self.browser.perform.call_args_list[0].kwargs["text"],SITE)
+        self.assertEqual(result["video_clips"],1)
+        self.assertTrue(result["steps"][0]["initial"])
+
+    def test_cannot_pick_arbitrary_or_missing_initial_target(self):
+        for props in (dict(),dict(sites=[SITE,SITE+"/two"]),dict(windows=[ONE,TWO],browser=False),
+                      dict(windows=[ONE],sites=[SITE]),dict(documents=True,browser=False)):
+            with self.assertRaisesRegex(ValueError,"invalid_start_target"):
+                live_scope.live_goal(dict(goal=GOAL,start_on_target=True,**props))
+        self.assertFalse(self.planner.session.ask.called)
+
+    def test_failed_target_open_never_calls_planner_blind(self):
+        self.browser.perform.side_effect=None
+        self.browser.perform.return_value={"ok":False,"error":"browser_unavailable"}
+        result=self.execute(lambda _:DONE,sites=[SITE],start_on_target=True)
+        self.assertEqual(result["error"],"browser_unavailable")
+        self.planner.session.ask.assert_not_called()
+
     def test_browser_navigation_driven_by_visible_controls(self):
         def choose(state):
             if not state["active"]:

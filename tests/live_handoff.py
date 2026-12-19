@@ -62,6 +62,7 @@ def run(profile):
                 d.goal.set_text(GOAL)
                 d.documents.set_active(False)
                 d.browser.set_active(True)
+                d.practice.set_active(True)
                 d.limit.set_value(15)
                 d.load_windows.clicked()
                 shown = True

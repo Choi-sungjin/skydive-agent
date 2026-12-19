@@ -1,0 +1,343 @@
+"""Private local pipe to the floating AppKit composer. No remote event injection."""
+import json
+import os
+from pathlib import Path
+from queue import Queue, Full
+import re
+import subprocess
+from threading import Event, Thread
+
+from . import drivers, frame_media, listening
+from .commands import parse, valid_prose
+from .hangul import compose
+from .identity import badge
+from .ipc import _unique_object
+
+
+PANEL = Path(__file__).resolve().parents[1] / ".build/Skydive Input.app/Contents/MacOS/SkydiveInput"
+POLICY = """You are a desktop assistant in a small floating text field. Never run tools or access files.
+No computer operations have been performed and no window has been shared. If the user asks you to operate
+or look at their computer, open an app, visit a website or edit a local file, return only <SCREEN>.
+The local user will select which window to share. Do not guess what is on their desktop.
+For questions and writing, respond directly and concisely in the user's language. No status preamble.
+The messages below are a text conversation with the user."""
+CHOICES = [{"id":key,"name":badge(key)} for key in drivers.AGENTS]
+
+
+def reply(profile, history, message, cancelled):
+    """Only plain text or a request for local review. Model output can never authorize actions."""
+    from .decisions import Planner
+    if not valid_prose(message) or profile not in drivers.AGENTS or profile=="local":
+        raise ValueError("invalid_request")
+    if cancelled.is_set():
+        raise ValueError("cancelled")
+    prompt = POLICY + "\n" + json.dumps(dict(previous=history[-4:],user=message),ensure_ascii=False)
+    if profile in drivers.DIRECT:
+        with Planner(profile,cancelled) as planner:
+            text = planner.session.ask(prompt)
+    elif profile in frame_media.PROFILES:
+        text, model = frame_media.ask(profile,prompt,None,cancelled)
+        if not model:
+            raise ValueError("model_not_confirmed")
+    else:
+        from .ollama_media import _post
+        payload = dict(model=os.getenv("SKYDIVE_OLLAMA_MODEL","qwen2.5:1.5b"), prompt=prompt,
+                       stream=False,options={"num_predict":700})
+        text = _post("/api/generate",payload,cancelled,70).get("response")
+    if cancelled.is_set():
+        raise ValueError("cancelled")
+    if not isinstance(text,str) or not text.strip():
+        raise ValueError("empty_answer")
+    return text.strip()[:6000]
+
+
+def event(raw):
+    data = json.loads(raw,object_pairs_hook=_unique_object)
+    if type(data) is not dict or not isinstance(data.get("op"),str):
+        raise ValueError("invalid_event")
+    op = data["op"]
+    if op in ("send","screen") and set(data)=={"op","text"} and type(data["text"]) is str:
+        if (op=="screen" and data["text"]=="") or valid_prose(data["text"]):
+            return data
+    if (op=="select" and set(data)=={"op","model"} and isinstance(data["model"],str)
+            and data["model"] in drivers.AGENTS):
+        return data
+    if op in ("ready","details","mic","stop","hide","quit") and len(data)==1:
+        return data
+    raise ValueError("invalid_event")
+
+
+class Vibe:
+    def __init__(self,desk):
+        from gi.repository import GLib
+        self.desk = desk
+        self.idle = GLib.idle_add
+        self.child = self.chat = self.recorder = self.previous = None
+        self.updates = Queue(maxsize=24)
+        self.history = []
+        self.profile = None
+        self.answer = self.note = ""
+        self.started = False
+        self.closing = False
+
+    def start(self):
+        from gi.repository import GLib
+        try:
+            self.child = subprocess.Popen([PANEL],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,env={"HOME":str(Path.home()),"PATH":"/usr/bin:/bin"})
+        except OSError:
+            return False
+        for f in (self._reader,self._writer):
+            Thread(target=f,daemon=True).start()
+        GLib.timeout_add_seconds(6,self.check_ready)
+        return True
+
+    def check_ready(self):
+        if not self.started and not self.closing:
+            self.fallback()
+        return False
+
+    def _reader(self):
+        try:
+            while not self.closing:
+                raw=self.child.stdout.readline(32769)
+                if not raw or len(raw)>32768 or not raw.endswith(b"\n"):
+                    break
+                try:
+                    data=event(raw)
+                except (ValueError,RecursionError):
+                    continue
+                self.idle(self.receive,data)
+        finally:
+            self.idle(self.fallback)
+
+    def _writer(self):
+        try:
+            while (data:=self.updates.get()) is not None:
+                self.child.stdin.write(data)
+                self.child.stdin.flush()
+        except (ValueError,OSError):
+            self.idle(self.fallback)
+
+    def post(self,op,**values):
+        if not self.closing:
+            try:
+                self.updates.put_nowait((json.dumps(dict(op=op,**values),ensure_ascii=False)+"\n").encode())
+            except Full:
+                self.fallback()
+
+    def sync(self):
+        if not self.started or self.closing:
+            return
+        desk=self.desk
+        live=desk.live_desk.active
+        key=desk.model.get_active_id()
+        if key != self.profile:
+            self.history.clear()
+            self.profile=key
+            self.answer=""
+        listening_now=bool(self.recorder or desk.live_desk.listener)
+        status=self.note or "입력 대기"
+        if desk.running:
+            status=desk.headline.get_text()
+            if live and desk.live_desk.controller.paused:
+                status="일시정지 · 계속 또는 새 지시"
+            elif live and desk.live_desk.controller.pending:
+                status="발화 감지 · 다음 동작 보류"
+            elif live and desk.live_desk.controller.revision:
+                status=f"지시 {desk.live_desk.controller.revision}건 반영 · {status}"
+        elif self.chat:
+            status="답변을 작성하는 중…"
+        elif self.recorder:
+            status="받아쓰기 · 다시 누르면 종료"
+        elif desk.gate.snapshot() is None:
+            status="중지됨 · 다시 시작"
+        state=dict(choices=CHOICES,model=key,status=status[:128],answer=self.answer,
+                   running=bool(desk.running),live=live,busy=bool(self.chat or desk.preparing),
+                   listening=listening_now,armed=desk.gate.snapshot() is not None,
+                   pending=len(desk.inbox.pending()),voice="Whisper" if desk.audio.get("fallback") else "Mac")
+        if state!=self.previous:
+            self.previous=state
+            self.post("state",**state)
+
+    def receive(self,data):
+        if self.closing:
+            return False
+        try:
+            self.handle(data)
+        finally:
+            self.sync()
+        return False
+
+    def handle(self,data):
+        desk=self.desk
+        op=data["op"]
+        if op=="ready":
+            self.started=True
+            desk.window.hide()
+            return
+        if not self.started:
+            return
+        if op=="quit":
+            desk.quit()
+            return
+        if op=="hide":
+            self.mute()
+            return
+        if op=="details":
+            if desk.dialog:
+                desk.dialog.present()
+            elif desk.window.get_visible() and not desk.inbox.pending():
+                desk.window.hide()
+            else:
+                desk.present_desk()
+            return
+        if op=="stop":
+            if self.chat or self.recorder:
+                self.cancel()
+            elif not desk.preparing:
+                desk.toggle()
+            else:
+                desk.stop()
+            return
+        if desk.gate.snapshot() is None or desk.dialog or desk.preparing:
+            return
+        if op=="mic":
+            if desk.live_desk.active:
+                desk.live_desk.toggle()
+            elif not desk.running and not self.chat:
+                self.dictate()
+            return
+        if op=="select":
+            if not desk.running and not self.chat:
+                desk.model.set_active_id(data["model"])
+                self.note=""
+            return
+        if op not in ("send","screen"):
+            return
+        original=data["text"]
+        value=compose(original.strip())
+        if desk.live_desk.active and value:
+            result=desk.live_desk.controller.submit(value)
+            desk.live_desk.reply(result,value)
+            if result not in ("closed","invalid","full"):
+                self.post("accepted",text=original)
+            return
+        if desk.running or self.chat or self.recorder:
+            return
+        key=desk.model.get_active_id()
+        if op=="screen" or re.search(r"https://",value,re.I):
+            desk.from_bar(original)
+            return
+        if not value:
+            return
+        if key=="local":
+            try:
+                command=parse(value)
+            except ValueError:
+                self.note="모델을 선택하거나 화면 작업을 시작하세요."
+                self.answer="로컬 명령 예시  ·  계산기 열기, 브라우저 열기"
+            else:
+                desk.prepared(key,desk.gate.snapshot(),command,None)
+                if desk.inbox.pending():
+                    self.post("accepted",text=original)
+                    desk.present_desk()
+            return
+        self.answer=""
+        self.note=""
+        self.chat=token=Event()
+        history=self.history.copy()
+        def run():
+            try:
+                answer=reply(key,history,value,token)
+            except Exception:
+                answer=None
+            self.idle(self.chat_done,key,token,original,answer)
+        Thread(target=run,daemon=True,name="Skydive conversation").start()
+
+    def chat_done(self,key,token,original,answer):
+        if self.closing or token is not self.chat or token.is_set():
+            return False
+        self.chat=None
+        if self.desk.model.get_active_id()!=key:
+            self.sync()
+            return False
+        if not answer:
+            self.note="모델 연결을 확인하세요. 입력은 유지했습니다."
+        elif answer=="<SCREEN>":
+            self.desk.from_bar(original)
+        else:
+            self.note="답변 완료 · 이어서 입력하세요."
+            self.history=(self.history+[(original,answer[:1400])])[-4:]
+            self.answer=answer
+            self.post("accepted",text=original)
+            self.desk.last_readable=answer
+            self.desk.output.set_text(answer)
+        self.sync()
+        return False
+
+    def dictate(self):
+        if self.recorder:
+            self.mute()
+            return
+        self.note=""
+        def callback(kind,text):
+            self.idle(self.speech,listener,kind,text)
+        self.recorder=listener=listening.Listener(callback)
+        listener.start()
+
+    def speech(self,listener,kind,text):
+        if listener is not self.recorder or self.closing:
+            return False
+        if kind=="text":
+            self.post("draft",text=text)
+            self.mute()
+            self.note="받아쓰기 완료 · Enter로 보내기"
+        elif kind in ("error","closed"):
+            if kind=="error":
+                from .live_desk import ERRORS
+                self.note=ERRORS.get(text,"마이크와 로컬 음성 모델을 확인하세요.")
+            self.mute()
+        self.sync()
+        return False
+
+    def mute(self):
+        if self.recorder:
+            self.recorder.stop()
+            self.recorder=None
+        if self.desk.live_desk.listener:
+            self.desk.live_desk.stop_audio()
+
+    def cancel(self):
+        self.mute()
+        if self.chat:
+            self.chat.set()
+            self.chat=None
+            self.note="요청을 취소했습니다."
+        self.sync()
+
+    def fallback(self):
+        if not self.closing:
+            self.close()
+            self.desk.bar=None
+            self.desk.present_desk()
+        return False
+
+    def close(self):
+        if self.closing:
+            return
+        self.closing=True
+        self.cancel()
+        self.history.clear()
+        try:
+            self.updates.put_nowait(None)
+        except Full:
+            pass
+        if self.child:
+            if self.child.poll() is None:
+                self.child.terminate()
+                try:
+                    self.child.wait(1)
+                except subprocess.TimeoutExpired:
+                    self.child.kill()
+                    self.child.wait()

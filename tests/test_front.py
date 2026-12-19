@@ -84,6 +84,8 @@ class FrontTests(TestCase):
             trigger.clicked()
             self.assertEqual(a.dialog.planner.get_active_id(), "codex")
             self.assertEqual(a.dialog.goal.get_text(), "한글로\n작성해 줘")
+            if trigger is a.new_live:
+                a.dialog.sites.set_text("https://example.org/")
             self.assertEqual(a.dialog.proposal().context, "읽는 사람\n개발자")
             a.dialog.response(self.ui.Gtk.ResponseType.CANCEL)
         self.ask.assert_not_called()

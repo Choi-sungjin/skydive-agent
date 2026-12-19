@@ -54,20 +54,26 @@ enum LivePolicy {
         return protected.firstMatch(in: normalized, range: NSRange(normalized.startIndex..., in: normalized)) != nil
     }
 
-    private static func eligible(_ app: NSRunningApplication) -> Bool {
-        guard app.activationPolicy == .regular, !app.isHidden, !app.isTerminated,
-              app.processIdentifier > 1, let bundle = app.bundleIdentifier,
-              let name = app.localizedName, !name.isEmpty, name.count <= 80,
-              let url = app.bundleURL, url.pathExtension == "app",
-              let executable = app.executableURL, executable.path.hasPrefix(url.path + "/Contents/MacOS/"),
-              Bundle(url: url)?.bundleIdentifier == bundle else { return false }
+    static func allowsApplication(_ url: URL, bundle: String, name: String,
+                                  includeFinder: Bool = false) -> Bool {
+        guard url.isFileURL, url.pathExtension == "app", !name.isEmpty, name.count <= 80 else { return false }
         let path = url.resolvingSymlinksInPath().path
         let installed = path.hasPrefix("/Applications/") ||
             path.hasPrefix(FileManager.default.homeDirectoryForCurrentUser.path + "/Applications/")
         let builtIn = path.hasPrefix("/System/Applications/") && !path.contains("/Utilities/")
-        guard installed || builtIn || path == "/System/Library/CoreServices/Finder.app" else { return false }
+        guard installed || builtIn || (includeFinder && path == "/System/Library/CoreServices/Finder.app")
+        else { return false }
         let identity = clean([bundle, name, url.lastPathComponent].joined(separator: " "))
         return excluded.firstMatch(in: identity, range: NSRange(identity.startIndex..., in: identity)) == nil
+    }
+
+    private static func eligible(_ app: NSRunningApplication) -> Bool {
+        guard app.activationPolicy == .regular, !app.isHidden, !app.isTerminated,
+              app.processIdentifier > 1, let bundle = app.bundleIdentifier,
+              let name = app.localizedName, let url = app.bundleURL,
+              let executable = app.executableURL, executable.path.hasPrefix(url.path + "/Contents/MacOS/"),
+              Bundle(url: url)?.bundleIdentifier == bundle else { return false }
+        return allowsApplication(url, bundle: bundle, name: name, includeFinder: true)
     }
 
     private struct ScreenWindow {

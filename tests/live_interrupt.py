@@ -86,9 +86,10 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
     engine = Engine()
     control = engine.steering = Steering(engine.stopped)
     request = live_goal(dict(planner=profile,goal=DOCUMENT_GOAL if documents else KOREAN_GOAL if korean else GOAL,frames=profile in frame_media.PROFILES,
-                             sites=[PUBLIC],limit=12 if documents else 7,documents=documents,read_only=not documents))
+                             sites=[PUBLIC],start_on_target=True,limit=12 if documents else 7,documents=documents,read_only=not documents))
     heard, ready, played, done = Event(), Event(), Event(), Event()
     times = {}
+    listener_started = False
     errors = []
     def event(kind, text=""):
         if done.is_set():
@@ -96,10 +97,12 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
         if kind == "ready":
             ready.set()
         elif kind == "speech_start" and played.is_set():
-            times.setdefault("onset",time.monotonic())
-            control.speaking()
+            if "onset" not in times:
+                times["onset"] = time.monotonic()
+                control.speaking()
+                times["signal"] = time.monotonic()
         elif kind == "text" and played.is_set():
-            if re.sub(r"[\s,.?!。]+","",text) != phrase:
+            if "onset" not in times or re.sub(r"[\s,.?!。]+","",text) != phrase:
                 errors.append("phrase_mismatch")
                 engine.stopped.set()
                 control.silence(reset=True)
@@ -109,8 +112,10 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
             control.submit(text,voice=True)
             if microphone:
                 listener.stop()
-        elif kind == "no_speech":
-            control.silence()
+        elif kind == "no_speech" and "onset" in times and not heard.is_set():
+            errors.append("no_speech")
+            engine.stopped.set()
+            control.silence(reset=True)
         elif kind == "error":
             errors.append(text)
             ready.set()
@@ -118,12 +123,17 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
             control.silence(reset=True)
 
     def play():
-        if done.wait(.15):
+        if done.wait(.12):
             return
         times["play"]=time.monotonic()
         played.set()
         if microphone:
-            subprocess.run(["/usr/bin/afplay",str(path)],timeout=9,check=True)
+            try:
+                subprocess.run(["/usr/bin/afplay",str(path)],timeout=9,check=True)
+            except (OSError, subprocess.SubprocessError):
+                errors.append("playback_failed")
+                engine.stopped.set()
+                return
         else:
             listener.play()
         if not heard.wait(9) and not done.is_set():
@@ -131,6 +141,15 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
             engine.stopped.set()
 
     def update(s):
+        nonlocal listener_started
+        if s["phase"]=="thinking" and s["app"]=="browser" and not listener_started:
+            listener_started = True
+            listener.start()
+            if not ready.wait(20) or errors:
+                engine.stopped.set()
+                return
+        if s["phase"]=="acting" and s.get("revision") and "action" not in times:
+            times["action"]=time.monotonic()
         if s["phase"] == "thinking" and s["app"] == "browser" and "thinking" not in times:
             times["thinking"] = time.monotonic()
             Thread(target=play,daemon=True).start()
@@ -148,9 +167,6 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
     listener = listening.Listener(event) if microphone else FileInput(path,event)
     started=time.monotonic()
     try:
-        listener.start()
-        if not ready.wait(30) or errors:
-            raise RuntimeError("no_source")
         with cleanup_test_results() as cleanup, patch.object(LiveBrowser,"perform",safe):
             receipt=engine.perform(request,progress=update)
             if documents:
@@ -166,12 +182,14 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
                         matched = phrase in text and "python" in text.casefold() and verified.get("verified") is True
     finally:
         done.set()
-        listener.stop()
-        listener.closed.wait(3)
+        if listener_started:
+            listener.stop()
+            listener.closed.wait(3)
         engine.close()
     answer=receipt.get("summary","")
     timestamps={end+"_ms":round(1000*(times[end]-times[start])) for start,end in (
-        ("play","onset"),("onset","interrupted"),("onset","heard"),("heard","resumed"))
+        ("play","onset"),("onset","signal"),("onset","interrupted"),("onset","heard"),("heard","resumed"),
+        ("heard","action"))
         if end in times and start in times}
     video=receipt.get("video",[])
     visual=profile!="ollama"
@@ -184,7 +202,8 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
              age_ms=[v.get("age_ms") for v in video],steps=[s["action"] for s in receipt.get("steps",[])],
              error=errors[0] if errors else receipt.get("error"))
     result["ok"]=bool(receipt["ok"] and heard.is_set() and result["reply_match"] and result["page_match"]
-                      and result["interrupted"] and not errors and
+                      and result["interrupted"] and control.received==1 and "resumed" in times
+                      and "action" in times and "onset" in times and not errors and
                       (not visual or (control.samples and video and all(v.get("realtime") for v in video))))
     if documents:
         apps = [v["app"] for v in video]

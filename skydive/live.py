@@ -377,7 +377,7 @@ class LiveRun:
             self.user_goal = self.scope.goal + "\n" + "\n".join(
                 f"추가 지시 {i}. {msg}" for i,msg in enumerate(self.turn.messages, 1))
             self.error = None
-        if self.step == 1 and not self.revision and self.agent in ("ollama", frame_media.LOCAL) and self.scope.documents:
+        if self.step == 1 and not self.revision and not self.active and self.agent in ("ollama", frame_media.LOCAL) and self.scope.documents:
             # A goal-only planning pass on the same local model. It cannot dispatch actions.
             self.tasks, self.model_id = checklist.propose(self.agent, dict(
                 goal=self.scope.goal, context=self.scope.context, documents=True), interrupted)
@@ -391,6 +391,9 @@ class LiveRun:
                      allowed=self.allowed(), controls=controls(self.current,self.active=="browser"),
                      viewport=self.current.get("viewport"), verified=sorted(self.verified),
                      previous=self.last, error=self.error, remaining=self.scope.limit-self.step+1)
+        if self.scope.start_on_target:
+            state["initial_target"] = "w1" if self.scope.windows else "browser"
+            state["starting_observation"] = "The approved starting window has already been opened. Use its current view."
         if self.scope.read_only:
             state["controls"] = []
             state["read_only"] = True
@@ -405,6 +408,8 @@ class LiveRun:
                                                "Only replace conflicting parts. Stay within scope. Do not repeat completed steps.")
             state["history"] = self.recent_actions[-10:]
         prompt = (PROMPT + "\n" if self.step == 1 else "Current state. Choose the next action.\n")
+        if self.scope.sites:
+            prompt += "Use only approved numbered sites 1 and above. Site 0 is unavailable.\n"
         if self.scope.frames:
             # CLI agents can be stateless. Carry only past actions and their own generated
             # text, never DOM contents, local OCR, screen captions or other apps' data.
@@ -614,7 +619,7 @@ reveal selects kind in Finder. finish only when all user tasks are complete. Do 
         if name == "open":
             site = cmd["site"]
             if (type(site) is not int or not 0 <= site <= len(self.scope.sites)
-                    or ((self.scope.frames or self.scope.read_only) and self.scope.sites and site == 0)):
+                    or (self.scope.sites and site == 0)):
                 raise Fault("site_not_approved")
             self.leave()
             url = self.scope.sites[site-1] if site else ""
@@ -684,6 +689,23 @@ reveal selects kind in Finder. finish only when all user tasks are complete. Do 
                 cleanup.enter_context(self.planner)
                 if self.agent in drivers.DIRECT and not self.planner.session.embedded:
                     raise Fault("video_transport_unavailable")
+                if self.scope.start_on_target:
+                    # A reviewed, deterministic startup action, never a model-chosen target.
+                    # Resolve the target before any prompt is submitted. Failed capture
+                    # must not cause a blind retry against an empty workspace.
+                    self.guard()
+                    if self.scope.windows:
+                        self.report("preparing","switch")
+                        self.activate("w1")
+                        initial = dict(action="switch",target="w1")
+                    else:
+                        self.report("preparing","open")
+                        initial = dict(action="open",site=1)
+                        self.act(initial)
+                    self.last = initial["action"]
+                    self.recent_actions.append(dict(initial,active=self.active,ok=True))
+                    self.steps.append(dict(action=self.last,app=self.active,ok=True,initial=True))
+                    self.guard()
                 for n in range(1,self.scope.limit+1):
                     self.step = n
                     action = "observe"
@@ -722,6 +744,8 @@ reveal selects kind in Finder. finish only when all user tasks are complete. Do 
                             self.vision.close()
                         if self.error in ("window_unavailable","browser_not_visible","browser_closed"):
                             self.leave()
+                            if self.scope.start_on_target:
+                                return self.receipt(self.error)
                     if self.scope.frames or self.tasks or self.control:
                         historic = {"action":action, "active":self.active, "ok":not self.error}
                         if not self.error:

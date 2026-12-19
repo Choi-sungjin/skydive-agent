@@ -1,4 +1,5 @@
 """A local command bar, named agent queue and human approval surface."""
+import os
 from pathlib import Path
 from queue import Queue
 import re
@@ -28,6 +29,15 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 
 CSS = b"""
+dialog, dialog.background, .review-surface, .review-content, .review-rows, .review-surface viewport,
+.review-surface scrolledwindow, .review-surface actionbar, .review-surface buttonbox {
+  background-color: #11181e; background-image:none; color:#ecf5f5; border:none;
+}
+.review-surface checkbutton, .review-surface spinbutton, .review-surface spinbutton entry { color:#ecf5f5; }
+.review-surface spinbutton entry { background-color: #1b2a33; }
+.review-surface button { padding:4px 10px; }
+.review-surface .selection-list, .review-surface .selection-list viewport {background-color:#182631;}
+.review-surface .heading { font-size:17px; }
 window, headerbar { background: #11181e; color: #eaf3f5; box-shadow: none; }
 headerbar { border-bottom: 1px solid #31414c; }
 label { color: #ecf5f5; text-shadow:none; }
@@ -187,6 +197,9 @@ def summary(result):
                 "protected_window": "보호된 창에서 영상 및 제어를 중지했습니다.",
                 "live_timeout": "제한 시간이 지나 작업을 중지했습니다.",
                 "video_setup_required": "README의 영상 모델 설치 절차를 확인하세요.",
+                "planner_blocked": "모델이 진행하지 못했습니다. ‘대상 다시 선택’에서 창이나 주소를 확인하세요.",
+                "window_unavailable": "창이 닫히거나 최소화되었습니다. 다시 연 뒤 대상을 선택하세요.",
+                "browser_not_visible": "브라우저가 보이지 않습니다. 창이나 주소를 다시 확인하세요.",
                 "model_not_confirmed": "선택한 모델과 추론 수준을 확인할 수 없습니다.",
                 "model_unavailable": "계정에서 선택한 모델을 제공하지 않습니다.",
                 "profile_missing": "선택한 Atlas 프로필에 먼저 로그인하세요.",
@@ -232,15 +245,29 @@ class ScopeDialog(Gtk.Dialog):
     def __init__(self, parent, planner, goal, title, options, context=""):
         super().__init__(title=title, transient_for=parent, modal=True,
                          destroy_with_parent=True)
-        self.set_default_size(594, -1)
+        screen = Gdk.Display.get_default().get_primary_monitor()
+        height = screen.get_workarea().height if screen else 800
+        self.set_default_size(650, min(702, max(390, height - 92)))
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.get_style_context().add_class("review-surface")
+        self.get_child().get_style_context().add_class("review-surface")
+        body = self.get_content_area()
+        body.get_style_context().add_class("review-content")
         self.set_keep_above(True)
         self.add_button("취소", Gtk.ResponseType.CANCEL)
         submit = self.add_button("검토 목록에 추가", Gtk.ResponseType.OK)
         submit.get_style_context().add_class("main")
         self.connect("key-press-event", self.cancel_on_escape)
-        self.grid = Gtk.Grid(column_spacing=16, row_spacing=10)
-        self.grid.set_border_width(18)
-        self.get_content_area().add(self.grid)
+        self.grid = Gtk.Grid(column_spacing=14, row_spacing=7)
+        self.grid.get_style_context().add_class("review-rows")
+        self.grid.set_border_width(14)
+        pane = Gtk.ScrolledWindow()
+        pane.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        pane.add(self.grid)
+        body.pack_start(pane,True,True,0)
+        footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6)
+        footer.set_border_width(12)
+        body.pack_start(footer,False,False,0)
         self.grid.attach(label(title + "  ·  목표와 허용 범위", "heading"), 0, 0, 2, 1)
         self.planner = Gtk.ComboBoxText()
         for key in options:
@@ -259,10 +286,10 @@ class ScopeDialog(Gtk.Dialog):
             self.grid.attach(hint, 0, 10, 2, 1)
         self.notice = label("", "disclosure")
         self.notice.set_max_width_chars(54)
-        self.grid.attach(self.notice, 0, 11, 2, 1)
+        footer.pack_start(self.notice,False,False,0)
         self.info = label("목록에 추가한 뒤 메인 창에서 범위를 승인하면 시작합니다.", "live")
         self.info.set_max_width_chars(54)
-        self.grid.attach(self.info, 0, 12, 2, 1)
+        footer.pack_start(self.info,False,False,0)
         self.planner.connect("changed", self.select_transport)
         self.frames.connect("toggled", self.disclosure)
         self.select_transport()
@@ -342,31 +369,55 @@ class LiveDialog(ScopeDialog):
     """The window picker is available only in this local, explicit review flow."""
 
     fallback = "controls"
+    _url_pattern = re.compile(r"""(?i)(?<![a-z0-9_])https://[^\s<>"'‘’“”`，,]+""")
+    _errors = {
+        "accessibility_required": "시스템 설정에서 손쉬운 사용 권한을 확인하세요.",
+        "screen_recording_permission_required": "시스템 설정에서 화면 기록 권한을 확인하세요.",
+        "app_not_allowed": "이 앱은 제어할 수 없습니다.",
+        "protected_window": "민감한 정보가 있는 보호된 창입니다.",
+        "ambiguous_window": "창을 구분할 수 없습니다. 창 위치를 바꾸고 새로고침하세요.",
+        "window_unavailable": "창이 닫혔거나 보이지 않습니다. 목록을 새로고침하세요.",
+        "focus_failed": "창이 앞으로 오지 않았습니다. 직접 창을 연 뒤 다시 확인하세요.",
+        "window_adapter_unavailable": "창 제어 도구가 없습니다. 설치와 빌드 상태를 확인하세요.",
+    }
 
     def __init__(self, parent, planner, goal, context=""):
         super().__init__(parent, planner, goal, "라이브 제어", LIVE_PLANNERS, context)
         self.goal.set_placeholder_text("선택한 창에서 할 일을 작성하세요.")
         self.browser = Gtk.CheckButton(label="전용 브라우저 사용")
         self.browser.set_active(True)
+        self.browser.set_tooltip_text("허용 사이트나 연습 페이지를 선택했을 때만 전용 브라우저를 사용합니다.")
         self.documents = Gtk.CheckButton(label="새 텍스트·PDF 작성 및 Finder에서 표시")
         self.read_only = Gtk.CheckButton(label="읽기 전용")
         self.read_only.set_tooltip_text("창 전환, 허용 주소 열기, 관찰, 스크롤만 가능합니다.")
         self.read_only.connect("toggled",self.read_mode)
         self.field("허용 범위", row((self.browser, False), (self.documents, False), (self.read_only,False)), 3)
-        self.sites = Gtk.Entry(placeholder_text="https://example.com 등 최대 8개 · 쉼표로 구분")
-        self.browser.connect("toggled", lambda b: self.sites.set_sensitive(b.get_active()))
-        self.field("허용 사이트", self.sites, 4)
+        self.sites = Gtk.Entry(placeholder_text="https://example.com  ·  최대 8개, 쉼표로 구분")
+        self.sites.set_tooltip_text("목표에서 찾은 공개 HTTPS 주소를 검토하고 필요 없는 주소는 지우세요.")
+        self.practice = Gtk.CheckButton(label="연습 페이지")
+        self.practice.set_tooltip_text("주소를 지정하지 않고 이 기기의 브라우저 연습 화면만 엽니다.")
+        self.field("허용 사이트", row((self.sites, True), (self.practice, False)), 4)
         self.window_checks = []
+        self._focus_buttons = {}
+        self._preferred = None
+        self._busy = self._loaded = self._manual_sites = self._filling = False
         self.load_windows = button("창 목록 불러오기", self.list_windows)
-        self.count = label("선택 0 / 6  ·  창 제목은 읽지 않습니다.", "muted")
-        self.field("기존 창", row((self.load_windows, False), (self.count, True)), 5)
+        self.launch_app = button("앱 열기…", self.launch_picker)
+        self.count = label("", "muted")
+        self.field("기존 창", row((self.load_windows, False), (self.launch_app, False), (self.count, True)), 5)
         self.window_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.window_list.set_border_width(8)
         self.window_list.add(label("민감한 앱은 제외됩니다. 필요한 창만 선택하세요.", "muted"))
         scroll = Gtk.ScrolledWindow()
+        scroll.get_style_context().add_class("selection-list")
         scroll.set_min_content_height(100)
         scroll.add(self.window_list)
-        self.field("", scroll, 6)
+        self.target_hint = label("", "live")
+        self.target_hint.set_max_width_chars(54)
+        picker = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        picker.pack_start(scroll, True, True, 0)
+        picker.pack_start(self.target_hint, False, False, 0)
+        self.field("", picker, 6)
         self.limit = Gtk.SpinButton.new_with_range(3, 32, 1)
         self.limit.set_numeric(True)
         self.limit.set_value(18)
@@ -376,6 +427,83 @@ class LiveDialog(ScopeDialog):
         self.field("마이크", self.handsfree, 8)
         self.closed = False
         self.connect("destroy", self.closed_dialog)
+        self.connect("map", self._mapped)
+        self.goal.connect("changed", self._goal_changed)
+        self.sites.connect("changed", self._sites_changed)
+        for control in (self.browser, self.documents, self.practice):
+            control.connect("toggled", self.selection_changed)
+        self._goal_changed()
+
+    def launch_picker(self, *_):
+        from .launch import choose_app
+        choose_app(self)
+
+    def _mapped(self, *_):
+        if not self._loaded:
+            self.list_windows()
+
+    @classmethod
+    def _suggest_sites(cls, text):
+        """Propose only explicit safe links. No DNS requests or page loading."""
+        from urllib.parse import unquote, urlsplit
+        from .live_browser import _PRIVATE, _safe_url
+
+        urls = []
+        for match in cls._url_pattern.finditer(text):
+            url = match[0].rstrip(".,;:!?)]}。")
+            url = re.sub(r"(?:에서|으로|을|를|은|는|와|과|에|로)$", "", url)
+            if len(url) > 512 or not _safe_url(url) or url in urls:
+                continue
+            parts = urlsplit(url)
+            data = unquote(unquote(parts.path + "?" + parts.query + "#" + parts.fragment))
+            if _PRIVATE.search(data) or re.search(r"(?i)[?&#](?:auth|key|session|signature|sig|code)=", data):
+                continue
+            urls.append(url)
+            if len(urls) == 8:
+                break
+        return urls
+
+    def _goal_changed(self, *_):
+        from .commands import ALIASES
+        text = self.goal.get_text()
+        if not self._manual_sites:
+            suggested = ", ".join(self._suggest_sites(text))
+            if suggested != self.sites.get_text():
+                self._filling = True
+                try:
+                    self.sites.set_text(suggested)
+                finally:
+                    self._filling = False
+
+        # Move matching rows up without changing the user's grants.
+        goal = self._url_pattern.sub(" ", text).casefold()
+        aliases = {app for name, app in ALIASES.items() if name.casefold() in goal}
+        opened, matching, others = [], [], []
+        for box, item in self.window_checks:
+            name = item["name"].casefold()
+            if (item["pid"], item["bundle"]) == self._preferred:
+                opened.append(box)
+                suffix = "   ·   방금 연 앱"
+            elif name in goal or ALIASES.get(name) in aliases:
+                matching.append(box)
+                suffix = "   ·   목표와 일치"
+            else:
+                others.append(box)
+                suffix = ""
+            box.set_label(f"{item['name'][:28]}   ·   창 {item['window']}{suffix}")
+        for i, box in enumerate(opened + matching + others):
+            self.window_list.reorder_child(box.get_parent(), i)
+        self.selection_changed()
+
+    def _sites_changed(self, *_):
+        if not self._filling:
+            self._manual_sites = True
+        self.selection_changed()
+
+    def _sites(self):
+        if not self.browser.get_active():
+            return []
+        return [s.strip() for s in self.sites.get_text().split(",") if s.strip()]
 
     def read_mode(self, *_):
         if self.read_only.get_active():
@@ -385,73 +513,143 @@ class LiveDialog(ScopeDialog):
     def closed_dialog(self, *_):
         self.closed = True
 
-    def list_windows(self, *_):
-        self.load_windows.set_sensitive(False)
-        self.set_response_sensitive(Gtk.ResponseType.OK, False)
+    def _set_busy(self, busy):
+        self._busy = busy
+        self.load_windows.set_sensitive(not busy)
+        self.launch_app.set_sensitive(not busy)
+        self.window_list.set_sensitive(not busy)
+        self.selection_changed()
+
+    def list_windows(self, *_, select=None):
+        if self.closed or self._busy:
+            return
+        self._loaded = True
+        self._set_busy(True)
         self.count.set_text("허용 가능한 창 확인 중…")
 
         def load():
             from .live_scope import local_windows
             try:
-                choices = local_windows()
-            except (OSError, ValueError, subprocess.SubprocessError):
-                choices = []
-            GLib.idle_add(self.show_windows, choices)
+                choices = local_windows(strict=True)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                GLib.idle_add(self.show_windows, [], None, str(exc))
+            else:
+                GLib.idle_add(self.show_windows, choices, select)
 
         Thread(target=load, daemon=True).start()
 
-    def show_windows(self, choices):
+    @staticmethod
+    def _key(item):
+        return item["pid"], item["bundle"], item["window"]
+
+    def show_windows(self, choices, select=None, error=None, *, preferred=None):
         if self.closed:
             return GLib.SOURCE_REMOVE
+        self._loaded = True
+        self._preferred = preferred
+        previous = {self._key(item) for box, item in self.window_checks if box.get_active()}
+        keys = previous.intersection(self._key(item) for item in choices)
+        if isinstance(select, dict):
+            select = self._key(select)
+        if select and len(keys) < 6 and select in [self._key(item) for item in choices]:
+            keys.add(select)
         for child in self.window_list.get_children():
             child.destroy()
         self.window_checks.clear()
+        self._focus_buttons.clear()
         for item in choices:
-            box = Gtk.CheckButton(label=f"{item['name']}   ·   창 {item['window']}")
+            box = Gtk.CheckButton()
+            box.set_tooltip_text(item["name"])
+            box.set_active(self._key(item) in keys)
             box.connect("toggled", self.selection_changed)
             self.window_checks.append((box, item))
-            show = Gtk.Button(label="창 확인")
-            show.set_tooltip_text("영상 전송 없이 이 창을 앞으로 가져옵니다.")
+            show = Gtk.Button(label="창 확인 및 선택")
+            show.set_tooltip_text("창을 앞으로 가져온 뒤 성공하면 이 창을 체크합니다. 이때 영상은 전송하지 않습니다.")
             show.connect("clicked", self.locate_window, item)
+            self._focus_buttons[box] = show
             self.window_list.add(row((box, True), (show, False)))
         if not choices:
-            self.window_list.add(label("선택 가능한 창이 없습니다. 앱을 열고 권한을 확인하세요.", "muted"))
+            detail = self._errors.get(error, "창 목록을 불러오지 못했습니다. 권한과 설치 상태를 확인하세요.") if error else (
+                "선택할 창이 없습니다. ‘앱 열기…’로 작업할 앱을 여세요. 민감한 앱은 제외됩니다.")
+            self.window_list.add(label(detail, "disclosure" if error else "muted"))
+        self._goal_changed()
         self.window_list.show_all()
-        self.selection_changed()
         self.load_windows.set_label("목록 새로고침")
-        self.load_windows.set_sensitive(True)
-        self.set_response_sensitive(Gtk.ResponseType.OK, True)
+        self._set_busy(False)
+        if select and select not in keys:
+            self.info.set_text("창 목록에서 원하는 창이 맞는지 확인하고 직접 선택하세요. 최대 6개까지 가능합니다.")
+        elif previous - keys:
+            self.info.set_text("기존 선택 중 닫히거나 바뀐 창은 제외했습니다.")
         return GLib.SOURCE_REMOVE
 
     def locate_window(self, control, item):
         from .live_scope import native_action, window_info
-        control.set_sensitive(False)
+        if self._busy or self.closed:
+            return
+        self._set_busy(True)
         def complete(reply):
             if not self.closed:
-                control.set_sensitive(True)
-                self.info.set_text("창을 앞으로 가져왔습니다. 영상을 보낼 창인지 확인하세요." if reply.get("ok")
-                                   else "창을 확인하지 못했습니다. 목록을 새로고침하세요.")
+                self._set_busy(False)
+                if reply.get("ok"):
+                    for box, current in self.window_checks:
+                        if self._key(current) == self._key(item) and box.get_sensitive():
+                            box.set_active(True)
+                            self.info.set_text(f"{item['name']} · 창 {item['window']}을 선택했습니다.")
+                            break
+                else:
+                    self.info.set_text(self._errors.get(reply.get("error"), "창 확인 실패 · 목록을 새로고침하세요."))
             return GLib.SOURCE_REMOVE
 
         def locate():
-            reply = native_action("focus", window_info(item), agent="Skydive")
+            try:
+                reply = native_action("focus", window_info(item), agent="Skydive")
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                reply = {"ok": False, "error": str(exc)}
             GLib.idle_add(complete, reply)
 
         Thread(target=locate, daemon=True).start()
 
     def selection_changed(self, *_):
+        sites = self._sites()
+        enabled = self.browser.get_active()
+        self.sites.set_sensitive(enabled)
+        self.practice.set_sensitive(enabled and not sites)
+        if not self.practice.get_sensitive() and self.practice.get_active():
+            self.practice.set_active(False)
         selected = sum(box.get_active() for box, _ in self.window_checks)
-        self.count.set_text(f"선택 {selected} / 6  ·  새로고침하면 선택이 해제됩니다.")
+        self.count.set_text(f"선택 {selected} / 6개  ·  제목 제외")
         for box, _ in self.window_checks:
             box.set_sensitive(selected < 6 or box.get_active())
+            self._focus_buttons[box].set_sensitive(box.get_sensitive())
+        targets = []
+        if selected:
+            targets.append(f"기존 창 {selected}개")
+        if sites:
+            targets.append(f"사이트 {len(sites)}개" + (" · 목표에서 가져옴" if not self._manual_sites else ""))
+        if self.practice.get_active():
+            targets.append("연습 페이지")
+        if self.documents.get_active():
+            targets.append("새 문서")
+        style = self.target_hint.get_style_context()
+        if targets:
+            style.remove_class("disclosure")
+        else:
+            style.add_class("disclosure")
+        self.target_hint.set_text("  /  ".join(targets) if targets else "창·사이트·새 문서·연습 페이지 중 하나를 선택하세요.")
+        self.set_response_sensitive(Gtk.ResponseType.OK, bool(targets) and not self._busy)
 
     def proposal(self):
-        sites = [s.strip() for s in self.sites.get_text().split(",") if s.strip()]
+        sites = self._sites()
+        windows = [item for box, item in self.window_checks if box.get_active()]
+        practice = self.browser.get_active() and self.practice.get_active() and not sites
+        browser = bool(sites) or practice
+        if not (browser or windows or self.documents.get_active()):
+            raise ValueError("live_target_required")
         return live_goal(dict(goal=self.goal.committed().strip(), context=self.context, planner=self.planner.get_active_id(),
-                              browser=self.browser.get_active(), sites=sites if self.browser.get_active() else [],
+                              browser=browser, sites=sites,
                               frames=self.frames.get_active(),
                               documents=self.documents.get_active(),read_only=self.read_only.get_active(), limit=self.limit.get_value_as_int(),
-                              windows=[item for box, item in self.window_checks if box.get_active()]))
+                              windows=windows, start_on_target=len(windows) + len(sites) == 1 and not practice))
 
 
 class FloatingText(Gtk.Window):
@@ -511,10 +709,25 @@ def place_window(window, index):
     return (index+1) % len(positions)
 
 
+def initial_profile():
+    # A local preference contains only the chosen key, never prompts, keys or account data.
+    profile = os.getenv("SKYDIVE_DEFAULT_MODEL")
+    if not profile:
+        try:
+            path = Path.home()/".config/skydive-agent/input-profile"
+            if not path.is_symlink() and path.is_file() and path.stat().st_size <= 80:
+                profile = path.read_text(encoding="utf-8").strip()
+        except (OSError,UnicodeError):
+            pass
+    return profile if profile in AGENTS else "local"
+
+
 class Bridge(Gtk.Application):
-    def __init__(self, audio=None):
+    def __init__(self, audio=None, *, native_input=False):
         super().__init__(application_id="io.github.choisungjin.skydive.agent")
         self.window = self.server = self.timer = self.running = self.current = None
+        self.native_input = native_input
+        self.bar = None
         self.engine = Engine()
         self.gate = Gate()
         self.inbox = Inbox(self.gate, self.engine.apps)
@@ -536,6 +749,7 @@ class Bridge(Gtk.Application):
         self.dock = 0
         self.last_readable = ""
         self.folder = None
+        self.retry_scope = None
         self.dialog = None
         self.shortcut = None
         self.stop_key = self.summon_key = False
@@ -564,6 +778,12 @@ class Bridge(Gtk.Application):
         return self.inbox.receive(request)
 
     def present_prompt(self):
+        if self.bar and self.bar.started and not self.dialog:
+            self.bar.post("show")
+            return False
+        return self.present_desk()
+
+    def present_desk(self):
         if self.server is None:
             return False
         window = self.dialog or self.window
@@ -585,6 +805,8 @@ class Bridge(Gtk.Application):
             return
         self.window = Gtk.ApplicationWindow(application=self, title="Skydive Agent")
         self.window.set_default_size(794, 740)
+        if self.native_input:
+            self.window.connect("delete-event", self.close_desk)
         self.window.set_position(Gtk.WindowPosition.CENTER)
         self.window.set_keep_above(True)
         bar = Gtk.HeaderBar(title="Skydive Agent", show_close_button=True)
@@ -646,7 +868,9 @@ class Bridge(Gtk.Application):
         self.model = Gtk.ComboBoxText()
         for key, name in AGENTS.items():
             self.model.append(key, name)
-        self.model.set_active_id("local")
+        self.model.set_active_id(initial_profile() if self.native_input else "local")
+        if not self.model.get_active_id():
+            self.model.set_active_id("local")
         self.model.connect("changed", self.model_changed)
         self.prepare = button("명령 확인", self.prepare_input)
         top(row((self.model,True),(self.prepare,False),(self.new_live,False),
@@ -691,12 +915,14 @@ class Bridge(Gtk.Application):
         self.close_files = button("결과 창 닫기",self.close_results,"subtle")
         self.close_files.set_tooltip_text("이번 작업으로 만든 문서와 폴더 창만 닫습니다. 파일과 편집 중인 창은 남깁니다.")
         self.close_files.set_no_show_all(True)
+        self.retry_live = button("대상 다시 선택",self.retarget,"main")
+        self.retry_live.set_no_show_all(True)
         self.read_button = button("읽어 주기", self.read_result, "subtle")
         self.read_button.set_sensitive(False)
         self.float_button = button("텍스트 띄우기",self.float_text,"subtle")
         self.to_context = button("컨텍스트에 추가",self.add_context,"subtle")
         self.to_context.set_sensitive(False)
-        add(row((self.feedback,True),(self.reveal,False),(self.close_files,False),(self.float_button,False),(self.to_context,False),(self.read_button,False)))
+        add(row((self.feedback,True),(self.reveal,False),(self.close_files,False),(self.retry_live,False),(self.float_button,False),(self.to_context,False),(self.read_button,False)))
         self.meter = Gtk.ProgressBar()
         self.meter.set_no_show_all(True)
         add(self.meter)
@@ -704,24 +930,62 @@ class Bridge(Gtk.Application):
         add(frame, True)
         self.output.set_text("‘라이브 제어’에서 에이전트를 선택해 앱을 조작하세요.\n"
                              "‘문서 작업’으로 공개 자료에서 메모나 PDF를 만들 수 있습니다.")
-        self.window.show_all()
+        if self.native_input:
+            self.window.get_child().show_all()
+            self.window.get_titlebar().show_all()
+        else:
+            self.window.show_all()
         try:
             self.server = Server(self.receive).start()
         except OSError:
             self.headline.set_text("다른 창 또는 런타임 권한을 확인하세요.")
             self.halt.set_sensitive(False)
+            self.window.show_all()
             self.refresh()
             return
         self.start_shortcut()
         self.worker = Thread(target=self.run_jobs, name="Skydive owner", daemon=True)
         self.worker.start()
         self.gate.ready()
-        self.timer = GLib.timeout_add(300, self.refresh)
+        if self.native_input:
+            from .vibe import Vibe
+            self.bar = Vibe(self)
+            if not self.bar.start():
+                self.bar = None
+                self.window.show_all()
+        self.timer = GLib.timeout_add(200, self.refresh)
         self.refresh()
         self.entry.grab_focus()
         self.focus_editor(self.entry)
         if self.window.get_visible():
             GLib.idle_add(self.present_prompt)
+
+    def close_desk(self, *_):
+        if not self.bar or self.bar.closing:
+            return False
+        self.window.hide()
+        self.bar.post("show")
+        return True
+
+    def from_bar(self, original):
+        if self.running or self.preparing or self.dialog or self.gate.snapshot() is None:
+            return
+        if self.bar:
+            self.bar.mute()
+            self.bar.post("hide")
+        d = self.dialog = LiveDialog(self.window,self.model.get_active_id(),original,"")
+        d.bar_original = original
+        d.retry = True
+        d.set_title("Skydive · 화면 작업")
+        d.get_widget_for_response(Gtk.ResponseType.OK).set_label("이 범위로 실행")
+        d.info.set_text("선택한 창이나 사이트에서 바로 시작합니다. 마이크는 켠 경우에만 듣습니다.")
+        d.connect("response",self.submit_mission)
+        d.show_all()
+        d.present()
+        if d.get_window():
+            d.get_window().raise_()
+            d.get_window().focus(Gdk.CURRENT_TIME)
+        d.goal.grab_focus()
 
     def count_text(self, *_):
         self.counter.set_text(f"{len(self.entry.get_text()):,} / 1,000")
@@ -866,6 +1130,9 @@ class Bridge(Gtk.Application):
         if event == "stop":
             self.stop()
         elif event == "summon":
+            if self.bar and self.bar.started and not self.dialog:
+                self.bar.post("toggle")
+                return False
             return self.present_prompt()
         elif event in ("ready", "unavailable"):
             self.stop_key = event == "ready"
@@ -891,6 +1158,25 @@ class Bridge(Gtk.Application):
                 proc.wait(timeout=2)
             proc.stdout.close()
 
+    def retarget(self, *_):
+        scope = self.retry_scope
+        if not scope or self.running or self.dialog or self.preparing or self.gate.snapshot() is None:
+            return
+        # Do not overwrite a newer draft or silently renew old window or microphone grants.
+        self.expand()
+        d = self.dialog = LiveDialog(self.window,scope.planner,scope.goal,scope.context)
+        d.frames.set_active(scope.frames)
+        d.browser.set_active(bool(scope.sites) or scope.browser)
+        if scope.sites:
+            d.sites.set_text(", ".join(scope.sites))
+        d.documents.set_active(scope.documents)
+        d.read_only.set_active(scope.read_only)
+        d.limit.set_value(scope.limit)
+        d.retry = True
+        d.connect("response",self.submit_mission)
+        d.show_all()
+        d.goal.grab_focus()
+
     def create_mission(self, origin=None):
         if self.running or self.preparing or self.gate.snapshot() is None or self.dialog:
             return
@@ -915,7 +1201,12 @@ class Bridge(Gtk.Application):
             try:
                 cmd = dialog.proposal()
                 reply = self.inbox.handle(dict(op="submit", agent="local", command=cmd.wire()))
-            except ValueError:
+            except ValueError as exc:
+                if str(exc) == "live_target_required":
+                    dialog.info.set_text("작업할 창을 선택하거나 공개 HTTPS 주소를 입력하세요. 아직 모델을 호출하지 않았습니다.")
+                    field = dialog.sites if dialog.browser.get_active() else dialog.load_windows
+                    field.grab_focus()
+                    return
                 dialog.info.set_text("목표와 선택한 창, 허용 사이트를 확인하세요. 공개 HTTPS 주소를 입력하세요. 로그인이나 결제 주소는 사용할 수 없습니다."
                                      if isinstance(dialog, LiveDialog) else
                                      "목표는 1,000자까지, 필수 문구는 각 80자까지입니다. 서로 다른 공개 HTTPS 주소를 확인하세요.")
@@ -927,11 +1218,22 @@ class Bridge(Gtk.Application):
             self.local_names[number] = "사용자"
             if isinstance(dialog,LiveDialog) and dialog.handsfree.get_active():
                 self.listen_jobs.add(number)
-            self.entry.set_text("")
+            if not getattr(dialog,"retry",False):
+                self.entry.set_text("")
             self.refresh()
             self.select.set_active_id(str(number))
+        bar_request = hasattr(dialog, "bar_original") and self.bar is not None
         dialog.destroy()
         self.dialog = None
+        if bar_request:
+            self.bar.post("show")
+            if (response == Gtk.ResponseType.OK and self.gate.snapshot() is not None
+                    and self.current and self.current.number == number and self.current.command == cmd
+                    and self.current.number in self.local_names):
+                self.approve()
+                if self.running and self.running.number == number:
+                    self.bar.post("accepted",text=dialog.bar_original)
+
 
     def close_results(self, *_):
         if not self.folder or self.running or not self.close_files.get_sensitive():
@@ -1151,7 +1453,7 @@ class Bridge(Gtk.Application):
                                 if str(n) in items or (self.running and n == self.running.number)}
             self.listen_jobs.intersection_update(self.local_names)
             self.select.handler_unblock(self.selection_handler)
-        available = not (self.running or self.preparing) and self.gate.snapshot() is not None
+        available = not (self.running or self.preparing or (self.bar and (self.bar.chat or self.bar.recorder))) and self.gate.snapshot() is not None
         self.select.set_sensitive(bool(items) and available)
         if items and self.compact:
             self.compact = False
@@ -1174,6 +1476,8 @@ class Bridge(Gtk.Application):
         self.to_context.set_sensitive(bool(available and self.last_readable))
         self.read_button.set_sensitive(bool(available and self.last_readable and self.audio.get("speaker", True)))
         self.changed()
+        if self.bar:
+            self.bar.sync()
         return GLib.SOURCE_CONTINUE
 
     def changed(self, *_):
@@ -1230,7 +1534,7 @@ class Bridge(Gtk.Application):
 
     def approve(self, *_):
         item = self.current
-        if not item or self.running or self.preparing:
+        if not item or self.running or self.preparing or (self.bar and (self.bar.chat or self.bar.recorder)):
             return
         command = item.command
         if not command or not self.inbox.claim(item):
@@ -1238,8 +1542,13 @@ class Bridge(Gtk.Application):
             return
         self.silence()
         self.running = item
+        if self.bar:
+            self.bar.answer = self.bar.note = ""
+            self.bar.post("show")
         self.reveal.hide()
         self.close_files.hide()
+        self.retry_live.hide()
+        self.retry_scope = None
         if command.app == "workspace":
             self.model.set_active_id(command.planner)
             if self.video_stop:
@@ -1330,6 +1639,9 @@ class Bridge(Gtk.Application):
             if cmd and cmd.app == "workspace":
                 planner = result.get("planner") or cmd.planner
                 actor = f"{actor} 요청  ·  {_driver(planner, result.get('model'))}"
+                if not result.get("ok") and cmd.action == "live" and item.number in self.local_names:
+                    self.retry_scope = cmd
+                    self.retry_live.show()
                 paths = [Path(p) for p in result.get("artifacts", {}).values()]
                 if paths and all(len(p.parts) == 2 and not p.is_absolute()
                                  and p.parent == paths[0].parent and ".." not in p.parts for p in paths):
@@ -1340,10 +1652,15 @@ class Bridge(Gtk.Application):
             text = summary(result)
             self.output.set_text(text)
             self.last_readable = (result.get("summary") or text) if result.get("ok") else ""
+            if self.bar:
+                self.bar.note = "작업 완료" if result.get("ok") else "작업 중단 · 상세 창에서 확인"
+                self.bar.answer = (result.get("summary") or text)[:3500] if item.number in self.local_names else ""
         self.refresh()
         return False
 
     def stop(self):
+        if self.bar:
+            self.bar.cancel()
         self.engine.stopped.set()
         self.live_desk.close()
         if self.video_stop:
@@ -1375,6 +1692,8 @@ class Bridge(Gtk.Application):
             self.refresh()
 
     def do_shutdown(self):
+        if self.bar:
+            self.bar.close()
         self.engine.stopped.set()
         if hasattr(self,"live_desk"):
             self.live_desk.close()
@@ -1401,4 +1720,4 @@ class Bridge(Gtk.Application):
 
 
 if __name__ == "__main__":
-    raise SystemExit(Bridge(audio=voice.status()).run([]))
+    raise SystemExit(Bridge(audio=voice.status(),native_input=True).run([]))

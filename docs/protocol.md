@@ -8,7 +8,7 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 
 | Tool | Arguments | Purpose |
 |---|---|---|
-| `skydive_live` | `goal`, optional `context`, `frames`, `read_only`, `planner`, `sites`, `browser`, `documents`, `limit`, `agent` | Request direct video or control-metadata operation with explicit local approval |
+| `skydive_live` | `goal`, optional `context`, `frames`, `read_only`, `start_on_target`, `planner`, `sites`, `browser`, `documents`, `limit`, `agent` | Request direct video or control-metadata operation with explicit local approval |
 | `skydive_mission` | `goal`, `planner`, optional `context`, `frames`, `sources`, `outputs`, `required`, `motion_test`, `agent` | Propose a multi-app job and get a ticket |
 | `skydive_capabilities` | none | All known app and action combinations, including optional features |
 | `skydive_status` | none | Desk connection, armed state, adapters, pending and running counts |
@@ -42,7 +42,7 @@ The browser adapter supports `refresh` and `move_text`. The latter takes `text` 
 }
 ```
 
-An empty site list permits the dedicated browser's offline practice page. With sites, the operator can also open an approved starting URL and follow eligible same-host links. The desk can bind up to six on-screen native windows selected locally. Existing window selection and enumeration are unavailable over MCP, CLI, JSON, and Atlas. No browser, test exercise, note, PDF, or Finder action is compulsory in local Live mode. The user can approve new note and PDF output without granting access to existing documents.
+The local desktop requires an explicit window, approved website, new document grant or practice selection before submission. Local single-target jobs open that window or website before the first model observation. CLI clients can request the same for one site with `--start-on-target` or `"start_on_target":true`. The app picker has no IPC counterpart. For older clients an empty site list with the browser enabled still permits the offline practice page. A job with named websites rejects site zero. With sites, the operator can also open an approved starting URL and follow eligible same-host links. The desk can bind up to six on-screen native windows selected locally. Existing window selection and enumeration are unavailable over MCP, CLI, JSON, and Atlas. No browser, test exercise, note, PDF, or Finder action is compulsory in local Live mode. The user can approve new note and PDF output without granting access to existing documents.
 
 Gemini Neon High and Helium XHigh use the existing [Antigravity ACP connection](https://antigravity.google/docs/cli/acp/) and an [embedded resource](https://agentclientprotocol.com/protocol/v1/content) with the actual `video/mp4` bytes. The tested adapter is agy 1.6.1. The integration checks embedded-context capability, the selected model, and the reported thinking level. Availability of embedded resources alone does not prove model vision. Use the opt-in blind video test to verify a particular installation. Unsupported direct media does not fall back to OCR, text-only instructions, or another model.
 

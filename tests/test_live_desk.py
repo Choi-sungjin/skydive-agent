@@ -80,6 +80,7 @@ class LiveDeskTests(TestCase):
         self.assertFalse(dialog.get_mapped())
         self.assertFalse(dialog.handsfree.get_active())
         dialog.goal.set_text("연습 문구 확인")
+        dialog.practice.set_active(True)
         dialog.handsfree.set_active(listen)
         dialog.response(self.ui.Gtk.ResponseType.OK)
         ticket = self.app.current
@@ -104,6 +105,7 @@ class LiveDeskTests(TestCase):
         self.app.new_live.clicked()
         dlg = self.app.dialog
         dlg.goal.set_text("읽기")
+        dlg.sites.set_text("https://example.org/")
         dlg.documents.set_active(True)
         dlg.read_only.set_active(True)
         self.assertFalse(dlg.documents.get_sensitive())
@@ -126,6 +128,29 @@ class LiveDeskTests(TestCase):
         self.desk.listener.start.assert_called_once()
         self.assertEqual(controller.pending, 1)
         self.assertTrue(self.app.mic.get_style_context().has_class("recording"))
+
+    def test_retarget_restores_goal_without_overwriting_another_draft_or_rearming_voice(self):
+        self.engine.perform.side_effect = lambda *a,**kw: dict(ok=False,error="planner_blocked",app="workspace",
+                                                               action="live",planner="codex")
+        self.app.model.set_active_id("codex")
+        self.app.context.set_text("앞선 맥락")
+        self.request(listen=True)
+        self.app.apply.clicked()
+        self.wait_for(lambda:self.app.running is None)
+        self.assertTrue(self.app.retry_live.get_visible())
+        self.app.entry.set_text("다른 초안")
+        self.app.retry_live.clicked()
+        d = self.app.dialog
+        self.assertEqual(d.goal.committed(),"연습 문구 확인")
+        self.assertEqual(d.context,"앞선 맥락")
+        self.assertFalse(d.handsfree.get_active())
+        self.assertFalse(d.practice.get_active())
+        d.sites.set_text("https://example.org/")
+        d.response(self.ui.Gtk.ResponseType.OK)
+        self.assertEqual(self.app.entry.committed(),"다른 초안")
+        self.assertTrue(self.app.current.command.start_on_target)
+        self.assertEqual(self.app.current.state,"pending")
+        self.app.reject.clicked()
 
     def test_remote_request_cannot_arm_voice_even_when_a_local_opt_in_is_pending(self):
         local = self.request(listen=True)

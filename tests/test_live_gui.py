@@ -186,6 +186,7 @@ class LiveGuiTests(TestCase):
         app = self.app
         d = self.dialog(app.new_live)
         d.goal.set_text("연습 창 확인")
+        d.practice.set_active(True)
         d.response(self.ui.Gtk.ResponseType.OK)
         self.assert_video_consent("gemini-helium-xhigh")
         ticket = app.current

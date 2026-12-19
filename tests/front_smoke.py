@@ -80,6 +80,7 @@ def scenario(app):
     app.new_live.clicked()
     yield
     assert app.dialog.handsfree.get_mapped() and not app.dialog.handsfree.get_active()
+    app.dialog.sites.set_text("https://example.org/")
     app.dialog.read_only.set_active(True)
     app.dialog.response(Gtk.ResponseType.OK)
     app.apply.clicked()

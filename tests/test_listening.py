@@ -21,6 +21,69 @@ LOUD = struct.pack("<ff", .04, -.04) * 160
 
 @skipUnless(find_spec("numpy"), "NumPy is needed for offline PCM processing")
 class GateTests(TestCase):
+    @staticmethod
+    def harmonic(amplitude):
+        import numpy as np
+        t = np.arange(320) / RATE
+        samples = (np.sin(2 * np.pi * 300 * t) + .7 * np.sin(2 * np.pi * 600 * t))
+        return (amplitude * samples).astype("<f4").tobytes()
+
+    def test_quiet_articulated_voice_uses_longer_preroll_after_calibration(self):
+        gate = listening._Gate(RATE)
+        for _ in range(60):
+            self.assertEqual(gate.feed(QUIET), (None, None))
+        soft = [self.harmonic(a) for a in (.0022, .003, .0027)] * 3
+        changes = [gate.feed(block)[0] for block in soft]
+        self.assertEqual(changes, [None, None, "speech_start"] + [None] * 6)
+        for _ in range(25):
+            event, pcm = gate.feed(QUIET)
+        self.assertEqual(event, "phrase")
+        self.assertEqual(pcm, QUIET * 27 + b"".join(soft) + QUIET * 25)
+        self.assertFalse(gate.soft)
+        self.assertFalse(gate.lead)
+        self.assertFalse(gate.band_levels)
+
+    def test_soft_path_does_not_treat_stationary_noise_as_voice(self):
+        import numpy as np
+        random = np.random.default_rng(23)
+        t = np.arange(320) / RATE
+        for kind, blocks in [
+            ("tone", [(.003 * np.sin(2 * np.pi * 440 * t)).astype("<f4").tobytes()] * 70),
+            ("harmonics", [self.harmonic(.003)] * 70),
+            ("hiss", [random.normal(scale=.003, size=320).astype("<f4").tobytes() for _ in range(70)]),
+            ("pulse", [self.harmonic(.003)] * 2 + [QUIET] * 70),
+        ]:
+            with self.subTest(kind=kind):
+                gate = listening._Gate(RATE)
+                for block in [QUIET] * 60 + blocks:
+                    self.assertEqual(gate.feed(block), (None, None))
+
+    def test_low_level_path_requires_prior_quiet_and_signal_above_background(self):
+        soft = [self.harmonic(a) for a in (.0022, .003, .0027)] * 3
+        for background in [[], [struct.pack("<f", .0013) * 320] * 60]:
+            gate = listening._Gate(RATE)
+            for block in background + soft:
+                self.assertEqual(gate.feed(block), (None, None))
+
+    @skipUnless(find_spec("av"), "PyAV is needed for local recognition")
+    def test_quiet_phrase_has_bounded_gain_and_still_requires_vad(self):
+        import numpy as np
+        model = Mock()
+        model.transcribe.return_value = ([], None)
+        quiet = bytearray(self.harmonic(.006) * 40)
+        original = bytes(quiet)
+        with self.assertRaisesRegex(ValueError, "^no_speech$"):
+            voice._transcribe_pcm(RATE, quiet, model=model)
+        args, options = model.transcribe.call_args
+        self.assertTrue(options["vad_filter"])
+        self.assertEqual(options["vad_parameters"]["min_speech_duration_ms"], 90)
+        np.testing.assert_allclose(args[0], np.frombuffer(original, dtype="<f4") * 8)
+        self.assertEqual(quiet, original)
+        for block in (ZERO, QUIET, self.harmonic(.001)):
+            with self.assertRaisesRegex(ValueError, "^no_speech$"):
+                voice._transcribe_pcm(RATE, block * 40, model=model)
+        model.transcribe.assert_called_once()
+
     def test_digital_zero_stops_at_three_seconds_and_resets_on_any_signal(self):
         gate = listening._Gate(RATE)
         for _ in range(149):

@@ -230,6 +230,15 @@ def _transcribe_pcm(rate, pcm, *, model=None):
     streaming = model is not None
     if not streaming:
         model = _load_whisper()
+    elif len(audio) <= 3 * 16000:
+        # The streaming gate has already required sustained speech. Give VAD
+        # a usable level on quiet short phrases without amplifying silence,
+        # modifying the caller's PCM, or removing the final speech check.
+        peak = float(np.max(np.abs(audio)))
+        if peak < .004:
+            raise ValueError("no_speech")
+        if peak < .12:
+            audio = audio * min(8., .12 / peak)
     segments, _ = model.transcribe(audio, language="ko", task="transcribe",
                                    beam_size=2 if streaming else 5, temperature=0,
                                    condition_on_previous_text=False, vad_filter=True,

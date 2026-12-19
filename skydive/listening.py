@@ -30,10 +30,33 @@ class _Gate:
         self.rate = rate
         self.samples = round(rate * .020)
         self.size = 4 * self.samples
-        self.lead = deque(maxlen=12)  # include 240 ms around the onset
+        self.lead = deque(maxlen=30)  # up to 600 ms for quiet, late-detected speech
         self.noise = .001
         self.idle = self.voiced = self.quiet = self.zeros = 0
         self.audio = None
+        self.soft = False
+        self.window = None
+        self.band_levels = deque(maxlen=3)
+
+    def _speech_band(self, samples):
+        """Additional test only for the low-level path, never a VAD substitute."""
+        import numpy as np
+
+        if self.window is None:
+            self.window = np.hanning(self.samples).astype(np.float32)
+        power = np.abs(np.fft.rfft(samples * self.window)) ** 2
+        # Each 20 ms block has ~50 Hz bins. Require mostly speech-band power
+        # and reject steady hum/tones concentrated in a single Hann main lobe.
+        band = power[2:73]  # 100–3600 Hz
+        total = float(power.sum())
+        energy = float(band.sum())
+        peak = float((band[:-2] + band[1:-1] + band[2:]).max())
+        if not (energy > .60 * total and .12 * total < peak < energy - .05 * total):
+            return False
+        # Even multi-tone machinery can span the speech band, but its
+        # windowed power tends to stay flat over three consecutive blocks.
+        self.band_levels.append(energy)
+        return len(self.band_levels) < 3 or max(self.band_levels) > 1.2 * min(self.band_levels)
 
     def feed(self, block):
         import numpy as np
@@ -52,21 +75,29 @@ class _Gate:
         if self.audio is None:
             self.lead.append(block)
             self.idle += self.samples
-            if rms >= max(.005, self.noise * 3):
+            strong = rms >= max(.005, self.noise * 3)
+            soft = (not strong and self.idle >= .3 * self.rate
+                    and rms >= max(.0015, self.noise * 4) and self._speech_band(samples))
+            if not soft:
+                self.band_levels.clear()
+            if strong or soft:
+                self.soft |= soft
                 self.voiced += 1
                 if self.voiced >= 3:  # reject isolated clicks, notify after 60 ms
-                    self.audio = bytearray().join(self.lead)
+                    self.audio = bytearray().join(self.lead if self.soft else list(self.lead)[-12:])
+                    self.band_levels.clear()
                     self.lead.clear()
                     self.quiet = self.idle = 0
                     return "speech_start", None
             else:
                 self.noise = .97 * self.noise + .03 * rms
                 self.voiced = 0
+                self.soft = False
             if self.idle >= self.rate * IDLE_SECONDS:
                 return "idle", None
         else:
             self.audio.extend(block)
-            if rms >= max(.0028, self.noise * 1.6):
+            if rms >= max(.001 if self.soft else .0028, self.noise * 1.6):
                 self.voiced += 1
                 self.quiet = 0
             else:
@@ -74,6 +105,7 @@ class _Gate:
             if self.quiet >= 25 or len(self.audio) >= self.rate * voice.MAX_SECONDS * 4:
                 utterance, self.audio = self.audio, None
                 voiced, self.voiced = self.voiced, 0
+                self.soft = False
                 if voiced < 6:
                     return "no_speech", None
                 del utterance[self.rate * voice.MAX_SECONDS * 4:]

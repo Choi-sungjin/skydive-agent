@@ -54,9 +54,11 @@ def native_action(action, window=None, *, agent="Helium", **params):
     return dict(ok=False, error="window_adapter_unavailable")
 
 
-def local_windows():
+def local_windows(*, strict=False):
     """Local UI only. Never expose the desktop inventory to a client or planner."""
     result = native_action("list")
+    if strict and not result.get("ok"):
+        raise ValueError(result.get("error") or "window_adapter_unavailable")
     rows = []
     for row in result.get("windows", []) if result.get("ok") else []:
         try:
@@ -78,6 +80,7 @@ class LiveGoal:
     context: str = ""
     frames: bool = False
     read_only: bool = False
+    start_on_target: bool = False
     app: str = field(default="workspace", init=False)
     action: str = field(default="live", init=False)
     index = 0
@@ -85,7 +88,8 @@ class LiveGoal:
     def wire(self):
         return dict(app=self.app, action=self.action, goal=self.goal, planner=self.planner,
                     sites=list(self.sites), windows=[asdict(w) for w in self.windows],
-                    browser=self.browser, documents=self.documents, limit=self.limit, context=self.context, frames=self.frames, read_only=self.read_only)
+                    browser=self.browser, documents=self.documents, limit=self.limit, context=self.context, frames=self.frames, read_only=self.read_only,
+                    start_on_target=self.start_on_target)
 
     def describe(self, label=""):
         rows = [f"{AGENTS[self.planner]} · 최대 {self.limit}회",
@@ -94,13 +98,16 @@ class LiveGoal:
                 self.goal]
         if self.frames:
             rows[1] = frame_media.notice(self.planner)
+        if self.start_on_target:
+            rows.append("승인하면 먼저 지정한 창을 표시합니다." if self.windows else
+                        "승인하면 먼저 지정한 주소를 전용 브라우저에서 엽니다.")
         if self.context:
             rows.append("참고할 맥락\n" + self.context)
         rows += [f"제어할 창  ·  {w.name}   #{w.window}" for w in self.windows]
         if self.browser:
-            rows.append("전용 브라우저 · 지정한 주소만 열기" if self.read_only else
-                        "전용 브라우저  ·  아래 주소와 같은 호스트의 링크" if self.frames and self.sites else
-                        "전용 브라우저  ·  로컬 연습 페이지 및 아래 주소와 같은 호스트의 링크")
+            rows.append("전용 브라우저 · 로컬 연습 페이지" if not self.sites else
+                        "전용 브라우저 · 지정한 주소만 열기" if self.read_only else
+                        "전용 브라우저 · 아래 주소와 같은 호스트의 링크")
             rows.extend(self.sites)
         if self.documents:
             rows.append("새 텍스트·PDF 작성 및 결과 확인, Finder에서 선택 허용")
@@ -114,7 +121,7 @@ class LiveGoal:
 def live_goal(data):
     from .live_browser import _safe_url
     if (type(data) is not dict or data.keys() - {"app","action","goal","planner","sites","windows",
-                                                "browser","documents","limit","context","frames","read_only"}
+                                                "browser","documents","limit","context","frames","read_only","start_on_target"}
             or data.get("app", "workspace") != "workspace" or data.get("action","live") != "live"
             or not valid_prose(data.get("goal")) or data.get("planner", HELIUM) not in LIVE_PLANNERS
             or (data.get("context", "") != "" and not valid_prose(data["context"], 2000))):
@@ -130,7 +137,10 @@ def live_goal(data):
             or (sites and not browser) or not (browser or windows or documents)
             or type(limit) is not int or not 3 <= limit <= 32):
         raise ValueError("invalid_live_scope")
+    start = data.get("start_on_target", False)
+    if type(start) is not bool or (start and (len(sites)+len(windows)!=1 or (browser and not sites))):
+        raise ValueError("invalid_start_target")
     chosen = tuple(window_info(w) for w in windows)
     if len({w.window for w in chosen}) != len(chosen):
         raise ValueError("duplicate_window")
-    return LiveGoal(data["goal"],data.get("planner",HELIUM),tuple(sites),chosen,browser,documents,limit,data.get("context",""),frames,read_only)
+    return LiveGoal(data["goal"],data.get("planner",HELIUM),tuple(sites),chosen,browser,documents,limit,data.get("context",""),frames,read_only,start)

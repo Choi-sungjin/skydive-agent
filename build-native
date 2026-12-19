@@ -16,3 +16,5 @@ printf '%s' '{"app":"calculator","action":"status"}' | .build/skydive-host
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/LiveWindowPolicy.swift integrations/macos/LiveWindow.swift -o .build/live-window
 
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/CloseResults.swift -o .build/close-results
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/LiveWindowPolicy.swift integrations/macos/ChooseApplication.swift -o .build/choose-application
+./build-input

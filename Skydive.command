@@ -11,7 +11,7 @@ if .venv/bin/python -E -s -B -m skydive.agent show >/dev/null 2>&1; then
     exit 0
 fi
 if [ "$(/usr/bin/uname -s)" = Darwin ]; then
-    for item in SkydiveHost:skydive-host Dictate:dictate WindowStream:window-stream Readout:readout VideoText:video-text ArtifactHost:artifact-host CloseResults:close-results StopHotkey:stop-hotkey LiveWindow:live-window LiveWindowPolicy:live-window LiveWindowPolicy:window-stream; do
+    for item in SkydiveHost:skydive-host Dictate:dictate WindowStream:window-stream Readout:readout VideoText:video-text ArtifactHost:artifact-host CloseResults:close-results StopHotkey:stop-hotkey LiveWindow:live-window LiveWindowPolicy:live-window LiveWindowPolicy:window-stream LiveWindowPolicy:choose-application ChooseApplication:choose-application; do
         source_file="integrations/macos/${item%:*}.swift"
         binary=".build/${item#*:}"
         if [ ! -x "$binary" ] || [ "$source_file" -nt "$binary" ]; then
@@ -19,5 +19,9 @@ if [ "$(/usr/bin/uname -s)" = Darwin ]; then
             break
         fi
     done
+    panel=".build/Skydive Input.app/Contents/MacOS/SkydiveInput"
+    if [ ! -x "$panel" ] || [ integrations/macos/VibeBar.swift -nt "$panel" ] || [ integrations/macos/VibeBar-Info.plist -nt "$panel" ]; then
+        ./build-input
+    fi
 fi
 exec .venv/bin/python -E -s -B -m skydive.bridge

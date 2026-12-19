@@ -58,6 +58,8 @@ class FrameGuiTests(TestCase):
         self.app.entry.set_text("합성 화면 테스트")
         button.clicked()
         d = self.app.dialog
+        if button is self.app.new_live:
+            d.sites.set_text("https://example.org/")
         self.assertFalse(d.get_mapped())
         self.assertEqual(d.planner.get_active_id(), planner)
         self.assertTrue(d.frames.get_visible())
