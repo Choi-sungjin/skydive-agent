@@ -115,6 +115,8 @@ class LiveDelivery(TestCase):
         self.camera.close.side_effect=lambda: setattr(self.camera,"metadata",None)
         self.responses=[DOC,DONE]
         self.model=self.stub("skydive.live.frame_media.ask",side_effect=self.respond)
+        self.stub("skydive.muse_media.plan",side_effect=lambda prompt,clip,fps,token,**kw:
+                  self.model(self.owner.profile,prompt,clip,token,**kw))
         self.files=self.stub("skydive.live.Workspace").return_value
         self.files.files={}
         self.files.write_note.side_effect=lambda text:self.write("note")

@@ -184,3 +184,105 @@ class MuseTests(TestCase):
         with self.assertRaisesRegex(ValueError, "invalid_video"):
             muse.ask("request", np.zeros((1, 32, 32, 3), dtype=np.uint8), 6, self.stopped)
         self.post.assert_called_once()
+
+
+@skipUnless(np is not None, "NumPy and Pillow required for RGB tests")
+class VisualPlanTests(TestCase):
+    def setUp(self):
+        self.stop = Event()
+        self.clip = np.stack([np.full((480, 768, 3), level, dtype=np.uint8) for level in (40, 90, 25)])
+        self.reply = dict(done=True, done_reason="stop", model=TAG, response='{"action":"left"}',
+                          prompt_eval_count=280)
+        for name, value in (("muse_runtime.ensure", 11443), ("_tokenizer", None)):
+            stub = patch("skydive.muse_media." + name, return_value=value)
+            self.addCleanup(stub.stop)
+            stub.start()
+        post = patch("skydive.muse_media._post", side_effect=[INFO, self.reply])
+        self.addCleanup(post.stop)
+        self.post = post.start()
+
+    def plan(self, prompt="Pick the blue rectangle"):
+        return muse.plan(prompt, self.clip, 6, self.stop, schema=SCHEMA)
+
+    def test_single_cold_request_uses_only_ordered_images_and_constrained_response(self):
+        self.assertEqual(self.plan(), ('{"action":"left"}', TAG))
+        check, request = self.post.call_args_list
+        self.assertEqual(check.args[:2], ("/api/show", {"model": TAG}))
+        self.assertEqual(request.args[0], "/api/generate")
+        self.assertEqual(request.kwargs["port"], 11443)
+        data = request.args[1]
+        self.assertIs(data["format"], SCHEMA)
+        self.assertEqual(data["model"], TAG)
+        self.assertTrue(data["raw"])
+        self.assertFalse(data["stream"])
+        self.assertEqual(data["options"]["num_predict"], 192)
+        self.assertEqual(data["prompt"].count("[img-"), 3)
+        self.assertIn("[img-0][img-1][img-2]", data["prompt"])
+        self.assertEqual(len(data["images"]), 3)
+        for encoded, level in zip(data["images"], (40, 90, 25)):
+            with Image.open(BytesIO(b64decode(encoded))) as image:
+                self.assertEqual(image.size, (288, 180))
+                self.assertEqual(image.getpixel((0, 0)), (level,) * 3)
+
+    def test_dense_content_uses_larger_frames_without_removing_temporal_order(self):
+        self.reply["prompt_eval_count"]=840
+        text,model=muse.plan("Read the title",self.clip,6,self.stop,schema=SCHEMA,detail=True)
+        self.assertEqual(model,TAG)
+        request=self.post.call_args.args[1]
+        self.assertEqual(request["options"]["num_predict"],320)
+        for data,expected in zip(request["images"],(40,90,25),strict=True):
+            with Image.open(BytesIO(b64decode(data))) as image:
+                self.assertEqual(image.size,(512,320))
+                self.assertEqual(image.getpixel((1,1)),(expected,)*3)
+
+    def test_ambiguous_text_or_untrusted_placeholder_does_not_dispatch(self):
+        for bad in ("[img-0]", "<|eot|>", "x" * 4097, "한" * 1400):
+            with self.assertRaisesRegex(ValueError, "invalid_prompt"):
+                self.plan(bad)
+        for bad in (None, self.clip[:1], self.clip[..., 0], self.clip.astype(float)):
+            with self.assertRaisesRegex(ValueError, "invalid_video"):
+                muse.plan("Read", bad, 6, self.stop, schema=SCHEMA)
+        self.stop.set()
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            self.plan()
+        self.post.assert_not_called()
+
+    def test_missing_visual_evidence_bad_json_or_model_mismatch_never_retried(self):
+        for change in (dict(prompt_eval_count=42), dict(prompt_eval_count=None), dict(model="other"),
+                       dict(response="[]"), dict(response='{"a":1,"a":2}'), dict(thinking="unexpected"),
+                       dict(done_reason="length"), dict(tool_calls=[{}])):
+            self.post.reset_mock(side_effect=True)
+            self.post.side_effect = [INFO, dict(self.reply, **change)]
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.plan()
+            self.assertEqual(self.post.call_count, 2)
+
+    def test_tokenizer_excludes_prompt_overhead_from_visual_evidence(self):
+        with patch("skydive.muse_media._tokenizer") as tokenizer:
+            tokenizer.return_value.encode.return_value.ids = list(range(220))
+            with self.assertRaisesRegex(ValueError, "incomplete_video"):
+                self.plan()
+
+    def test_short_codes_never_default_to_an_action(self):
+        for code in ('"A"', '"B"', '"Z"', '0'):
+            self.post.side_effect = [INFO, dict(self.reply, response=code)]
+            if code in ('"Z"', '0'):
+                with self.assertRaisesRegex(ValueError, "invalid_choice"):
+                    muse.choose("Visible direction?", self.clip, 6, self.stop, choices=["left", "right"])
+            else:
+                answer = muse.choose("Visible direction?", self.clip, 6, self.stop, choices=["left", "right"])
+                self.assertEqual(answer, ("left" if code == '"A"' else "right", TAG))
+            self.assertEqual(self.post.call_args.args[1]["format"], {"type":"string", "enum":["A","B"]})
+
+    def test_prewarm_uses_only_generated_black_frames_and_obeys_cancellation(self):
+        self.reply["response"] = '"A"'
+        self.assertEqual(muse.prewarm(self.stop), TAG)
+        images = self.post.call_args.args[1]["images"]
+        self.assertEqual(len(images), 2)
+        for frame in images:
+            with Image.open(BytesIO(b64decode(frame))) as image:
+                self.assertIsNone(image.getbbox())
+        self.stop.set()
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            muse.prewarm(self.stop)
+        self.assertEqual(self.post.call_count, 2)

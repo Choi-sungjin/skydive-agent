@@ -61,7 +61,7 @@ def event(raw):
         return data
     if op=="auto" and set(data)=={"op","model"} and data["model"] in automatic.AVAILABLE:
         return data
-    if op in ("ready","details","mic","stop","hide","quit","manual") and len(data)==1:
+    if op in ("ready","details","mic","stop","hide","quit","manual","warm_muse") and len(data)==1:
         return data
     raise ValueError("invalid_event")
 
@@ -155,6 +155,8 @@ class Vibe:
                 status=f"변경 {desk.live_desk.controller.revision} · {status}"
         elif (not self.recorder and self.session and self.session.loader and self.session.loader.is_alive()):
             status=f"{badge(key)} 준비 중 · 지금 입력 가능"
+        elif self.session and self.session.preparing_muse and self.note=="Muse 준비 중" and not self.recorder:
+            status="Muse 준비 완료" if self.session.loaded else "Muse 준비 실패 · 로컬 설치 확인"
         elif self.chat:
             status="답변을 작성하는 중…"
         elif self.recorder:
@@ -273,6 +275,12 @@ class Vibe:
                 desk.stop()
             return
         if desk.gate.snapshot() is None or desk.dialog or desk.preparing:
+            return
+        if op=="warm_muse":
+            if (self.session and self.session.profile==frame_media.MUSE==desk.model.get_active_id()
+                    and not (desk.running or self.chat or self.recorder or desk.live_desk.listener)
+                    and self.session.warm_muse()):
+                self.note="Muse 준비 중"
             return
         if op=="mic":
             if desk.live_desk.active:

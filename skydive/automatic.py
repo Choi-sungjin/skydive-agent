@@ -47,7 +47,8 @@ def launchable(goal):
             if match:
                 extra.append(app)
                 break
-    return (*LAUNCH,*extra)
+    from .sim_control import targets
+    return (*LAUNCH,*extra,*targets(text))
 
 
 AVAILABLE = (*DIRECT,*frame_media.PROFILES)
@@ -125,7 +126,7 @@ def current_window():
 
 
 def open_application(app,*,user_goal=""):
-    if type(app) is not str or app not in launchable(user_goal):
+    if type(app) is not str or app not in _BUNDLES or app not in launchable(user_goal):
         raise ValueError("app_not_allowed")
     result = helper(action="open", app=app)
     if result.get("ok") is not True:
@@ -164,12 +165,32 @@ class DesktopSession:
         self.profile=profile
         self.revoked=Event()
         self.browser=None
+        self.lab=None
         self.previous=[]
         self.past_windows=[]
         self._current=None
         self._pinned=None
         self.loader=None
         self.loaded=False
+        self.preparing_muse=False
+
+    def warm_muse(self):
+        """Only the local automatic-mode menu can request the heavyweight warm-up."""
+        if (self.profile!=frame_media.MUSE or self.revoked.is_set()
+                or self.loader is not None and self.loader.is_alive()):
+            return False
+        self.loaded=False
+        self.preparing_muse=True
+        def warm():
+            from . import muse_media
+            try:
+                actual=muse_media.prewarm(self.revoked)
+                self.loaded=actual==muse_media.MODEL and not self.revoked.is_set()
+            except (OSError,RuntimeError,ValueError):
+                self.loaded=False
+        self.loader=Thread(target=warm,daemon=True,name="Skydive Muse preparation")
+        self.loader.start()
+        return True
 
     def preload(self):
         """UI opt-in only. No prompts, pixels, transcripts, pulls or cloud clients."""
@@ -227,6 +248,20 @@ class DesktopSession:
 
     def bind(self,run):
         """Do not send the window list or choose an unrelated fallback if current is protected."""
+        from .sim_control import Lab,start_target
+        name=start_target(run.scope.goal)
+        if not name and self.lab and self.lab.last and self.lab.last in self.lab.windows:
+            old=self.lab.windows[self.lab.last]
+            if not old.closed and old.frames and old.frames[-1][0]["focus"]:
+                name=self.lab.last
+        if name:
+            if not self.lab:
+                self.lab=Lab(self)
+            if self._current and self.browser.active and self.browser.process_id()==self._current.pid:
+                run.browser_window=self._current
+            run.lab=self.lab
+            self.lab.show(run,name)
+            return
         w = self._current
         if w and self.browser.active and self.browser.process_id()==w.pid:
             run.active="browser"
@@ -257,8 +292,13 @@ class DesktopSession:
         self.revoked.set()
         if self.loader is not None:
             self.loader.join(timeout=.4)
-        if self.browser is not None:
-            self.browser.close()
+        try:
+            if self.lab:
+                self.lab.close()
+                self.lab=None
+        finally:
+            if self.browser is not None:
+                self.browser.close()
         self.browser=None
         self._current=self._pinned=None
         self.previous.clear()

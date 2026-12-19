@@ -1,0 +1,9 @@
+# Optional flight lab, installed alongside requirements.txt.
+mujoco==3.17.0
+glfw==2.11.1
+
+# MCAP writer, Foxglove Protobuf schemas and macOS accessibility readback.
+mcap==1.7.0
+mcap-protobuf-support==0.6.0
+foxglove-schemas-protobuf==0.4.0
+pyobjc-framework-ApplicationServices==12.2.2 ; sys_platform == "darwin"

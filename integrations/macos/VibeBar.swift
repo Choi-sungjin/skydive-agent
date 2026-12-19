@@ -69,7 +69,7 @@ private final class BarPanel: NSPanel {
             return true
         }
         // Non-Latin input sources may report a composed letter for a keyboard shortcut.
-        let physical: [UInt16:String] = [0:"a", 6:"z", 7:"x", 8:"c", 9:"v", 12:"q", 13:"w", 2:"d"]
+        let physical: [UInt16:String] = [0:"a", 35:"p", 6:"z", 7:"x", 8:"c", 9:"v", 12:"q", 13:"w", 2:"d"]
         let key = physical[event.keyCode] ?? event.charactersIgnoringModifiers?.lowercased()
         if flags == [.command, .shift], key == "a" {
             if !event.isARepeat { shortcut?("automatic") }
@@ -79,6 +79,10 @@ private final class BarPanel: NSPanel {
         if reviewing {
             if flags == .command && key == "w" { shortcut?("hide") }
             if flags == .command && key == "q" { shortcut?("quit") }
+            return true
+        }
+        if flags == [.command, .shift], key == "p" {
+            if !event.isARepeat { shortcut?("warm") }
             return true
         }
         if flags == .command {
@@ -297,7 +301,7 @@ private final class ConsentPage: NSView {
         paragraph("요청할 때마다 다른 앱의 현재 활성 창 화면과 지시가 선택한 모델에 전송됩니다. 개인정보와 기밀이 유출될 수 있으니 민감한 창은 닫아 주세요.")
         paragraph("별도 확인 없이 공개 웹사이트로 이동하고 계산기 등 앱을 열거나 새 문서를 만듭니다. 직접 이름을 말한 앱의 창도 공유될 수 있습니다. 모델 사용량이 차감될 수 있습니다.")
         if model == "Muse" {
-            paragraph("로컬 영상 모델의 연결을 확인합니다. 화면을 분석할 때는 큰 메모리가 필요합니다.", quiet, 12)
+            paragraph("자동 모드에서 ⌘⇧P로 Muse를 미리 준비할 수 있습니다. 약 19GB의 메모리가 필요합니다.", quiet, 12)
         } else if model == "Qwen VL" {
             paragraph("작업 시작을 앞당기기 위해 로컬 모델을 미리 불러옵니다. 메모리 사용량이 늘어납니다.", quiet, 12)
         }
@@ -354,6 +358,8 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let answerTitle = NSTextField(labelWithString: "응답")
     private lazy var model = Chip("모델 선택", self, #selector(chooseModel))
     private lazy var automatic = Chip("자동 모드  ⌘⇧A", self, #selector(toggleAutomatic))
+    private lazy var warmItem = NSMenuItem(title: "Muse 미리 준비 · 메모리 약 19GB",
+                                          action: #selector(warmMuse), keyEquivalent: "p")
     private lazy var autoItem = NSMenuItem(title: "자동 모드 켜기", action: #selector(toggleAutomatic),
                                           keyEquivalent: "a")
     private lazy var screen = Chip("화면 작업 시작 · 창 선택  ⌥↩", self, #selector(startScreen))
@@ -392,6 +398,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self else { return }
             switch key {
             case "automatic": self.toggleAutomatic()
+            case "warm": self.warmMuse()
             case "mic": self.mic()
             case "hide": self.hide()
             case "quit": self.shutdown(notify: true)
@@ -435,6 +442,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         autoItem.keyEquivalentModifierMask = [.command, .shift]
         autoItem.target = self
         menu.addItem(autoItem)
+        warmItem.keyEquivalentModifierMask = [.command, .shift]
+        warmItem.target = self
+        menu.addItem(warmItem)
         menu.addItem(.separator())
         for (title, action) in [("모델과 작업 도구 펼치기", #selector(openTools)),
                                 ("상세 창 열기", #selector(openDetails)),
@@ -625,6 +635,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         autoItem.title = enabled ? "자동 모드 끄기" : "자동 모드 켜기"
         autoItem.state = enabled ? .on : .off
         autoItem.isEnabled = automatic.isEnabled
+        warmItem.isHidden = state.model != "muse-glimmer-1.5"
+        warmItem.isEnabled = enabled && !active && !changing && !state.listening && !state.busy
+            && !state.status.contains("준비 중")
         let canSubmit = !changing && state.armed && (!state.listening || active) && (!state.busy || active)
         submit.isEnabled = canSubmit && !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         submit.style("arrow.up", tint: ink, fill: mint, size: 16, round: surface.compact ? 15 : 18.5)
@@ -681,6 +694,15 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         reopen.toolTip = state.answer.isEmpty ? state.modelName + " · 모델 선택 및 상세 창" : "응답과 작업 도구 열기"
         updateButtons()
         layout()
+    }
+
+    @objc private func warmMuse() {
+        guard panel.isVisible, state.model == "muse-glimmer-1.5", state.automaticOn,
+              !warmItem.isHidden, warmItem.isEnabled, !input.hasMarkedText() else { return }
+        toolsOpen = true
+        surface.compact = false
+        refresh()
+        emit("warm_muse")
     }
 
     @objc private func toggleAutomatic() {

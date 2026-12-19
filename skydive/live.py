@@ -257,6 +257,9 @@ def parse_action(raw, allowed, *, memory=None):
 class LiveRun:
     def __init__(self, scope, engine, progress, *, automatic=None):
         self.automatic=automatic
+        self.lab=None
+        self.reviewed=set()
+        self.seen_pages=set()
         self.scope, self.engine, self.progress = scope, engine, progress
         self.stopped = engine.stopped
         self.agent = scope.planner
@@ -320,6 +323,9 @@ class LiveRun:
         if self.workspace:
             for kind in self.workspace.files:
                 targets[kind] = "TextEdit" if kind == "note" else "Preview"
+        if self.lab:
+            for name in self.lab.windows:
+                targets[name]=name
         return targets
 
     def allowed(self):
@@ -351,7 +357,7 @@ class LiveRun:
             if self.workspace and self.workspace.files:
                 choices.append("reveal")
         if ((self.active and (self.vision.metadata or not self.direct)) or self.last == "reveal"
-                or (self.automatic and not self.active) or (self.origin=="delivery" and self.verified)):
+                or (self.automatic and not self.active) or (self.origin=="delivery" and self.verified) or (self.lab and self.video)):
             choices.append("finish")
         if (self.completed_shortcut and self.shortcut_revision==self.revision
                 and self.completed_shortcut["action"] in ("scroll","refresh","back")
@@ -526,9 +532,16 @@ If it conflicts with the user or evidence, select a better action. Return only J
                     prompt += "\n문서 전체가 준비되면 deliver의 text에 본문을 쓰세요. steps에는 요청받은 작업만 순서대로, summary에는 실제 답변을 쓰세요."
                 else:
                     prompt += rapid.LOCAL_HINT if self.agent==frame_media.MUSE else rapid.HINT
-            raw, actual = frame_media.ask(self.agent, prompt + "\n" + json.dumps(state,ensure_ascii=False,separators=(",",":")),
-                                          clip, interrupted, schema=schema,
-                                          **({"fps":self.vision.metadata["fps"]} if clip is not None else {}))
+            request=prompt + "\n" + json.dumps(state,ensure_ascii=False,separators=(",",":"))
+            if (self.agent==frame_media.MUSE and self.automatic and clip is not None
+                    and len(request.encode())<=4096 and not re.search(r"<\||\|>|\[img",request,re.I)
+                    and len(self.user_goal)<360 and ("deliver" not in state["allowed"]
+                    or re.search(r"(한|두|세|[123])\s*줄|짧은|제목만|brief|short", self.user_goal,re.I))):
+                from .muse_media import plan
+                raw,actual=plan(request,clip,self.vision.metadata["fps"],interrupted,schema=schema,detail=True)
+            else:
+                raw, actual = frame_media.ask(self.agent,request,clip, interrupted, schema=schema,
+                                              **({"fps":self.vision.metadata["fps"]} if clip is not None else {}))
             if not actual or (self.model_id and self.model_id != actual):
                 raise Fault("model_not_confirmed")
             self.model_id = actual
@@ -602,9 +615,14 @@ If it conflicts with the user or evidence, select a better action. Return only J
             self.pending.clear()
         self.generation = generation
         if self.pending:
-            self.origin = "delivery"
+            self.origin = "visual" if self.lab else "delivery"
             return self.pending.pop(0)
         self.origin = "model"
+        if self.lab and self.active not in self.windows:
+            start_planner()
+            self.origin="visual"
+            self.pending=self.lab.plan(self)
+            return self.pending.pop(0)
         quick = self.shortcut()
         if quick:
             self.origin = "local"
@@ -628,6 +646,9 @@ If it conflicts with the user or evidence, select a better action. Return only J
     def activate(self, target):
         if type(target) is not str or target not in self.targets():
             raise Fault("unapproved_target")
+        if self.lab and target in self.lab.windows:
+            self.lab.show(self,target)
+            return
         self.leave()
         self.before_effect()
         if target in self.windows:
@@ -732,6 +753,13 @@ If it conflicts with the user or evidence, select a better action. Return only J
     def act(self, cmd):
         self.guard()
         name = cmd["action"]
+        if self.lab and self.origin=="visual":
+            from . import sim_control
+            if name in (*sim_control.COMMANDS,*sim_control.ENGINES,"foxglove",*sim_control.FOX_OPS):
+                self.lab.perform(self,name)
+                return
+            if name not in ("observe","finish","blocked","scroll","refresh","back"):
+                self.lab.detach()
         if (self.scope.read_only or self.automatic or name in ("launch","navigate","calculate")) and name not in self.allowed():
             raise Fault("action_outside_scope")
         if name in ("click","type","scroll","calculate") and self.automatic and self.active in self.windows:
@@ -749,6 +777,13 @@ If it conflicts with the user or evidence, select a better action. Return only J
             self.refreshed=False
             self.verified.discard("refresh")
         elif name=="launch":
+            from .sim_control import Lab,targets
+            if cmd["app"] in targets(self.user_goal):
+                if not self.automatic.lab:
+                    self.automatic.lab=Lab(self.automatic)
+                self.lab=self.automatic.lab
+                self.lab.show(self,cmd["app"])
+                return
             self.leave()
             self.before_effect()
             if cmd["app"] in desktop.LAUNCH:
@@ -802,6 +837,8 @@ If it conflicts with the user or evidence, select a better action. Return only J
             if name == "blocked":
                 self.answer = cmd["summary"]
                 raise Fault("planner_blocked")
+            if self.lab:
+                self.lab.check_finish(self)
             if self.workspace:
                 for kind in self.workspace.files:
                     self.verify_file(kind)
@@ -839,6 +876,7 @@ If it conflicts with the user or evidence, select a better action. Return only J
                 if self.automatic:
                     self.browser=self.automatic.enter(self.scope)
                     self.automatic.bind(self)
+                    cleanup.callback(lambda: self.lab.detach() if self.lab else None)
                 elif self.browser:
                     cleanup.callback(self.browser.close)
                 cleanup.callback(self.vision.close)
@@ -919,6 +957,8 @@ If it conflicts with the user or evidence, select a better action. Return only J
                             self.memory = prior_memory
                             del self.video[prior_video:]
                             self.vision.mark_action()
+                            if self.lab:
+                                self.lab.since=monotonic()
                             self.report("interrupted")
                             session = self.planner.session
                             if (n < self.scope.limit and self.agent in drivers.DIRECT and session
@@ -936,6 +976,8 @@ If it conflicts with the user or evidence, select a better action. Return only J
                                 return self.receipt(self.error)
                     if self.scope.frames or self.tasks or self.control:
                         historic = {"action":action, "active":self.active, "ok":not self.error}
+                        if self.lab:
+                            historic["revision"]=self.revision
                         if not self.error:
                             historic.update({k:v for k,v in cmd.items() if k in ("site","target","direction","kind","copy_note","app","expression","url")})
                             if action in ("note","pdf","type") and "text" in cmd:

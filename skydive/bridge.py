@@ -127,7 +127,13 @@ def pane(height):
 
 PHASES = {"interrupted":"새 지시 반영 중", "preparing": "기기 권한과 영상 모델 확인", "thinking": "다음 단계 계획", "acting": "실행 중", "watching": "창 영상 확인",
           "verified": "검증 완료", "retry": "다시 시도"}
-TASKS = {"navigate":"공개 사이트 열기", "launch":"앱 실행", "refresh":"새로고침", "move_text":"문구 이동", "switch": "창 전환", "click": "클릭", "scroll": "스크롤", "mission": "문서 작업", "live": "라이브 제어", "read": "공개 페이지 읽기", "workbench": "영상 실습 열기",
+TASKS = {"mujoco":"MuJoCo 전환", "gazebo":"Gazebo Physics 전환", "foxglove":"Foxglove에서 궤적 열기",
+         "log_play":"궤적 재생", "log_pause":"궤적 일시정지", "log_loop":"궤적 반복", "log_topics":"토픽 보기",
+         "target_left":"왼쪽 표적 배치", "target_right":"오른쪽 표적 배치", "marker_ball":"구형 기준점", "marker_box":"상자 기준점",
+         "gravity_up":"중력 높이기", "gravity_down":"중력 낮추기", "height_up":"높이 올리기", "height_down":"높이 낮추기",
+         "trail_red":"빨간 궤적", "trail_green":"초록 궤적", "trail_blue":"파란 궤적", "trail_off":"궤적 숨기기",
+         "slower":"감속", "faster":"가속", "play":"재생", "pause":"일시정지", "side":"측면 보기", "top":"위에서 보기",
+         "navigate":"공개 사이트 열기", "launch":"앱 실행", "refresh":"새로고침", "move_text":"문구 이동", "switch": "창 전환", "click": "클릭", "scroll": "스크롤", "mission": "문서 작업", "live": "라이브 제어", "read": "공개 페이지 읽기", "workbench": "영상 실습 열기",
          "enter": "숫자 입력", "reset": "입력 지우기", "verify": "입력 검증", "observe": "창 영상 분석",
          "note": "텍스트 작성", "pdf": "PDF 생성", "reveal": "Finder에서 선택", "finish": "마무리",
          "invalid": "응답 확인", "blocked": "진행 불가"}
@@ -206,6 +212,14 @@ def summary(result):
                 "untrusted_application": "설치한 앱의 서명을 확인하지 못했습니다.",
                 "url_not_approved": "로그인이나 쿼리가 없는 공개 HTTPS 웹페이지만 열 수 있습니다.",
                 "invalid_auto_grant": "선택한 모델에서 자동 모드를 다시 켜세요.",
+                "gazebo_not_installed": "Gazebo Physics 실행 도구를 먼저 설치하세요.",
+                "simulator_closed": "시뮬레이션 창이 닫혔습니다. MuJoCo 설치와 화면 설정을 확인하세요.",
+                "simulator_timeout": "시뮬레이션에서 최신 영상을 받지 못했습니다.",
+                "foxglove_studio_required": "서명이 확인된 별도 Foxglove Studio가 필요합니다.",
+                "foxglove_clock_stalled": "Foxglove 창은 열렸지만 재생 시간 증가가 확인되지 않았습니다.",
+                "invalid_sim_plan": "모델이 보낸 시뮬레이션 명령을 확인할 수 없습니다.",
+                "conflicting_operations": "요청한 동작의 순서나 방향이 충돌합니다.",
+                "unverified_sim_result": "아직 실행이 확인되지 않은 동작이 있습니다.",
                 "invalid_delivery": "모델이 제안한 문서 작업의 순서를 확인할 수 없습니다.",
                 "scroll_limit": "페이지 끝에 도달했거나 화면이 이동하지 않았습니다.",
                 "source_changed": "원래 페이지가 바뀌어 남은 문서 작업을 중단했습니다.",
@@ -1628,7 +1642,8 @@ class Bridge(Gtk.Application):
         active = progress.get("app")
         if item.command.action == "live":
             names = {f"w{n}": window.name for n,window in enumerate(item.command.windows,1)}
-            names.update(note="TextEdit", pdf="미리보기", browser="전용 브라우저")
+            names.update(note="TextEdit", pdf="미리보기", browser="전용 브라우저",
+                         mujoco="MuJoCo", gazebo="Gazebo Physics", foxglove="Foxglove Studio")
             active = names.get(active, active)
         mode = progress.get("transport") or _transport(item.command)
         transport = TRANSPORT_NAMES.get(mode, "화면 전달 방식 미확인")

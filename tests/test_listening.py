@@ -21,6 +21,39 @@ LOUD = struct.pack("<ff", .04, -.04) * 160
 
 @skipUnless(find_spec("numpy"), "NumPy is needed for offline PCM processing")
 class GateTests(TestCase):
+    def test_worker_requires_an_explicit_renewal_every_minute(self):
+        # Simulate three minutes of actual 20 ms PCM blocks without wall-clock
+        # sleeps. Exactly two one-byte grants precede the parent's disconnect.
+        minute = QUIET * (50 * 60)
+        self.assertEqual(listening.IDLE_SECONDS, 60)
+        events = []
+        read, write = os.pipe()
+        with os.fdopen(read, "rb") as source, os.fdopen(write, "wb", buffering=0) as grant, \
+                patch.object(voice, "_load_whisper") as load, patch.object(voice, "_transcribe_pcm") as decode:
+            def emit(kind, text=""):
+                events.append(kind)
+                if kind == "idle":
+                    if events.count("idle") <= 2:
+                        grant.write(b"+")
+                    else:
+                        grant.close()
+
+            listening._worker(BytesIO(HEADER + minute * 3), emit, renewal=source.fileno())
+        self.assertEqual(events, ["loaded", "ready", "idle", "idle", "idle"])
+        load.assert_called_once_with(streaming=True)
+        decode.assert_not_called()
+
+    def test_idle_renewal_does_not_disable_digital_zero_guard(self):
+        events = []
+        read, write = os.pipe()
+        with os.fdopen(read, "rb") as source, os.fdopen(write, "wb", buffering=0) as grant, \
+                patch.object(voice, "_load_whisper"), patch.object(voice, "_transcribe_pcm") as decode:
+            grant.write(b"+")
+            listening._worker(BytesIO(HEADER + QUIET * 3000 + ZERO * 150),
+                              lambda *event: events.append(event), renewal=source.fileno())
+        self.assertEqual(events, [("loaded",), ("ready",), ("idle",), ("error", "microphone_silent")])
+        decode.assert_not_called()
+
     @staticmethod
     def harmonic(amplitude):
         import numpy as np
@@ -241,6 +274,54 @@ class ListenerTests(TestCase):
         self.assertEqual(self.spawn.call_count, 2)
         self.worker.wait.assert_called_once()
         self.capture.wait.assert_called_once()
+
+    def test_authorized_idle_keeps_same_capture_then_inactive_job_expires(self):
+        replies = []
+
+        def spawn(argv, **options):
+            if "--worker" in argv:
+                fd = int(options["env"]["SKYDIVE_IDLE_FD"])
+                self.assertEqual(options["pass_fds"], (fd,))
+                reader = os.dup(fd)
+                self.addCleanup(os.close, reader)
+                replies.append(reader)
+                return self.worker
+            self.assertNotIn("SKYDIVE_IDLE_FD", options["env"])
+            self.assertFalse(options["pass_fds"])
+            return self.capture
+
+        self.spawn.side_effect = spawn
+        active = Mock(side_effect=[True, True, False])
+        self.assertTrue(self.listener.during_job(active))
+        self.send(("loaded", ""), ("ready", ""), ("idle", ""), ("idle", ""),
+                  ("speech_start", ""), ("text", "이제 바꿔 줘"), ("idle", ""))
+        self.listener.start()
+        self.assertTrue(self.listener.closed.wait(3))
+        self.assertEqual(os.read(replies[0], 128), b"++")
+        self.assertEqual(active.call_count, 3)
+        self.assertEqual(self.spawn.call_count, 2)
+        self.assertEqual(self.events, [("ready", ""), ("speech_start", ""), ("text", "이제 바꿔 줘"),
+                                       ("no_speech", ""), ("closed", "")])
+
+    def test_idle_permission_never_transfers_to_another_consumer(self):
+        self.listener._emit("ready")
+        self.assertFalse(self.listener._active_job())
+        self.assertTrue(self.listener.during_job(lambda: True))
+        self.assertTrue(self.listener._active_job())
+        self.assertFalse(self.listener.during_job(lambda: True))
+        self.assertTrue(self.listener.hold())
+        self.assertFalse(self.listener._active_job())
+        self.assertTrue(self.listener.handoff(Mock()))
+        self.assertFalse(self.listener._active_job())
+        self.assertTrue(self.listener.during_job(Mock(side_effect=RuntimeError("lost owner"))))
+        self.assertFalse(self.listener._active_job())
+        self.listener.stop()
+        self.assertFalse(self.listener.during_job(lambda: True))
+
+    def test_renewal_fails_closed_without_ack(self):
+        self.assertFalse(listening._renewed(None))
+        with patch("skydive.listening.select.select", return_value=([], [], [])):
+            self.assertFalse(listening._renewed(42))
 
     def test_hold_inside_callback_preserves_overlapping_and_later_utterances(self):
         first, live = [], []

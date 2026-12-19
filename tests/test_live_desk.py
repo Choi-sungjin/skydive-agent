@@ -74,6 +74,38 @@ class WarmListenerTests(TestCase):
         self.assertEqual(self.desk.controller.pending, 0)
         self.new.assert_not_called()
 
+    def test_idle_extension_is_bound_to_one_live_owner_and_revoked_on_hide(self):
+        ticket = self.desk.owner.running = Mock()
+        self.assertTrue(self.desk.start(ticket, listen=True, listener=self.listener))
+        self.assertTrue(self.listener._active_job())
+        self.desk.owner.running = Mock()
+        self.assertFalse(self.listener._active_job())
+        self.desk.owner.running = ticket
+        self.assertTrue(self.listener._active_job())
+        for callback, args in self.events:
+            callback(*args)
+        self.assertIn("작업 종료까지", self.desk.voice.set_text.call_args.args[0])
+        self.desk._hidden()
+        self.assertIsNone(self.desk.listener)
+        self.assertFalse(self.listener._active_job())
+        self.assertTrue(self.listener._stop.is_set())
+
+    def test_job_end_prevents_extension_even_before_desk_teardown(self):
+        ticket = self.desk.owner.running = Mock()
+        self.assertTrue(self.desk.start(ticket, listen=True, listener=self.listener))
+        self.assertTrue(self.listener._active_job())
+        self.desk.controller.finish()
+        self.assertFalse(self.listener._active_job())
+        self.desk.close()
+        self.assertTrue(self.listener._stop.is_set())
+        self.assertIsNone(self.desk.listener)
+
+    def test_no_opt_in_does_not_configure_a_long_lived_session(self):
+        ticket = self.desk.owner.running = Mock()
+        self.desk.start(ticket)
+        self.assertIsNone(self.desk.listener)
+        self.new.assert_not_called()
+
     def test_pending_stop_command_blocks_activation(self):
         self.listener._emit("speech_start")
         self.listener._emit("text", "중지")

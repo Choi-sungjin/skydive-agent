@@ -124,7 +124,17 @@ class _Gate:
         return None, None
 
 
-def _worker(source, emit):
+def _renewed(fd):
+    """Only an affirmative reply from the microphone owner extends one minute."""
+    if fd is None:
+        return False
+    try:
+        return bool(select.select([fd], [], [], 1)[0]) and os.read(fd, 1) == b"+"
+    except (OSError, ValueError):
+        return False
+
+
+def _worker(source, emit, *, renewal=None):
     """One offline model per opt-in session. Keep hearing onsets while decoding."""
     model = voice._load_whisper(streaming=True)
     emit("loaded")
@@ -165,7 +175,9 @@ def _worker(source, emit):
             elif event:
                 emit(event)
                 if event == "idle":
-                    return
+                    if not _renewed(renewal):
+                        return
+                    gate.idle = 0
     finally:
         with suppress(Full):
             pending.put_nowait(None)
@@ -183,7 +195,12 @@ def _main():
             print(json.dumps(dict(event=event, text=text)), flush=True)
 
     try:
-        _worker(sys.stdin.buffer, emit)
+        fd = os.environ.get("SKYDIVE_IDLE_FD")
+        if fd is not None:
+            fd = int(fd)
+            if fd < 3 or not stat.S_ISFIFO(os.fstat(fd).st_mode):
+                return 1
+        _worker(sys.stdin.buffer, emit, renewal=fd)
     except Exception as exc:
         code = str(exc)
         emit("error", code if code in ERRORS else "recognition_failed")
@@ -213,8 +230,8 @@ def _receive(worker, timeout):
 class Listener:
     """One session. start/stop are nonblocking; callbacks run on the listener thread.
 
-    Events: ready, speech_start, text, no_speech, error, closed. A silent minute
-    ends the session with no_speech then closed. A new session needs a new instance.
+    Events: ready, speech_start, text, no_speech, error, closed. Unless the
+    locally opted-in job is still active, a silent minute ends the session.
     """
 
     def __init__(self, callback):
@@ -228,6 +245,7 @@ class Listener:
         self._ready = False
         self._pending = 0
         self._held = None
+        self._job = None
 
     def start(self):
         with self._lock:
@@ -247,6 +265,25 @@ class Listener:
             self._held = None
             self._pending = 0
             self._ready = False
+            self._job = None
+
+    def during_job(self, active):
+        """Only the current LiveDesk owner may renew this listener while idle."""
+        with self._dispatch:
+            if (not callable(active) or self._stop.is_set() or self._held is not None
+                    or self._job is not None):
+                return False
+            self._job = active
+            return True
+
+    def _active_job(self):
+        with self._dispatch:
+            if self._stop.is_set() or not self._ready or self._held is not None or self._job is None:
+                return False
+            try:
+                return self._job() is True
+            except Exception:
+                return False
 
     def hold(self):
         """Hold subsequent events during an approved switch of callback.
@@ -259,6 +296,7 @@ class Listener:
                 return False
             if self._held is None:
                 self._held = []
+            self._job = None
             return True
 
     def handoff(self, callback):
@@ -271,6 +309,7 @@ class Listener:
             if not callable(callback) or not self._ready or self._stop.is_set():
                 return False
             held, self._held = self._held or [], None
+            self._job = None
             self.callback = callback
             self._deliver("ready", "")
             for _ in range(self._pending):
@@ -279,12 +318,15 @@ class Listener:
                 self._emit(kind, text)
             return not self._stop.is_set()
 
-    def _spawn(self, argv, source, destination):
+    def _spawn(self, argv, source, destination, *, renewal=None):
         with self._lock:
             if self._stop.is_set():
                 raise ValueError("cancelled")
+            env = voice._environment()
+            if renewal is not None:
+                env["SKYDIVE_IDLE_FD"] = str(renewal)
             child = subprocess.Popen(argv, stdin=source, stdout=destination, stderr=subprocess.DEVNULL,
-                                     bufsize=0, env=voice._environment())
+                                     bufsize=0, env=env, pass_fds=() if renewal is None else (renewal,))
             self._children.append(child)
             return child
 
@@ -293,20 +335,30 @@ class Listener:
             raise ValueError("voice_unavailable")
         if not voice._model(streaming=True):
             raise ValueError("on_device_unavailable")
-        # Raw PCM goes directly from the microphone helper into the local worker.
-        read_fd, write_fd = os.pipe()
-        with os.fdopen(read_fd, "rb") as audio, os.fdopen(write_fd, "wb") as output:
-            worker = self._spawn([sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker"],
-                                 audio, subprocess.PIPE)
-            if _receive(worker, 45)[0] != "loaded":
-                raise ValueError("recognition_failed")
-            self._spawn([voice.DICTATE, "--stream"], subprocess.PIPE, output)
+        # Keep the one-byte renewal channel separate from the microphone PCM
+        # pipe. Neither the Swift helper nor a client can extend a session.
+        renewal, grant = os.pipe()
+        with os.fdopen(grant, "wb", buffering=0) as permission:
+            with os.fdopen(renewal, "rb") as lease:
+                read_fd, write_fd = os.pipe()
+                with os.fdopen(read_fd, "rb") as audio, os.fdopen(write_fd, "wb") as output:
+                    worker = self._spawn([sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker"],
+                                         audio, subprocess.PIPE, renewal=lease.fileno())
+                    if _receive(worker, 45)[0] != "loaded":
+                        raise ValueError("recognition_failed")
+                    self._spawn([voice.DICTATE, "--stream"], subprocess.PIPE, output)
+            self._events(worker, permission)
+
+    def _events(self, worker, permission):
         if _receive(worker, 40)[0] != "ready":
             raise ValueError("microphone_unavailable")
         self._emit("ready")
         while not self._stop.is_set():
             event, text = _receive(worker, IDLE_SECONDS + 15)
             if event == "idle":
+                if self._active_job():
+                    permission.write(b"+")
+                    continue
                 self._emit("no_speech")
                 return
             if event not in ("speech_start", "no_speech", "text"):

@@ -54,6 +54,12 @@ class LiveDesk:
         self.panel.show_all()
         self.panel.set_no_show_all(True)
         self.panel.hide()
+        self.panel.connect("hide", self._hidden)
+        owner.window.connect("hide", self._hidden)
+
+    def _hidden(self, *_):
+        if self.listener is not None:
+            self.stop_audio()
 
     @property
     def active(self):
@@ -74,7 +80,7 @@ class LiveDesk:
         desk.prepare.set_label("추가 지시 ↵")
         desk.entry.set_placeholder_text("진행 중인 작업에 추가할 지시를 입력하세요.")
         desk.mic.set_label("실시간 듣기")
-        desk.mic.set_tooltip_text("이 작업에서만 연속으로 듣고, 인식된 문장을 실행 모델에 즉시 전달합니다.")
+        desk.mic.set_tooltip_text("이 작업이 끝날 때까지 60초간 말이 없어도 계속 듣고, 인식한 문장을 즉시 전달합니다. 숨기거나 듣기를 끄면 종료합니다.")
         self.timer = GLib.timeout_add(120,self.paint)
         if listen:
             return self.toggle(listener=listener)
@@ -129,7 +135,15 @@ class LiveDesk:
         if not self.active:
             return False
         c = self.controller
+        ticket = self.ticket
         c.speaking()  # wait for microphone readiness before committing another step
+
+        def still_listening():
+            # Called from the listener thread. No GTK access here. Re-check
+            # object identity, not a model name or caller-supplied ticket ID.
+            with self.lock:
+                return (self.listener is listener and self.controller is c and ticket is not None
+                        and self.ticket is ticket and self.owner.running is ticket and self.active)
 
         def event(kind, text=""):
             # Cancel a provider in the listener thread, even if GTK is busy.
@@ -159,6 +173,10 @@ class LiveDesk:
             if not listener.handoff(event) or not self.active:
                 self.stop_audio()
                 return False
+        if not listener.during_job(still_listening):
+            self.stop_audio()
+            return False
+        if reuse:
             return True
         self.voice.set_text("로컬 Whisper 준비 중…")
         listener.start()
@@ -174,7 +192,7 @@ class LiveDesk:
         elif kind=="speech_start":
             self.voice.set_text("● 발화 감지  ·  다음 동작 보류 중")
         else:
-            self.voice.set_text("● Whisper 듣는 중  ·  인식 즉시 실행 모델에 전달")
+            self.voice.set_text("● 듣는 중  ·  작업 종료까지 계속 듣고 즉시 전달")
             if kind=="text":
                 self.reply(status,text)
         if getattr(self.owner,"bar",None):

@@ -164,6 +164,30 @@ class ComposerTests(TestCase):
         self.assertTrue(self.packets()[-1]["automatic"])
         return self.panel.session
 
+    def test_vision_preparation_requires_local_automatic_muse_session(self):
+        self.send("warm_muse")
+        self.assertIsNone(self.panel.session)
+        self.enable_auto()
+        with patch.object(vibe.automatic.DesktopSession, "warm_muse",return_value=True) as warm:
+            self.send("warm_muse")
+            warm.assert_not_called()
+            self.send("manual")
+            self.send("select",model="muse-glimmer-1.5")
+            with patch.object(vibe.automatic,"HOST") as host:
+                host.is_file.return_value=True
+                self.send("auto",model="muse-glimmer-1.5")
+            session=self.panel.session
+            self.send("mic")
+            self.send("warm_muse")
+            warm.assert_not_called()
+            self.send("mic")
+            self.send("warm_muse")
+            warm.assert_called_once()
+            self.assertIs(self.panel.session,session)
+            self.assertFalse(self.pending)
+        with self.assertRaises(ValueError):
+            vibe.event(json.dumps(dict(op="warm_muse",model="codex",prompt="extra")))
+
     def test_auto_approval_is_bound_to_selected_profile(self):
         self.send("auto",model="grok")
         self.assertIsNone(self.panel.session)

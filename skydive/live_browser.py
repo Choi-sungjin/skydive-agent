@@ -257,6 +257,10 @@ class LiveBrowser(Browser):
     def sites(self):
         return self._seeds
 
+    def bound_page(self):
+        """Local identity check only. Do not include page URLs in the model input."""
+        return self._document_url if self.active else None
+
     def _page_allowed(self, url):
         return safe_navigation_url(url) if self._auto_page else _safe_url(url)
 
