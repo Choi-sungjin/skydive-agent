@@ -165,9 +165,9 @@ class LiveGuiTests(TestCase):
         d = self.dialog(app.new_mission)
         self.type_text(d.goal, " ㄱㅏㅂㅅ ㅇㅣㄹㄱㄱㅣ")
         self.type_text(d.required, "ㄷㅏㄹㄱ, ㄱㅗㅏㄴㄱㅖ, ABC 42")
-        for profile in ("gemini-helium-xhigh-2", "ollama", "gemini-helium-xhigh"):
+        for profile in ("gemini-helium-xhigh-2", "ollama-vl", "muse-glimmer-1.5", "gemini-helium-xhigh"):
             self.assertTrue(d.planner.set_active_id(profile))
-            self.assertEqual("MP4" in d.notice.get_text(), profile != "ollama")
+            self.assertEqual("MP4" in d.notice.get_text(), profile.startswith("gemini-"))
         d.response(self.ui.Gtk.ResponseType.OK)
         self.assertEqual(app.current.command.goal, "한글 값 읽기")
         self.assertEqual(app.current.command.required, ("닭", "관계", "ABC 42"))

@@ -101,7 +101,7 @@ class SteeringTests(TestCase):
             self.s.begin(monotonic()-1)
 
     def test_new_instruction_at_commit_discards_late_provider_action(self):
-        for profile in ["codex","gemini-helium-xhigh","ollama"]:
+        for profile in ("codex", "gemini-helium-xhigh", "claude-team", "ollama-vl", "muse-glimmer-1.5"):
             with self.subTest(profile=profile):
                 self.exercise(profile)
 
@@ -110,7 +110,8 @@ class SteeringTests(TestCase):
         steering=Steering(stop)
         engine=Mock(stopped=stop,steering=steering)
         scope=live_goal(dict(goal="첫 페이지를 읽어 줘",planner=profile,
-                    sites=["https://www.python.org/about/"], frames=profile=="codex",limit=5))
+                    sites=["https://www.python.org/about/"], frames=profile in ("codex", "ollama-vl", "muse-glimmer-1.5"),
+                    limit=5))
         decisions=iter([dict(action="open",site=1),dict(action="click",index=1),
                         dict(action="finish",summary="작업 완료")])
         states=[]

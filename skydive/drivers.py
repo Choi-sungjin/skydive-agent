@@ -9,7 +9,6 @@ import sys
 from threading import local
 from time import monotonic
 from tempfile import TemporaryDirectory
-from urllib.request import ProxyHandler, Request, build_opener
 
 from .commands import plan, valid_prose, valid_text
 from .ipc import _unique_object
@@ -25,7 +24,7 @@ AGENTS = {
     "gemini-first": "Gemini Neon High 1",
     "gemini-second": "Gemini Neon High 2",
     "grok": "Grok",
-    "ollama": "Ollama · Qwen 2.5",
+    "muse-glimmer-1.5": "Muse Glimmer 1.5 · 30B",
     "ollama-vl": "Ollama · Qwen3-VL",
 }
 OPTIONS = """You translate a user request into one local desktop plan. Never use tools, read files, or perform actions yourself.
@@ -163,25 +162,16 @@ def query(name, prompt, *, stopped=None, schema=None):
     _report.model = ""
     if stopped is not None and stopped.is_set():
         raise ValueError("cancelled")
-    if name == "ollama-vl":
+    if name == "muse-glimmer-1.5":
+        from . import muse_media
+        from threading import Event
+        raw, _report.model = muse_media.ask(prompt, None, 2, stopped or Event(), schema=schema)
+    elif name == "ollama-vl":
         from . import ollama_media
         from threading import Event
         raw, _report.model = ollama_media.ask(ollama_media.MODEL, prompt, None, 2, stopped or Event(), schema=schema)
-    elif name == "ollama":
-        body = dict(model=os.getenv("SKYDIVE_OLLAMA_MODEL", "qwen2.5:1.5b"), prompt=prompt,
-                    format=schema or "json", stream=False, options={"temperature": 0, "num_predict": 600 if schema else 220})
-        if stopped is not None:
-            from .ollama_media import _post
-            payload = _post("/api/generate",body,stopped,70)
-        else:
-            request = Request("http://127.0.0.1:11434/api/generate", data=json.dumps(body).encode(),
-                              headers={"Content-Type": "application/json"})
-            with build_opener(ProxyHandler({})).open(request, timeout=70) as response:
-                payload = json.loads(response.read(65536))
-        if not isinstance(payload.get("response"), str):
-            raise ValueError("ollama_invalid_response")
-        raw = payload["response"]
-        _report.model = _model_id(payload.get("model", body["model"]))
+    elif name=="ollama":
+        raise ValueError("retired_profile")
     else:
         raw = run_cli(name, prompt, stopped=stopped)
     fenced = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)

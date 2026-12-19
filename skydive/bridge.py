@@ -16,6 +16,7 @@ from .goals import LIMIT, PLANNERS, mission
 from .hangul import compose
 from .composer import Composer, HangulEntry
 from . import frame_media, voice
+from .automatic import DesktopSession
 from .identity import badge
 from .inbox import Inbox
 from .ipc import Server
@@ -126,7 +127,7 @@ def pane(height):
 
 PHASES = {"interrupted":"새 지시 반영 중", "preparing": "기기 권한과 영상 모델 확인", "thinking": "다음 단계 계획", "acting": "실행 중", "watching": "창 영상 확인",
           "verified": "검증 완료", "retry": "다시 시도"}
-TASKS = {"refresh":"새로고침", "move_text":"문구 이동", "switch": "창 전환", "click": "클릭", "scroll": "스크롤", "mission": "문서 작업", "live": "라이브 제어", "read": "공개 페이지 읽기", "workbench": "영상 실습 열기",
+TASKS = {"navigate":"공개 사이트 열기", "launch":"앱 실행", "refresh":"새로고침", "move_text":"문구 이동", "switch": "창 전환", "click": "클릭", "scroll": "스크롤", "mission": "문서 작업", "live": "라이브 제어", "read": "공개 페이지 읽기", "workbench": "영상 실습 열기",
          "enter": "숫자 입력", "reset": "입력 지우기", "verify": "입력 검증", "observe": "창 영상 분석",
          "note": "텍스트 작성", "pdf": "PDF 생성", "reveal": "Finder에서 선택", "finish": "마무리",
          "invalid": "응답 확인", "blocked": "진행 불가"}
@@ -186,8 +187,8 @@ def summary(result):
                 "screen_recording_permission_required": "Mac의 화면 기록 권한을 확인하세요.",
                 "video_transport_unavailable": "현재 모델 연결에서 MP4 전송을 지원하지 않습니다.",
                 "artifact_changed": "생성한 파일이 바뀌어 중단했습니다. 자동 실행 중에는 문서를 직접 편집하지 마세요.",
-                "ollama_model_missing": "Ollama에 qwen3-vl:2b-instruct 모델이 필요합니다.",
-                "ollama_vision_model_required": "설치한 Qwen3-VL 모델의 영상 입력 지원을 확인하세요.",
+                "ollama_model_missing": "선택한 로컬 모델을 Ollama에 설치하세요.",
+                "ollama_vision_model_required": "선택한 로컬 모델의 영상 입력 지원을 확인하세요.",
                 "ollama_unavailable": "이 Mac에서 Ollama를 시작해 주세요.",
                 "frame_dependencies_required": "영상 프레임 처리에 필요한 NumPy와 Pillow를 설치하세요.",
                 "unsupported_media_format": "모델 연결이 영상 프레임 입력을 처리하지 못했습니다.",
@@ -197,6 +198,12 @@ def summary(result):
                 "protected_window": "보호된 창에서 영상 및 제어를 중지했습니다.",
                 "live_timeout": "제한 시간이 지나 작업을 중지했습니다.",
                 "video_setup_required": "README의 영상 모델 설치 절차를 확인하세요.",
+                "foreground_changed": "작업 중 전면 창이 바뀌어 멈췄습니다. 원하는 앱을 앞으로 가져온 뒤 다시 지시하세요.",
+                "app_not_installed": "요청한 앱이 표준 설치 위치에 없습니다.",
+                "app_not_allowed": "앱 이름을 직접 말씀해 주세요. 보호된 앱은 사용할 수 없습니다.",
+                "untrusted_application": "설치한 앱의 서명을 확인하지 못했습니다.",
+                "url_not_approved": "로그인이나 쿼리가 없는 공개 HTTPS 웹페이지만 열 수 있습니다.",
+                "invalid_auto_grant": "선택한 모델에서 자동 모드를 다시 켜세요.",
                 "planner_blocked": "모델이 진행하지 못했습니다. ‘대상 다시 선택’에서 창이나 주소를 확인하세요.",
                 "window_unavailable": "창이 닫히거나 최소화되었습니다. 다시 연 뒤 대상을 선택하세요.",
                 "browser_not_visible": "브라우저가 보이지 않습니다. 창이나 주소를 다시 확인하세요.",
@@ -297,14 +304,14 @@ class ScopeDialog(Gtk.Dialog):
     def select_transport(self, *_):
         planner = self.planner.get_active_id()
         available = planner in frame_media.PROFILES
-        self.frames.set_sensitive(available and planner != frame_media.LOCAL)
+        self.frames.set_sensitive(available and planner not in frame_media.LOCALS)
         self.frames.set_active(available)
         self.disclosure()
 
     def disclosure(self, *_):
         planner = self.planner.get_active_id()
-        if not self.frames.get_sensitive() and self.frames.get_active() != (planner == frame_media.LOCAL):
-            self.frames.set_active(planner == frame_media.LOCAL)
+        if not self.frames.get_sensitive() and self.frames.get_active() != (planner in frame_media.LOCALS):
+            self.frames.set_active(planner in frame_media.LOCALS)
             return
         if planner in VIDEO_PROFILES:
             mode, notice = "video/mp4", VIDEO_NOTICE
@@ -1112,7 +1119,8 @@ class Bridge(Gtk.Application):
             return
         try:
             proc = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, text=True)
+                                    stderr=subprocess.DEVNULL, text=True,
+                                    env=dict(os.environ,SKYDIVE_NATIVE_INPUT="1" if self.native_input else "0"))
         except OSError:
             return
         self.shortcut = proc
@@ -1276,6 +1284,8 @@ class Bridge(Gtk.Application):
             notice = "기기 내 명령어  ·  라이브와 문서는 별도 검토 후 실행합니다."
         elif key in VIDEO_PROFILES:
             notice = "라이브에서 승인한 창의 MP4 영상이 Gemini로 전달됩니다. 일반 요청은 텍스트만 보냅니다."
+        elif key == frame_media.MUSE:
+            notice = "라이브와 문서 작업에서 승인한 창을 이 Mac의 Muse Glimmer 1.5에 전달합니다."
         elif key == frame_media.LOCAL:
             notice = "라이브와 문서 작업에서 승인한 창의 영상 프레임을 이 Mac의 Qwen3-VL에 전달합니다."
         elif key in frame_media.PROFILES:
@@ -1532,14 +1542,23 @@ class Bridge(Gtk.Application):
             self.refresh()
             self.feedback.set_text("요청을 거절했습니다.")
 
-    def approve(self, *_):
-        item = self.current
+    def approve(self, *_, automatic_session=None, exact=None):
+        if automatic_session is not None:
+            if (not self.bar or self.bar.session is not automatic_session or not isinstance(automatic_session,DesktopSession)
+                    or automatic_session.revoked.is_set() or not exact or exact.number not in self.local_names
+                    or exact.agent!="local" or not exact.command or exact.command.planner!=automatic_session.profile):
+                return
+            item=exact
+        else:
+            item=self.current
         if not item or self.running or self.preparing or (self.bar and (self.bar.chat or self.bar.recorder)):
             return
         command = item.command
         if not command or not self.inbox.claim(item):
             self.refresh()
             return
+        if self.bar and automatic_session is None and self.bar.session:
+            self.bar.disable_auto()
         self.silence()
         self.running = item
         if self.bar:
@@ -1566,11 +1585,13 @@ class Bridge(Gtk.Application):
             self.headline.set_text(f"{badge(self.agent(item))}  ·  {NAMES.get(item.action, item.action)} 진행 중")
         if command.action == "live":
             self.live_desk.start(item,listen=item.number in self.listen_jobs)
-            self.audience.set_text("추가 지시는 현재 모델과 승인 범위에만 적용됩니다. 듣기를 켜면 발화가 자동 전달됩니다.")
+            self.audience.set_text("현재 창  ·  자동 제어  ·  추가 지시를 같은 모델에 전달합니다." if automatic_session else
+                                   "추가 지시는 현재 모델과 승인 범위에만 적용됩니다. 듣기를 켜면 발화가 자동 전달됩니다.")
         self.refresh()
         if command.action == "live":
             self.entry.grab_focus()
-        self.jobs.put((item, command, self.agent(item)))
+        job=(item,command,self.agent(item))
+        self.jobs.put((*job,automatic_session) if automatic_session is not None else job)
 
     def progress(self, item, progress):
         self.inbox.update(item, progress)
@@ -1607,13 +1628,17 @@ class Bridge(Gtk.Application):
     def run_jobs(self):
         try:
             while (job := self.jobs.get()) is not None:
-                item, command, agent = job
+                if isinstance(job,DesktopSession):
+                    job.close()
+                    continue
+                item, command, agent, *grant = job
                 try:
                     if not self.gate.allows(item.epoch):
                         result = {"ok": False, "error": "cancelled"}
                     elif command.app == "workspace":
                         result = self.engine.perform(command, agent,
-                                                     progress=lambda p, t=item: self.progress(t, p))
+                                                     progress=lambda p, t=item: self.progress(t, p),
+                                                     **({"automatic":grant[0]} if grant else {}))
                     else:
                         result = self.engine.perform(command, agent)
                 except Exception:

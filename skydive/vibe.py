@@ -1,13 +1,12 @@
 """Private local pipe to the floating AppKit composer. No remote event injection."""
 import json
-import os
 from pathlib import Path
 from queue import Queue, Full
 import re
 import subprocess
 from threading import Event, Thread
 
-from . import drivers, frame_media, listening
+from . import automatic, drivers, frame_media, listening
 from .commands import parse, valid_prose
 from .hangul import compose
 from .identity import badge
@@ -40,10 +39,7 @@ def reply(profile, history, message, cancelled):
         if not model:
             raise ValueError("model_not_confirmed")
     else:
-        from .ollama_media import _post
-        payload = dict(model=os.getenv("SKYDIVE_OLLAMA_MODEL","qwen2.5:1.5b"), prompt=prompt,
-                       stream=False,options={"num_predict":700})
-        text = _post("/api/generate",payload,cancelled,70).get("response")
+        raise ValueError("invalid_request")
     if cancelled.is_set():
         raise ValueError("cancelled")
     if not isinstance(text,str) or not text.strip():
@@ -62,7 +58,9 @@ def event(raw):
     if (op=="select" and set(data)=={"op","model"} and isinstance(data["model"],str)
             and data["model"] in drivers.AGENTS):
         return data
-    if op in ("ready","details","mic","stop","hide","quit") and len(data)==1:
+    if op=="auto" and set(data)=={"op","model"} and data["model"] in automatic.AVAILABLE:
+        return data
+    if op in ("ready","details","mic","stop","hide","quit","manual") and len(data)==1:
         return data
     raise ValueError("invalid_event")
 
@@ -74,6 +72,7 @@ class Vibe:
         self.idle = GLib.idle_add
         self.child = self.chat = self.recorder = self.previous = None
         self.updates = Queue(maxsize=24)
+        self.session = None
         self.history = []
         self.profile = None
         self.answer = self.note = ""
@@ -133,6 +132,8 @@ class Vibe:
         live=desk.live_desk.active
         key=desk.model.get_active_id()
         if key != self.profile:
+            if self.session and self.session.profile!=key:
+                self.disable_auto()
             self.history.clear()
             self.profile=key
             self.answer=""
@@ -153,6 +154,8 @@ class Vibe:
         elif desk.gate.snapshot() is None:
             status="중지됨 · 다시 시작"
         state=dict(choices=CHOICES,model=key,status=status[:128],answer=self.answer,
+                   automatic=bool(self.session and not self.session.revoked.is_set()),
+                   automaticAvailable=key in automatic.AVAILABLE and automatic.HOST.is_file(),
                    running=bool(desk.running),live=live,busy=bool(self.chat or desk.preparing),
                    listening=listening_now,armed=desk.gate.snapshot() is not None,
                    pending=len(desk.inbox.pending()),voice="Whisper" if desk.audio.get("fallback") else "Mac")
@@ -169,6 +172,49 @@ class Vibe:
             self.sync()
         return False
 
+    def disable_auto(self):
+        session,self.session = self.session,None
+        if session:
+            session.revoked.set()
+            self.mute()
+            self.desk.jobs.put(session)  # The desktop worker owns Playwright.
+            self.note="자동 모드 꺼짐"
+            self.history.clear()
+
+    def automatic_send(self,value,*,speech=False):
+        desk=self.desk
+        session=self.session
+        if (not session or session.revoked.is_set() or session.profile!=desk.model.get_active_id()
+                or not valid_prose(value) or self.closing or desk.running or desk.dialog or desk.preparing
+                or desk.gate.snapshot() is None or self.chat or self.recorder):
+            return False
+        try:
+            session.pin()
+            command=session.prepare(value)
+        except ValueError:
+            self.note="현재 창을 확인하지 못했습니다."
+            return False
+        response=desk.inbox.handle(dict(op="submit",agent="local",command=command.wire()))
+        if not response.get("ok"):
+            self.note="요청을 접수하지 못했습니다."
+            return False
+        number=response["request"]["number"]
+        item=next((row for row in desk.inbox.pending() if row.number==number),None)
+        if not item or item.command!=command:
+            self.note="새 요청을 확인하지 못했습니다."
+            return False
+        desk.local_names[number]="사용자"
+        if speech:
+            desk.listen_jobs.add(number)
+        # Direct claim of the exact local object. A remote queued ticket cannot
+        # acquire the auto grant, even if its agent label happens to be 'local'.
+        desk.approve(automatic_session=session,exact=item)
+        if desk.running is not item:
+            desk.inbox.reject(item)
+            self.note="작업이 시작되지 않았습니다."
+            return False
+        return True
+
     def handle(self,data):
         desk=self.desk
         op=data["op"]
@@ -177,6 +223,21 @@ class Vibe:
             desk.window.hide()
             return
         if not self.started:
+            return
+        if op in ("auto","manual"):
+            self.previous=None
+            if op=="manual":
+                self.disable_auto()
+                if desk.running:
+                    desk.stop()
+            elif (not self.session and not self.chat and not self.recorder and not desk.running and
+                  not desk.dialog and not desk.preparing and desk.gate.snapshot() is not None
+                  and data["model"]==desk.model.get_active_id() and data["model"] in automatic.AVAILABLE
+                  and automatic.HOST.is_file()):
+                self.session=automatic.DesktopSession(data["model"])
+                self.note="자동 모드 · 지시 시 현재 창 사용"
+                self.history.clear()
+                self.answer=""
             return
         if op=="quit":
             desk.quit()
@@ -193,6 +254,7 @@ class Vibe:
                 desk.present_desk()
             return
         if op=="stop":
+            self.disable_auto()
             if self.chat or self.recorder:
                 self.cancel()
             elif not desk.preparing:
@@ -226,6 +288,10 @@ class Vibe:
         if desk.running or self.chat or self.recorder:
             return
         key=desk.model.get_active_id()
+        if op=="send" and self.session and value:
+            if self.automatic_send(value):
+                self.post("accepted",text=original)
+            return
         if op=="screen" or re.search(r"https://",value,re.I):
             desk.from_bar(original)
             return
@@ -290,9 +356,13 @@ class Vibe:
         if listener is not self.recorder or self.closing:
             return False
         if kind=="text":
-            self.post("draft",text=text)
             self.mute()
-            self.note="받아쓰기 완료 · Enter로 보내기"
+            if self.session and re.sub(r"[\s.!?,。]+", "", text.casefold()) in ("중지","취소","그만","멈춰","stop","cancel"):
+                self.disable_auto()
+                self.note="자동 모드를 껐습니다."
+            elif not self.session or not self.automatic_send(compose(text.strip()),speech=True):
+                self.post("draft",text=text)
+                self.note="받아쓰기 완료 · Enter로 보내기"
         elif kind in ("error","closed"):
             if kind=="error":
                 from .live_desk import ERRORS
@@ -309,6 +379,7 @@ class Vibe:
             self.desk.live_desk.stop_audio()
 
     def cancel(self):
+        self.disable_auto()
         self.mute()
         if self.chat:
             self.chat.set()

@@ -4,8 +4,10 @@ A model that accepts multiple image blocks receives every sample in order.
 There is no still-image capture path or text-only fallback on a visual turn.
 """
 
-PROFILES = ("codex", "claude-personal", "claude-team", "grok", "ollama-vl")
 LOCAL = "ollama-vl"
+MUSE = "muse-glimmer-1.5"
+LOCALS = (LOCAL, MUSE)
+PROFILES = ("codex", "claude-personal", "claude-team", "grok", *LOCALS)
 TRANSPORT = "ordered-rgb"
 TERMINAL = frozenset(("artifact_changed", "unsupported_frame_profile", "unsupported_media_format",
                       "video_transport_unavailable", "invalid_frames", "incomplete_video", "cancelled",
@@ -17,6 +19,8 @@ TERMINAL = frozenset(("artifact_changed", "unsupported_frame_profile", "unsuppor
 
 
 def notice(planner):
+    if planner == MUSE:
+        return "작업할 창의 연속 영상 프레임을 이 Mac의 Muse Glimmer 1.5에 전달합니다. 민감한 화면은 제외하세요."
     if planner == LOCAL:
         return "선택한 창의 실제 연속 영상 프레임을 이 Mac의 Qwen3-VL에 전달합니다. 민감한 화면은 제외하세요."
     vendor = {"codex":"OpenAI", "claude-personal":"Anthropic", "claude-team":"Anthropic",
@@ -26,7 +30,7 @@ def notice(planner):
 
 
 def validate(name, raw):
-    if type(raw) is not bool or (raw and name not in PROFILES) or (not raw and name == LOCAL):
+    if type(raw) is not bool or (raw and name not in PROFILES) or (not raw and name in LOCALS):
         raise ValueError("unsupported_frame_profile")
     return raw
 
@@ -62,6 +66,9 @@ def ask(name, prompt, frames, stopped, *, fps=2, schema=None):
                 or not 2 <= len(frames) <= 18 or frames.shape[-1] != 3
                 or type(fps) not in (float, int) or not 0 < fps <= 12):
             raise ValueError("invalid_frames")
+    if name == MUSE:
+        from . import muse_media
+        return muse_media.ask(prompt, frames, fps, stopped, schema=schema)
     if name == LOCAL:
         from . import ollama_media
         return ollama_media.ask(ollama_media.MODEL, prompt, frames, fps, stopped, schema=schema)

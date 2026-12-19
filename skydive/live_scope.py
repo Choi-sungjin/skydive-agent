@@ -127,7 +127,7 @@ def live_goal(data):
             or (data.get("context", "") != "" and not valid_prose(data["context"], 2000))):
         raise ValueError("invalid_live_goal")
     planner = data.get("planner", HELIUM)
-    frames = frame_media.validate(planner,data.get("frames",planner == frame_media.LOCAL))
+    frames = frame_media.validate(planner,data.get("frames",planner in frame_media.LOCALS))
     sites, windows = data.get("sites", []), data.get("windows", [])
     browser, documents, limit = data.get("browser", True), data.get("documents", False), data.get("limit",18)
     read_only = data.get("read_only",False)

@@ -1,5 +1,7 @@
 """Prepare contiguous, silent H.264 or ordered RGB input from a selected window."""
+import os
 import shutil
+from threading import Thread
 import subprocess
 from time import monotonic
 
@@ -38,12 +40,37 @@ def encode(pixels, width, height, fps, *, frames=None):
             *(["-tune", "zerolatency"] if frames is not None else []),
             "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
     try:
-        out = subprocess.run(args, input=pixels, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             timeout=8, check=True).stdout
+        # On macOS a blocking write inside communicate() can outlive its
+        # timeout when encoder output and raw input pipes are full at once.
+        # Drain the output independently and close both ends even on timeout.
+        read_fd,write_fd=os.pipe()
+        complete=[]
+        def feed():
+            try:
+                with os.fdopen(write_fd,"wb",buffering=0) as channel:
+                    view=memoryview(pixels)
+                    while view:
+                        written=channel.write(view)
+                        if not written:
+                            return
+                        view=view[written:]
+                    complete.append(True)
+            except OSError:
+                return
+        writer=Thread(target=feed,daemon=True,name="Skydive encoder input")
+        writer.start()
+        try:
+            out = subprocess.run(args, stdin=read_fd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 timeout=8, check=True).stdout
+        finally:
+            os.close(read_fd)
+            writer.join(timeout=1)
     except (OSError, subprocess.SubprocessError):
         raise RuntimeError("video_encode_failed") from None
     if out[4:8] != b"ftyp" or b"mdat" not in out or not 0 < len(out) <= 2_000_000:
         raise RuntimeError("invalid_video")
+    if not complete:
+        raise RuntimeError("video_encode_failed")
     return out
 
 

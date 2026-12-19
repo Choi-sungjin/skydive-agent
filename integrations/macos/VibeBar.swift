@@ -26,10 +26,18 @@ private struct State: Decodable, Sendable {
     let armed: Bool
     let pending: Int
     let voice: String
+    let automatic: Bool?
+    let automaticAvailable: Bool?
 
     static let idle = State(choices: [], model: "", status: "연결 중", answer: "", running: false,
-                            live: false, busy: true, listening: false, armed: false, pending: 0, voice: "")
+                            live: false, busy: true, listening: false, armed: false, pending: 0, voice: "",
+                            automatic: nil, automaticAvailable: nil)
     var modelName: String { choices.first { $0.id == model }?.name ?? "모델" }
+    var automaticOn: Bool { automatic == true && model != "local" && armed }
+    var canEnable: Bool {
+        automaticAvailable == true && armed && !automaticOn && !busy && !running && !live &&
+            !listening && model != "local" && choices.contains { $0.id == model }
+    }
 }
 
 private struct Command: Decodable, Sendable {
@@ -42,10 +50,12 @@ private let ink = NSColor(srgbRed: 0.056, green: 0.155, blue: 0.145, alpha: 1)
 private let frost = NSColor(srgbRed: 0.91, green: 0.95, blue: 0.97, alpha: 1)
 private let quiet = NSColor(srgbRed: 0.66, green: 0.72, blue: 0.75, alpha: 1)
 private let coral = NSColor(srgbRed: 1, green: 0.52, blue: 0.49, alpha: 1)
+private let amber = NSColor(srgbRed: 1, green: 0.79, blue: 0.38, alpha: 1)
 private let shade = NSColor.white.withAlphaComponent(0.076)
 
 private final class BarPanel: NSPanel {
     var shortcut: ((String) -> Void)?
+    var reviewing = false
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
@@ -61,6 +71,16 @@ private final class BarPanel: NSPanel {
         // Non-Latin input sources may report a composed letter for a keyboard shortcut.
         let physical: [UInt16:String] = [0:"a", 6:"z", 7:"x", 8:"c", 9:"v", 12:"q", 13:"w", 2:"d"]
         let key = physical[event.keyCode] ?? event.charactersIgnoringModifiers?.lowercased()
+        if flags == [.command, .shift], key == "a" {
+            if !event.isARepeat { shortcut?("automatic") }
+            return true
+        }
+        // Return and keyboard repeat can never approve a session.
+        if reviewing {
+            if flags == .command && key == "w" { shortcut?("hide") }
+            if flags == .command && key == "q" { shortcut?("quit") }
+            return true
+        }
         if flags == .command {
             switch key {
             case "d": shortcut?("mic")
@@ -249,6 +269,72 @@ private final class Chip: NSButton {
     override func mouseExited(with event: NSEvent) { over = false; highlight() }
 }
 
+// Reuse the nonactivating input panel for consent. An application-modal alert
+// could make Skydive the frontmost app and change which window the user meant.
+private final class ConsentPage: NSView {
+    override var isFlipped: Bool { true }
+
+    init(width: CGFloat, model: String, target: AnyObject, accept: Selector, cancel: Selector) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(srgbRed: 0.105, green: 0.122, blue: 0.14, alpha: 1).cgColor
+        layer?.cornerRadius = 20
+        layer?.borderColor = amber.withAlphaComponent(0.62).cgColor
+        layer?.borderWidth = 1
+        var y: CGFloat = 20
+        func paragraph(_ text: String, _ color: NSColor = frost, _ size: CGFloat = 13) {
+            let label = NSTextField(wrappingLabelWithString: text)
+            label.font = .systemFont(ofSize: size, weight: size > 13 ? .semibold : .regular)
+            label.textColor = color
+            label.maximumNumberOfLines = 0
+            let bounds = NSRect(x: 0, y: 0, width: width - 44, height: 1000)
+            let height = ceil(label.cell?.cellSize(forBounds: bounds).height ?? 60) + 3
+            label.frame = NSRect(x: 22, y: y, width: bounds.width, height: height)
+            addSubview(label)
+            y += height + 10
+        }
+        paragraph("\(model) 자동 모드를 켤까요?", amber, 17)
+        paragraph("요청할 때마다 다른 앱의 현재 활성 창 화면과 지시가 선택한 모델에 전송됩니다. 개인정보와 기밀이 유출될 수 있으니 민감한 창은 닫아 주세요.")
+        paragraph("별도 확인 없이 공개 웹사이트로 이동하고 계산기 등 앱을 열거나 새 문서를 만듭니다. 직접 이름을 말한 앱의 창도 공유될 수 있습니다. 모델 사용량이 차감될 수 있습니다.")
+        paragraph("마이크를 켜면 이 Mac에서 인식한 문장이 새 요청이나 추가 지시로 즉시 전송됩니다.", amber)
+        paragraph("이 세션의 선택한 모델에만 적용됩니다. 모델 변경, 중지 또는 종료 시 해제됩니다.", quiet, 12)
+        let back = Chip("자동 모드 취소  Esc", target, cancel)
+        back.style("xmark", "수동 유지", fill: shade)
+        back.frame = NSRect(x: width - 256, y: y, width: 108, height: 34)
+        let grant = Chip("이 모델에 자동 모드 허용", target, accept)
+        grant.style("bolt.fill", "자동 켜기", tint: ink, fill: amber)
+        grant.frame = NSRect(x: width - 140, y: y, width: 118, height: 34)
+        addSubview(back)
+        addSubview(grant)
+        setFrameSize(NSSize(width: width, height: y + 52))
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
+private struct Review {
+    let model: String
+    let app: NSRunningApplication
+    let windowID: CGWindowID?
+    let editing: Bool
+    let frame: NSRect
+
+    // Compare IDs only while consent is visible. No titles or window content.
+    static func frontWindow(of app: NSRunningApplication) -> CGWindowID? {
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        let rows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]]
+        return rows?.first { row in
+            row[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier &&
+                row[kCGWindowLayer as String] as? Int == 0
+        }?[kCGWindowNumber as String] as? CGWindowID
+    }
+
+    func valid(for state: State) -> Bool {
+        state.model == model && state.canEnable && !app.isTerminated &&
+            NSWorkspace.shared.frontmostApplication == app && Self.frontWindow(of: app) == windowID
+    }
+}
+
 private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let panel = BarPanel(contentRect: NSRect(x: 0, y: 0, width: 356, height: 42),
                                  styleMask: [.borderless, .nonactivatingPanel],
@@ -262,6 +348,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let summary = NSTextField(labelWithString: "")
     private let answerTitle = NSTextField(labelWithString: "응답")
     private lazy var model = Chip("모델 선택", self, #selector(chooseModel))
+    private lazy var automatic = Chip("자동 모드  ⌘⇧A", self, #selector(toggleAutomatic))
+    private lazy var autoItem = NSMenuItem(title: "자동 모드 켜기", action: #selector(toggleAutomatic),
+                                          keyEquivalent: "a")
     private lazy var screen = Chip("화면 작업 시작 · 창 선택  ⌥↩", self, #selector(startScreen))
     private lazy var details = Chip("상세 창", self, #selector(openDetails))
     private lazy var voice = Chip("음성 입력  ⌘D", self, #selector(mic))
@@ -277,6 +366,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var deferred: [String] = []
     private var toolsOpen = false
     private var submitted: String?
+    private var review: Review?
+    private var monitor: Timer?
+    private var modePending = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel.isOpaque = false
@@ -294,6 +386,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.shortcut = { [weak self] key in
             guard let self else { return }
             switch key {
+            case "automatic": self.toggleAutomatic()
             case "mic": self.mic()
             case "hide": self.hide()
             case "quit": self.shutdown(notify: true)
@@ -303,7 +396,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         configure(typing, text: input, editing: true)
         configure(reading, text: answer, editing: false)
         input.setAccessibilityLabel("Skydive 명령 입력")
-        input.toolTip = "Enter 보내기  ·  ⇧↩ 줄바꿈  ·  ⌥↩ 화면 작업  ·  ⌘D 음성 입력"
+        input.toolTip = "Enter 보내기  ·  ⇧↩ 줄바꿈  ·  ⌥↩ 화면 작업  ·  ⌘D 음성 입력  ·  ⌘⇧A 자동 모드"
         answer.setAccessibilityLabel("응답 내용")
         input.submit = { [weak self] in self?.send() }
         input.screen = { [weak self] in self?.startScreen() }
@@ -325,7 +418,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             label.maximumNumberOfLines = 1
             label.isSelectable = false
         }
-        for view in [typing, reading, status, summary, answerTitle, model, screen, details, voice,
+        for view in [typing, reading, status, summary, answerTitle, model, automatic, screen, details, voice,
                      submit, stop, fold, dismiss, reopen, expand, copy] as [NSView] {
             surface.addSubview(view)
         }
@@ -333,6 +426,11 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         dismiss.style("xmark", tint: quiet)
         copy.style("doc.on.doc", "복사", tint: frost, fill: shade)
         let menu = NSMenu()
+        menu.autoenablesItems = false
+        autoItem.keyEquivalentModifierMask = [.command, .shift]
+        autoItem.target = self
+        menu.addItem(autoItem)
+        menu.addItem(.separator())
         for (title, action) in [("모델과 작업 도구 펼치기", #selector(openTools)),
                                 ("상세 창 열기", #selector(openDetails)),
                                 ("입력창 숨기기", #selector(hide)), ("Skydive 종료", #selector(quit))] {
@@ -428,14 +526,16 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func layout(center: Bool = false) {
+        guard review == nil else { return }
         let display = center ? (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
                                 ?? NSScreen.main) : (panel.screen ?? NSScreen.main)
         guard let visible = display?.visibleFrame else { return }
         let small = surface.compact
         let open = !small && surface.expanded
         let approval = state.pending > 0
-        let compactWidth: CGFloat = approval ? 420 : working ? 390 : 356
-        let width = min(small ? compactWidth : 638, visible.width - 20)
+        let compactWidth: CGFloat = approval ? 482 : working ? 452 : 418
+        let width = min(small ? compactWidth : 702, visible.width - 20)
+        let narrow = width < 555
         let bounds = (state.answer as NSString).boundingRect(
             with: NSSize(width:max(48, width-62),height:1000),
             options:[.usesLineFragmentOrigin,.usesFontLeading],
@@ -459,10 +559,11 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         stop.isHidden = !working
         stop.style(state.armed ? "stop.fill" : "play.fill", small ? "" : (state.armed ? "중지" : "재개"), tint: coral, fill: coral.withAlphaComponent(0.15),
                    size: 12, round: small ? 14 : 10)
-        screen.style("macwindow", small ? "" : "화면 작업", tint: small ? quiet : frost,
+        screen.style("macwindow", small || narrow ? "" : "화면 작업", tint: small ? quiet : frost,
                      fill: small ? .clear : shade, size: small ? 14 : 12)
         if small {
             // Keep the mic, text and click targets still when hover tools appear.
+            automatic.frame = NSRect(x: 9, y: 7, width: 58, height: 28)
             voice.frame = NSRect(x: width - 39, y: 5, width: 32, height: 32)
             submit.frame = NSRect(x: width - 72, y: 6, width: 30, height: 30)
             screen.frame = NSRect(x: width - 100, y: 7, width: 26, height: 28)
@@ -471,14 +572,15 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             stop.frame = NSRect(x: width - 184, y: 7, width: 28, height: 28)
             let right = width - (working ? 187 : 155)
             details.frame = NSRect(x: right - 69, y: 7, width: 68, height: 28)
-            place(typing, x: 16, y: 11, width: right - (approval ? 88 : 19), height: 22)
+            place(typing, x: 78, y: 11, width: max(24, right - (approval ? 150 : 81)), height: 22)
             hoverTools()
         } else {
             place(typing, x: 18, y: 11, width: width - 123, height: 46)
             voice.frame = NSRect(x: width - 93, y: 15, width: 37, height: 37)
             submit.frame = NSRect(x: width - 49, y: 15, width: 37, height: 37)
             model.frame = NSRect(x: 12, y: 65, width: 112, height: 27)
-            screen.frame = NSRect(x: 130, y: 65, width: 88, height: 27)
+            automatic.frame = NSRect(x: 130, y: 65, width: 58, height: 27)
+            screen.frame = NSRect(x: 194, y: 65, width: narrow ? 32 : 88, height: 27)
             let detailWidth: CGFloat = approval ? 80 : 58
             let right = width - 66 - detailWidth
             fold.frame = NSRect(x: width - 63, y: 66, width: 25, height: 26)
@@ -487,9 +589,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             stop.frame = NSRect(x: right - 61, y: 65, width: 56, height: 27)
             let end = right - (working ? 66 : 5)
             let hasAnswer = !state.answer.isEmpty
-            let textWidth = max(0, end - 230 - (hasAnswer ? 27 : 0))
-            status.frame = NSRect(x: 229, y: hasAnswer ? 65 : 71, width: textWidth, height: 15)
-            summary.frame = NSRect(x: 229, y: 79, width: textWidth, height: 15)
+            let start = screen.frame.maxX + 11
+            let textWidth = max(0, end - start - (hasAnswer ? 28 : 1))
+            status.frame = NSRect(x: start, y: hasAnswer ? 65 : 71, width: textWidth, height: 15)
+            summary.frame = NSRect(x: start, y: 79, width: textWidth, height: 15)
             expand.frame = NSRect(x: end - 27, y: 65, width: 25, height: 27)
             if open {
                 answerTitle.frame = NSRect(x: 18, y: 112, width: 124, height: 19)
@@ -503,21 +606,35 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func updateButtons() {
         let active = state.running || state.live
-        let canSubmit = state.armed && (!state.listening || active) && (!state.busy || active)
+        let changing = modePending || review != nil
+        let enabled = state.automaticOn
+        automatic.isEnabled = !changing && (enabled || state.canEnable)
+        automatic.style(enabled ? "bolt.fill" : "bolt", "자동", tint: enabled ? ink : quiet,
+                        fill: enabled ? amber : shade, size: 11, round: surface.compact ? 14 : 10)
+        automatic.toolTip = (enabled ? "자동 모드 켜짐 · 수동으로 전환" :
+            state.model == "local" ? "모델을 선택하면 자동 모드를 켤 수 있습니다" :
+            "이 모델에 자동 모드 허용") + "  ⌘⇧A"
+        automatic.setAccessibilityLabel(automatic.toolTip ?? "자동 모드")
+        autoItem.title = enabled ? "자동 모드 끄기" : "자동 모드 켜기"
+        autoItem.state = enabled ? .on : .off
+        autoItem.isEnabled = automatic.isEnabled
+        let canSubmit = !changing && state.armed && (!state.listening || active) && (!state.busy || active)
         submit.isEnabled = canSubmit && !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         submit.style("arrow.up", tint: ink, fill: mint, size: 16, round: surface.compact ? 15 : 18.5)
-        submit.toolTip = active ? "추가 지시 보내기  ↩" : "보내기  ↩"
-        screen.isEnabled = state.armed && !state.busy && !active && !state.listening
+        submit.toolTip = active ? "추가 지시 보내기  ↩" : enabled ? "자동으로 요청 보내기  ↩" : "보내기  ↩"
+        screen.isEnabled = !changing && state.armed && !state.busy && !active && !state.listening
         screen.alphaValue = screen.isEnabled ? 1 : 0.55
-        model.isEnabled = !state.busy && !active && !state.listening
+        model.isEnabled = !changing && !state.busy && !active && !state.listening
         model.style("chevron.down", state.modelName, tint: mint, fill: mint.withAlphaComponent(0.11), size: 10)
-        voice.isEnabled = state.listening || (state.armed && (!state.busy || state.live) && (!state.running || state.live))
+        voice.isEnabled = !changing && (state.listening || (state.armed && (!state.busy || state.live) &&
+                                                            (!state.running || state.live)))
         voice.style(state.listening ? "waveform" : "mic.fill",
                     tint: state.listening ? coral : active ? mint : frost,
                     fill: state.listening ? coral.withAlphaComponent(0.18) : surface.compact ? .clear : shade,
                     size: 16, round: surface.compact ? 16 : 18.5)
-        voice.toolTip = state.listening ? "음성 입력 중지  ⌘D" :
-            (active ? "작업 중 음성 지시" : "받아쓰기") + "  ⌘D  " + state.voice
+        let micAction = state.listening ? "음성 입력 중지" : active ? "작업 중 음성 지시" : "받아쓰기"
+        voice.toolTip = (enabled ? (state.listening ? "듣기 중지" : "마이크 켜기") +
+            " · 자동 모드에서 음성은 즉시 전송됩니다" : micAction) + "  ⌘D  " + state.voice
         voice.setAccessibilityLabel(voice.toolTip ?? "음성 입력")
     }
 
@@ -529,8 +646,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             answer.scrollToBeginningOfDocument(nil)
         }
         let active = state.running || state.live
-        input.hint = state.listening ? (active ? "추가 지시 듣는 중…" : "받아쓰는 중…") :
-            active ? "추가 지시를 입력하세요" : "컴퓨터 제어"
+        input.hint = state.listening ? (state.automaticOn ? "듣는 중 · 즉시 전송" :
+            active ? "추가 지시 듣는 중…" : "받아쓰는 중…") :
+            active ? "추가 지시를 입력하세요" : state.automaticOn ? "자동으로 작업 요청" : "컴퓨터 제어"
         let description = state.listening ? "듣는 중  ·  " + state.voice : state.status
         status.stringValue = description.isEmpty ? "입력 대기" : description
         status.textColor = state.listening ? coral : state.armed ? mint : quiet
@@ -549,9 +667,85 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         layout()
     }
 
+    @objc private func toggleAutomatic() {
+        if review != nil { cancelReview(); return }
+        guard panel.isVisible, automatic.isEnabled, !modePending else { return }
+        if state.automaticOn {
+            modePending = true
+            updateButtons()
+            emit("manual")
+            return
+        }
+        guard state.canEnable, !input.hasMarkedText(),
+              let prior = NSWorkspace.shared.frontmostApplication,
+              prior.processIdentifier != getpid(), !prior.isTerminated,
+              let visible = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let context = Review(model: state.model, app: prior, windowID: Review.frontWindow(of: prior),
+                             editing: panel.firstResponder === input, frame: panel.frame)
+        let page = ConsentPage(width: min(490, visible.width - 20), model: state.modelName,
+                               target: self, accept: #selector(confirmAutomatic), cancel: #selector(cancelReview))
+        guard context.valid(for: state) else { return }
+        review = context
+        panel.reviewing = true
+        updateButtons()
+        panel.makeFirstResponder(nil)
+        let size = page.frame.size
+        let x = min(visible.maxX - size.width, max(visible.minX, panel.frame.midX - size.width / 2))
+        let y = min(visible.maxY - size.height, max(visible.minY, panel.frame.maxY - size.height))
+        panel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: false)
+        panel.contentView = page
+        panel.invalidateShadow()
+        panel.makeKeyAndOrderFront(nil)
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            center.addObserver(self, selector: #selector(contextChanged(_:)), name: name, object: nil)
+        }
+        monitor = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            guard let self, let review = self.review else { return }
+            if !review.valid(for: self.state) { self.cancelReview() }
+        }
+    }
+
+    @objc private func contextChanged(_ notification: Notification) {
+        guard let review else { return }
+        if notification.name == NSWorkspace.activeSpaceDidChangeNotification || !review.valid(for: state) {
+            cancelReview()
+        }
+    }
+
+    @objc private func confirmAutomatic() {
+        guard let context = review else { return }
+        let confirmed = context.valid(for: state)
+        cancelReview()
+        guard confirmed, context.valid(for: state), !quitting, panel.isVisible else { return }
+        modePending = true
+        updateButtons()
+        emit("auto", model: context.model)
+    }
+
+    @objc private func cancelReview() {
+        guard let context = review else { return }
+        review = nil
+        monitor?.invalidate()
+        monitor = nil
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        panel.reviewing = false
+        panel.contentView = surface
+        panel.setFrame(context.frame, display: false)
+        refresh()
+        if context.editing && panel.isKeyWindow { panel.makeFirstResponder(input) }
+        // Restore only focus accidentally taken by this process. Never steal
+        // focus back if the user deliberately switched to another application.
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
+           !context.app.isTerminated {
+            _ = context.app.activate(options: [])
+        }
+    }
+
     @objc private func chooseModel() {
         guard model.isEnabled else { return }
         let menu = NSMenu()
+        menu.autoenablesItems = false
         for choice in state.choices {
             let entry = NSMenuItem(title: choice.name, action: #selector(pickModel(_:)), keyEquivalent: "")
             entry.target = self
@@ -560,6 +754,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
+        if let item = autoItem.copy() as? NSMenuItem {
+            item.target = self
+            menu.addItem(item)
+        }
         let quit = NSMenuItem(title: "Skydive 종료", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -582,7 +780,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func mic() { if voice.isEnabled { emit("mic") } }
-    @objc private func halt() { emit("stop") }
+    @objc private func halt() {
+        if review != nil { cancelReview() }
+        else { emit("stop") }
+    }
     @objc private func openDetails() { emit("details") }
     @objc private func quit() { shutdown(notify: true) }
     @objc private func copyAnswer() {
@@ -599,6 +800,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func show() {
+        cancelReview()
         let recenter = !panel.isVisible
         layout(center: recenter)
         panel.makeKeyAndOrderFront(nil)
@@ -625,6 +827,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func hide() {
+        cancelReview()
         guard panel.isVisible else { return }
         panel.orderOut(nil)
         emit("hide")
@@ -648,6 +851,8 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 toolsOpen = true
             }
             state = snapshot
+            modePending = false
+            if let review, !review.valid(for: snapshot) { cancelReview() }
             refresh()
         case "show": show()
         case "hide": hide()
@@ -697,6 +902,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func shutdown(notify: Bool) {
         guard !quitting else { return }
+        cancelReview()
         quitting = true
         if notify { emit("quit") }
         NSApp.terminate(nil)
@@ -708,6 +914,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
+        cancelReview()
         if panel.isVisible { layout(center: true) }
     }
 

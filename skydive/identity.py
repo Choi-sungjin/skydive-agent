@@ -3,7 +3,7 @@ import re
 
 PALETTE = {"Helium": "#245aca", "Helium 2": "#663bbb", "Codex": "#14675f", "Claude 1": "#ad4928", "Claude 2": "#903678",
            "Gemini 1": "#245aca", "Gemini 2": "#663bbb", "Grok": "#334155",
-           "Ollama": "#276335", "로컬": "#116675"}
+           "Muse":"#704192", "Ollama": "#276335", "로컬": "#116675"}
 
 
 def badge(name):
@@ -12,6 +12,8 @@ def badge(name):
         raw = raw.split(".", 2)[2]
     value = raw.lower()
     secondary = any(part in value for part in ("team", "팀", "second")) or value.endswith("2")
+    if "muse-glimmer" in value:
+        return "Muse"
     if "ollama-vl" in value or "qwen3-vl" in value:
         return "Qwen VL"
     if "claude" in value or "anthropic" in value:

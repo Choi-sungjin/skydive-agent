@@ -9,8 +9,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-PROFILES = ("codex", "claude-personal", "claude-team", "grok", "ollama",
-            "gemini-first", "gemini-second", "gemini-helium-xhigh", "gemini-helium-xhigh-2")
+from skydive.live_scope import LIVE_PLANNERS as PROFILES  # noqa: E402
 
 
 def exercise(profile, position=None):

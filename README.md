@@ -1,8 +1,21 @@
 # Skydive Agent
 
-**An independent, local desktop controller for agents.** Use MCP, one-shot JSON, a CLI, or AtlasCargo. Multiple agents can propose work to one review queue. The active agent's short name follows a separate pointer. macOS app control uses Accessibility, the dedicated browser uses Playwright, and Gemini Helium XHigh and Gemini Neon High can receive actual MP4 segments from approved windows. Codex, Claude, Grok and local Qwen3-VL can read time-ordered video frames from the same capture service. See the [English integration guide](docs/protocol.md).
+**An independent, local desktop controller for agents.** Use MCP, one-shot JSON, a CLI, or AtlasCargo. Multiple agents can propose work to one review queue. The active agent's short name follows a separate pointer. macOS app control uses Accessibility, the dedicated browser uses Playwright, and Gemini Helium XHigh and Gemini Neon High can receive actual MP4 segments from approved windows. Codex, Claude, Grok and local Muse Glimmer 1.5 or Qwen3-VL can read time-ordered video frames from the same capture service. See the [English integration guide](docs/protocol.md).
 
 여러 에이전트가 한 컴퓨터에서 함께 작업할 수 있는 오픈소스 프로젝트입니다. **MCP 또는 표준 입출력으로 JSON을 주고받는 에이전트**는 공급자별 플러그인 없이 연결할 수 있습니다. 기본 명령은 기기에서 처리합니다. 별도 모델 계정은 선택 사항입니다. OpenAI의 공식 앱이나 모델을 포함하지 않으며 해당 앱이 없어도 실행됩니다.
+
+## 현재 화면으로 시작하기
+
+**자동 모드**에서 모델을 한 번 허용하면 상단 입력창에서 지시할 때마다 현재 보고 있는 앱 창을 확인합니다. 사이트를 미리 적거나 작업마다 창을 고를 필요가 없습니다. [모델별 검증](docs/automatic.md)
+
+1. **Ctrl+Shift+Space**로 입력창을 불러와 모델을 선택합니다. 다른 앱을 보고 있는 상태에서 **자동** 또는 **⌘⇧A**를 누르고 ‘자동 켜기’를 선택합니다.
+2. “지금 열려 있는 사이트의 소개 페이지를 찾아줘”처럼 입력하고 **Enter**를 누릅니다. **⌘D** 또는 마이크를 누르면 받아쓴 문장이 자동으로 전달됩니다. 인식 전후로 다른 사람이 하는 말도 들어갈 수 있습니다.
+3. 작업 중 같은 입력란에서 지시를 수정하세요. 한 작업이 끝난 뒤에도 같은 모델에서 이어서 요청할 수 있습니다. 전용 브라우저와 최근 세 작업의 요약은 이 세션 동안만 유지합니다.
+4. **자동**을 다시 눌러 해제할 수 있습니다. 모델 변경, 중지 또는 앱 종료 시 활성 권한이 해제되고 전용 브라우저를 정리합니다. **⌥Enter**는 별도 범위를 지정하는 수동 작업입니다.
+
+**화면 공유와 실행 범위** · 명령이 들어왔을 때의 전면 창을 확인하고 그 창의 영상과 지시를 해당 모델에 전달합니다. 대기 중에는 화면을 녹화하지 않습니다. 로그인, 개인 대화, 사적인 탭 등은 미리 닫아 주세요. 보호 상태를 감지하면 해당 창을 건너뛰거나 작업을 중지하지만 모든 민감한 내용을 판별할 수는 없습니다. 명시한 앱에 기존 문서가 열려 있다면 그 화면이 보일 수 있습니다. 앱의 입력과 클릭은 실제 상태를 변경할 수 있습니다.
+
+전용 브라우저에서 모델이 공개 HTTPS 주소를 선택할 수 있고, 계산기·사전·체스를 열 수 있습니다. 사용자가 직접 이름을 적거나 말한 앱은 설치 경로와 서명을 확인한 뒤 열 수 있습니다. 예를 들어 LM Studio, Chrome, Safari, TextEdit, Pages, VS Code가 해당됩니다. 새 메모와 PDF 생성, Finder 선택도 가능합니다. 임의 프로그램, 로그인이 필요한 서비스, 결제, 메시지 전송, 양식 제출, 검색어가 포함된 주소는 지원하지 않습니다. 앱이 설치되지 않았거나 조작 가능한 창을 제공하지 않으면 해당 기능을 쓸 수 없습니다.
 
 ## 화면 상단 입력창
 
@@ -13,12 +26,12 @@
 | 열기 또는 숨기기 | **Ctrl+Shift+Space**. 입력창을 드래그해 옮길 수 있습니다. |
 | 텍스트 대화 | 모델을 고른 뒤 문장을 입력하고 **Enter**를 누릅니다. 한글 조합과 **Shift+Enter** 줄바꿈을 지원합니다. 답변이 오면 자동으로 펼쳐집니다. |
 | 화면으로 작업 | **⌥Enter** 또는 **화면 작업**을 누릅니다. 주소가 포함된 문장은 Enter만 눌러도 대상 확인창으로 연결됩니다. |
-| 음성 | **⌘D** 또는 마이크를 누릅니다. 대기 중에는 받아쓴 글을 편집하고 전송합니다. 라이브 작업 중에는 인식된 지시가 즉시 전달됩니다. |
+| 음성 | **⌘D** 또는 마이크를 누릅니다. 수동 모드의 대기 중에는 받아쓴 글을 편집하고 전송합니다. 라이브 작업 중에는 인식된 지시가 즉시 전달됩니다. |
 | 작업 도중 변경 | 같은 칸에 새 지시를 쓰고 Enter를 누릅니다. 중지는 **Esc**입니다. |
 | 자세히 보기 | **상세**를 누르면 컨텍스트, 대기열, 진행 상태와 결과가 표시됩니다. |
 | 종료 | **⌘W**는 창 숨기기, **⌘Q**는 앱 종료입니다. 숨길 때 마이크를 중단합니다. |
 
-일반 대화는 선택한 모델에 텍스트만 전달합니다. 같은 모델에서 최근 네 번의 대화를 메모리에 유지하고 모델이 바뀌거나 앱을 종료하면 비웁니다. 화면을 다뤄야 하는 요청은 대상 확인창으로 연결됩니다. **이 범위로 실행**을 누르기 전에는 창 영상을 보내지 않습니다. 기본값인 **로컬**은 간단한 명령만 처리하므로 대화하려면 실제 모델을 선택하세요. 시작 모델은 환경변수 `SKYDIVE_DEFAULT_MODEL` 또는 `~/.config/skydive-agent/input-profile`에 프로필 이름 한 개로 지정할 수 있습니다. 사용자 요청과 계정 비밀은 이 설정에 저장되지 않습니다.
+자동 모드를 끈 일반 대화는 선택한 모델에 텍스트만 전달합니다. 같은 모델에서 최근 네 번의 대화를 메모리에 유지하고 모델이 바뀌거나 앱을 종료하면 비웁니다. 화면을 다뤄야 하는 요청은 대상 확인창으로 연결됩니다. **이 범위로 실행**을 누르기 전에는 창 영상을 보내지 않습니다. 기본값인 **로컬**은 간단한 명령만 처리하므로 대화하려면 실제 모델을 선택하세요. 시작 모델은 환경변수 `SKYDIVE_DEFAULT_MODEL` 또는 `~/.config/skydive-agent/input-profile`에 프로필 이름 한 개로 지정할 수 있습니다. 사용자 요청과 계정 비밀은 이 설정에 저장되지 않습니다.
 
 ## 상세 창의 프롬프트와 컨텍스트
 
@@ -48,7 +61,7 @@
 
 [마이크 실측](docs/microphone.md) · [파일을 사용한 비교 시험](docs/realtime.md) · [기기 내 Whisper 설치](#음성과-영상)
 
-## 라이브 제어
+## 수동 라이브 제어
 
 **목표를 적고 사용할 창을 고릅니다.** 모델이 영상 또는 컨트롤 정보를 바탕으로 다음 앱과 동작을 결정합니다. 문서 생성, 계산기, 로컬 실습 등 특정 단계를 거칠 필요가 없습니다.
 
@@ -63,7 +76,7 @@
 | Gemini Helium XHigh · Neon High | 실시간 창에서 최근 2~9프레임을 무음 MP4로 전달, 1024×640 | 영상 전송 승인 |
 | Codex · Claude 개인/팀 · Grok | 실시간 창에서 최근 2~6프레임을 시간순으로 전달, 768×480 | 프레임 전달 승인 |
 | Ollama Qwen3-VL | 위와 같은 연속 프레임을 Mac 안에서 처리 | 프레임 전달 승인 |
-| Ollama Qwen 2.5 | 영상 입력 없음. 라이브에서 조작 항목과 페이지 제목을 사용 | 범위 승인 |
+| Muse Glimmer 1.5 · 30B | 연속된 모든 프레임을 Mac 안에서 512×320으로 처리 | 프레임 전달 승인 |
 
 라이브 제어에서는 ScreenCaptureKit이 승인한 창 하나를 초당 최대 6프레임으로 계속 수집합니다. 미리보기는 모델이 답을 준비하는 동안에도 갱신됩니다. 새 표본 두 개부터 판단할 수 있고 움직임에 따라 전송 길이가 달라집니다. 이전 조작 전에 얻은 표본은 다음 조작에 쓰지 않습니다.
 
@@ -118,7 +131,7 @@ uv pip install --python .venv/bin/python -r requirements.txt
 
 선택 사항으로 `./install-launcher`를 실행하면 사용자 응용 프로그램 폴더에 **Skydive Agent.app** 실행 아이콘이 생깁니다. 이 아이콘은 현재 폴더를 참조하므로 설치한 폴더를 이동하지 마세요. 로그인 시 자동 실행은 등록하지 않습니다.
 
-Codex·Claude·Grok은 해당 CLI에 로그인해야 합니다. 로컬 영상 판단에는 Ollama에서 `ollama pull qwen3-vl:2b-instruct`로 준비한 모델을 사용합니다. Skydive가 모델을 자동으로 내려받거나 계정을 변경하지 않습니다.
+Codex·Claude·Grok은 해당 CLI에 로그인해야 합니다. 로컬 모델은 Ollama에서 `ollama pull muse-glimmer-1.5:30b` 또는 `ollama pull qwen3-vl:2b-instruct`로 준비합니다. Muse를 쓰려면 이 모델을 지원하는 Ollama가 필요합니다. [로컬 모델 설정](docs/automatic.md)에서 자세히 확인하세요. Skydive가 모델을 자동으로 내려받거나 계정을 변경하지 않습니다.
 
 Gemini 직접 영상 모드에는 FFmpeg와 로그인한 Antigravity CLI(`agy`)가 필요합니다. Atlas의 첫 번째 또는 두 번째 Google 프로필에서 해당 모델을 선택할 수 있어야 합니다. Mac의 **화면 기록** 및 **손쉬운 사용** 권한을 확인하세요. 모델 설정을 확인할 수 없으면 다른 모델로 바꾸지 않고 중지합니다.
 
@@ -140,7 +153,7 @@ Mac 어댑터는 계산기, TextEdit, Finder, Safari, Chrome, VS Code, FreeCAD, 
 
 ## 자율 작업 요청 예시
 
-검토 창을 열어 둡니다. 문서 작업에서도 Neon High 또는 Helium XHigh를 선택하면 실제 작업 창 영상이 전송됩니다. Codex·Claude·Grok은 `--frames`로 연속 프레임 전달을 선택하고 `ollama-vl`은 이 방식을 기본으로 사용합니다. 터미널, MCP, Atlas 모두 같은 승인 창을 사용합니다.
+검토 창을 열어 둡니다. 문서 작업에서도 Neon High 또는 Helium XHigh를 선택하면 실제 작업 창 영상이 전송됩니다. Codex·Claude·Grok은 `--frames`로 연속 프레임 전달을 선택하고 `muse-glimmer-1.5`와 `ollama-vl`은 이 방식을 기본으로 사용합니다. 터미널, MCP, Atlas 모두 같은 승인 창을 사용합니다.
 
 ```sh
 printf '%s' '두 사이트를 비교하고 Python과 Rust의 특징을 한 페이지로 정리한 뒤 PDF를 Finder에서 선택해 줘.' | ./run-agent mission \

@@ -20,7 +20,8 @@ except ImportError:
 GOAL = "선택한 범위 안에서만 작업해 주세요."
 CONTEXT = "승인 창에서만 확인할 맥락"
 OPTIONAL = ("codex", "claude-personal", "claude-team", "grok")
-VISUAL = (*OPTIONAL, "ollama-vl")
+LOCAL_VISUAL = ("ollama-vl", "muse-glimmer-1.5")
+VISUAL = (*OPTIONAL, *LOCAL_VISUAL)
 WINDOW = dict(pid=222, window=444, bundle="org.example.Demo", name="Demo")
 READY = dict(ok=True, permission=True, width=768, height=480, fps=2, format="BGRA")
 DONE = '{"action":"finish","summary":"확인했습니다."}'
@@ -57,8 +58,10 @@ class GrantTests(Offline):
         self.assertEqual(set(info["direct_frames"]), set(VISUAL))
         self.assertEqual(set(status["frame_planners"]), set(VISUAL))
         self.assertTrue(set(info["direct_video"]).isdisjoint(info["direct_frames"]))
-        for profile in (*OPTIONAL, "ollama", "ollama-vl", *drivers.DIRECT):
-            expected = ("ordered-rgb" if profile == "ollama-vl" else
+        self.assertEqual(frame_media.LOCALS, LOCAL_VISUAL)
+        self.assertNotIn("ollama", status["live_transports"])
+        for profile in (*VISUAL, *drivers.DIRECT):
+            expected = ("ordered-rgb" if profile in LOCAL_VISUAL else
                         "video/mp4" if profile in drivers.DIRECT else "controls")
             self.assertEqual(status["live_transports"][profile], expected)
 
@@ -67,7 +70,7 @@ class GrantTests(Offline):
             for profile in VISUAL:
                 with self.subTest(scope=factory.__name__, profile=profile):
                     data = dict(goal=GOAL, context=CONTEXT, planner=profile)
-                    self.assertEqual(factory(data).frames, profile == "ollama-vl")
+                    self.assertEqual(factory(data).frames, profile in LOCAL_VISUAL)
                     approved = factory(dict(data, frames=True))
                     self.assertIn(frame_media.notice(profile), approved.describe())
                     self.assertNotIn("MP4", approved.describe())
@@ -90,13 +93,16 @@ class GrantTests(Offline):
             for profile in ("local", "ollama", "unregistered", *drivers.DIRECT):
                 with self.subTest(name=name, profile=profile), self.assertRaises(ValueError):
                     agent.call(name, dict(goal=GOAL, planner=profile, frames=True))
+            for options in ({}, {"frames": False}):
+                with self.subTest(name=name, options=options), self.assertRaises(ValueError):
+                    agent.call(name, dict(goal=GOAL, planner="ollama", **options))
         self.request.assert_not_called()
         self.assertEqual(self.inbox.pending(), [])
 
     def test_cli_frames_and_omitted_flag_cannot_be_silently_interchanged(self):
         for verb in ("live", "mission"):
             for profile, flags, expected in [("codex", [], False), ("codex", ["--frames"], True),
-                                             ("ollama-vl", [], True)]:
+                                             ("ollama-vl", [], True), ("muse-glimmer-1.5", [], True)]:
                 with self.subTest(verb=verb, flags=flags, profile=profile), \
                         patch("sys.argv", ["run-agent", verb, "--planner", profile, *flags]), \
                         patch("skydive.agent.read_stdin", return_value=GOAL), redirect_stdout(StringIO()) as output:
@@ -176,14 +182,14 @@ class DispatchTests(Offline):
         self.stopped = Event()
         self.rgb = np.broadcast_to(np.arange(6, dtype=np.uint8)[:, None, None, None], (6, 480, 768, 3))
         self.send = {name: self.stub(f"skydive.{name}_media.ask", return_value=(DONE, "test-model"))
-                     for name in ("codex", "claude", "grok", "ollama")}
+                     for name in ("codex", "claude", "grok", "ollama", "muse")}
 
     def test_transport_preserves_every_frame_and_exact_provider(self):
         for profile in VISUAL:
             with self.subTest(profile=profile):
                 for send in self.send.values():
                     send.reset_mock()
-                schema = {"type": "object"} if profile == "ollama-vl" else None
+                schema = {"type": "object"} if profile in LOCAL_VISUAL else None
                 self.assertEqual(frame_media.ask(profile, GOAL, self.rgb, self.stopped, schema=schema),
                                  (DONE, "test-model"))
                 expected = profile.split("-")[0]
@@ -197,6 +203,9 @@ class DispatchTests(Offline):
                 if expected == "ollama":
                     self.assertEqual(send.call_args.args[0], "qwen3-vl:2b-instruct")
                     self.assertEqual(send.call_args.kwargs["schema"], schema)
+                if expected == "muse":
+                    self.assertEqual(send.call_args.args[0], GOAL)
+                    self.assertIs(send.call_args.kwargs["schema"], schema)
 
     def test_single_image_malformed_clip_and_cancellation_never_dispatch(self):
         for frames, rate in [(self.rgb[0], 2), (self.rgb[:1], 2), (self.rgb[..., 0], 2),
@@ -230,7 +239,7 @@ class DispatchTests(Offline):
             with self.subTest(profile=profile), self.assertRaisesRegex(ValueError, "video_transport_unavailable"):
                 frame_media.ask(profile, GOAL, self.rgb, self.stopped)
         self.assertEqual({name: stub.call_count for name, stub in self.send.items()},
-                         {"codex": 1, "claude": 2, "grok": 1, "ollama": 1})
+                         {"codex": 1, "claude": 2, "grok": 1, "ollama": 1, "muse": 1})
 
     def run_browser(self, responder):
         self.stub("skydive.frame_media.ready", return_value=None)

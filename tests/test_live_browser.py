@@ -159,6 +159,29 @@ class InteractiveTests(TestCase):
             self.assertEqual(followed["title"], "Details")
             self.assertEqual([c.args[0] for c in fetch.call_args_list], [FIXTURE, FIXTURE + "next"])
 
+    def test_bound_browser_scroll_roundtrip_on_the_front_window(self):
+        from skydive import automatic,live_scope
+        if not automatic.HOST.exists():
+            self.skipTest("requires macOS auto-window")
+        browser=LiveBrowser((),auto_navigation=True)
+        self.addCleanup(browser.close)
+        result=browser.navigate_public(SITE+"about/")
+        self.assertTrue(result.get("ok"), result.get("error"))
+        self.assertTrue(browser.bring_front())
+        window=automatic.current_window()
+        self.assertIsNotNone(window)
+        self.assertEqual(window.pid,browser.process_id())
+        for direction in ("down","up"):
+            self.assertEqual(automatic.current_window(),window)
+            event=live_scope.native_action("scroll",window,direction=direction)
+            self.assertTrue(event.get("ok"),event.get("error"))
+            browser._page.wait_for_timeout(300)
+            pos=browser._page.evaluate("window.scrollY")
+            if direction=="down":
+                self.assertGreater(pos,0)
+            else:
+                self.assertEqual(pos,0)
+
     def test_public_site_navigation_real_scroll_and_back(self):
         opened = self.act("open", SITE)
         self.assertTrue(opened["ok"], opened)

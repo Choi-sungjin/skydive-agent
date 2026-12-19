@@ -362,7 +362,43 @@ private final class Inspection {
                 return
             }
         }
-        throw LiveFailure("scroll_unavailable")
+        // Some Chromium/Safari windows expose neither a settable AX scrollbar
+        // nor scroll-by-page. Allow only a fixed vertical step on this bound
+        // foreground browser. The caller cannot supply coordinates or key events.
+        guard ["com.google.Chrome", "com.apple.Safari", "org.chromium.Chromium",
+               "com.microsoft.edgemac", "com.brave.Browser", "org.mozilla.firefox"].contains(bound.id.bundle)
+        else { throw LiveFailure("scroll_unavailable") }
+        let current = try LivePolicy.bind(bound.id)
+        guard CFEqual(current.node,bound.node), current.active(), current.bounds == bound.bounds,
+              current.bounds.height >= 240 else { throw LiveFailure("focus_failed") }
+        let point = CGPoint(x: current.bounds.midX, y: current.bounds.minY + current.bounds.height * 0.62)
+        var hit: AXUIElement?
+        let root = AXUIElementCreateApplication(current.id.pid)
+        AXUIElementSetMessagingTimeout(root, 0.3)
+        guard AXUIElementCopyElementAtPosition(root, Float(point.x), Float(point.y), &hit) == .success,
+              let hit, LivePolicy.owned(hit,by:current.id.pid),
+              CFEqual(hit,current.node) || LivePolicy.value(hit,kAXWindowAttribute).map({CFEqual($0,current.node)}) == true,
+              LivePolicy.string(hit,kAXSubroleAttribute) != kAXSecureTextFieldSubrole,
+              let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                  wheel1: direction == "up" ? 450 : -450, wheel2: 0, wheel3: 0),
+              current.active(), CFEqual(try LivePolicy.bind(current.id).node,current.node)
+        else { throw LiveFailure("scroll_unavailable") }
+        event.location = point
+        event.flags = []
+        event.setIntegerValueField(.mouseEventWindowUnderMousePointer,value:Int64(current.id.window))
+        event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent,value:Int64(current.id.window))
+        event.setIntegerValueField(.scrollWheelEventIsContinuous,value:1)
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1,value:direction == "up" ? 450 : -450)
+        // Check the actual topmost hit, not just the target app's own AX tree.
+        // Some browsers ignore PID-posted scroll events. Use a window-pinned
+        // wheel step only if the session hit agrees with the original binding.
+        var visible: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y),
+                                               &visible) == .success,
+              let visible, CFEqual(visible,hit), current.active()
+        else { throw LiveFailure("scroll_unavailable") }
+        event.setIntegerValueField(.eventTargetUnixProcessID, value:Int64(current.id.pid))
+        event.post(tap:.cgSessionEventTap)
     }
 }
 

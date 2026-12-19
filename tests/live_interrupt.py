@@ -192,7 +192,7 @@ def trial(profile, path, phrase, microphone, documents=False, korean=False):
         ("heard","action"))
         if end in times and start in times}
     video=receipt.get("video",[])
-    visual=profile!="ollama"
+    visual=profile in LIVE_PLANNERS
     result=dict(profile=profile,task="documents" if documents else "korean" if korean else "bilingual",
              source="physical_mic" if microphone else "human_recording",
              seconds=round(time.monotonic()-started,2),stt_match=heard.is_set(),reply_match=phrase in answer,

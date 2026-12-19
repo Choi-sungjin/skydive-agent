@@ -12,7 +12,7 @@ class LocalPlanTests(TestCase):
         state = dict(goal="작업", documents=False)
         for bad in ([], ["note"], ["shell"], [{"action":"open"}], ["open"]*13):
             with patch("skydive.drivers.query", return_value={"tasks":bad}), self.assertRaises(ValueError):
-                checklist.propose("ollama", state, Event())
+                checklist.propose("ollama-vl", state, Event())
 
     def test_advice_cannot_approve_or_hide_available_choices(self):
         state = dict(allowed=["switch","observe","blocked","finish"], windows={"browser":"owned"})

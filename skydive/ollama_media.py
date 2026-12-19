@@ -19,11 +19,13 @@ def _guard(stopped):
         raise ValueError("cancelled")
 
 
-def _post(path, payload, stopped, timeout):
+def _post(path, payload, stopped, timeout, *, port=11434):
     """No proxy, redirect, authentication, remote provider or automatic model pulls."""
     _guard(stopped)
+    if type(port) is not int or port not in (11434, 11443):
+        raise ValueError("invalid_ollama_port")
     body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode()
-    connection = HTTPConnection("127.0.0.1", 11434, timeout=3)
+    connection = HTTPConnection("127.0.0.1", port, timeout=3)
     finished, expired = Event(), Event()
     monitor = None
 

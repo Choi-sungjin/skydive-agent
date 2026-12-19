@@ -5,6 +5,7 @@ import Carbon
 private let stopKey = EventHotKeyID(signature: 0x534B5944, id: 1) // SKYD
 private let summonKey = EventHotKeyID(signature: stopKey.signature, id: 2)
 private let parentPID = getppid()
+private let nativeInput = ProcessInfo.processInfo.environment["SKYDIVE_NATIVE_INPUT"] == "1"
 
 private func emit(_ line: String) {
     print(line)
@@ -38,7 +39,8 @@ private func pressed(_ next: EventHandlerCallRef?, _ event: EventRef?,
     case stopKey.id:
         emit("stop")
     case summonKey.id:
-        if parentPID > 1, getppid() == parentPID,
+        // The native composer is nonactivating. Keep the user's target app in front.
+        if !nativeInput, parentPID > 1, getppid() == parentPID,
            let parent = NSRunningApplication(processIdentifier: parentPID), !parent.isTerminated {
             if parent.isHidden { _ = parent.unhide() }
             _ = parent.activate(options: [])

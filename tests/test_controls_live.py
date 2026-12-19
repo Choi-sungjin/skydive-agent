@@ -17,9 +17,9 @@ from skydive.safety import Gate
 GOAL = "연습 창에서 문구를 옮기고\n처리 결과를 알려 주세요."
 CONTEXT = "대상은 현재 창입니다.\n오른쪽으로 이동합니다."
 WINDOW = dict(pid=90, window=12, bundle="org.example.Mock", name="Mock")
-OPTIONAL_FRAMES = ("codex", "claude-personal", "claude-team", "grok")
-CONTROL_DEFAULTS = (*OPTIONAL_FRAMES, "ollama")
-FRAME_PROFILES = (*OPTIONAL_FRAMES, "ollama-vl")
+CONTROL_DEFAULTS = ("codex", "claude-personal", "claude-team", "grok")
+LOCAL_FRAMES = ("ollama-vl", "muse-glimmer-1.5")
+FRAME_PROFILES = (*CONTROL_DEFAULTS, *LOCAL_FRAMES)
 VIDEO = {
     HELIUM: ("gemini-first", HELIUM, "gemini-helium", "xhigh"),
     HELIUM + "-2": ("gemini-second", HELIUM, "gemini-helium", "xhigh"),
@@ -58,11 +58,13 @@ class OperatorScopeTests(TestCase):
         info = agent.call("skydive_capabilities", {})
         self.assertEqual(set(info["direct_video"]), set(VIDEO))
         self.assertEqual(set(info["direct_frames"]), set(FRAME_PROFILES))
-        self.assertEqual(set(info["live_planners"]), set(VIDEO).union(CONTROL_DEFAULTS, FRAME_PROFILES))
+        self.assertEqual(set(info["live_planners"]), set(VIDEO).union(FRAME_PROFILES))
+        self.assertNotIn("ollama", drivers.AGENTS)
+        self.assertNotIn("ollama", info["mission_planners"])
         for planner in info["live_planners"]:
             scope = live_scope.live_goal(dict(goal=GOAL, planner=planner))
             self.assertEqual("MP4" in scope.describe(), planner in VIDEO)
-            self.assertEqual(scope.frames, planner == "ollama-vl")
+            self.assertEqual(scope.frames, planner in LOCAL_FRAMES)
 
     def test_malformed_context_private_targets_and_extra_fields_never_queue(self):
         bad = [dict(context=x) for x in (None, " ", "\x00", "a" * 2001, "\u202eabc", ["text"])]
@@ -133,7 +135,7 @@ class ModelSelectionTests(TestCase):
         state = dict(verified=[], outputs=["note"], sources={}, read_sources={}, created=[],
                      allowed=["note"], motion="off", error=None, last_action=None)
         with patch("skydive.drivers.query") as send:
-            for profile in (*CONTROL_DEFAULTS, "ollama-vl"):
+            for profile in FRAME_PROFILES:
                 with self.subTest(profile=profile), Planner(profile, Event()) as p:
                     with self.assertRaisesRegex(ValueError, "^video_transport_unavailable$"):
                         p.decide(state, video=b"synthetic")
@@ -148,7 +150,7 @@ class ControlFlowTests(TestCase):
 
     def setUp(self):
         self.stub("subprocess.Popen", side_effect=AssertionError("unexpected process"))
-        self.stub("skydive.drivers.build_opener", side_effect=AssertionError("unexpected network request"))
+        self.stub("skydive.ollama_media._post", side_effect=AssertionError("unexpected network request"))
         self.query = self.stub("skydive.drivers.query")
         self.stub("skydive.drivers.last_model", return_value="fixture-model")
         self.session = self.stub("skydive.decisions.Session")

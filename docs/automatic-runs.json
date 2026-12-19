@@ -1,0 +1,506 @@
+{
+  "source": "tests/live_automatic.py",
+  "initial_view": "public python.org home in isolated Chrome; no customer data or preselected site identifiers supplied via the job",
+  "task": "Read the current view, launch Calculator, calculate, open the official About page and return both results",
+  "trials": [
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": false,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "observe",
+        "observe",
+        "calculate",
+        "switch",
+        "click",
+        "finish"
+      ],
+      "error": null,
+      "seconds": 98.51,
+      "ok": false
+    },
+    {
+      "profile": "codex",
+      "model": "gpt-6.3-astra",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "finish"
+      ],
+      "error": null,
+      "seconds": 67.08,
+      "ok": true
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": false,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "navigate",
+        "finish"
+      ],
+      "error": null,
+      "seconds": 24.83,
+      "ok": false
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "browser",
+        "w1",
+        "w1"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "navigate",
+        "launch",
+        "calculate",
+        "finish"
+      ],
+      "error": null,
+      "seconds": 117.06,
+      "ok": true
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "w1"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": false,
+      "closed": true,
+      "answer_match": false,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "blocked"
+      ],
+      "failures": [
+        "url_not_approved",
+        "planner_blocked"
+      ],
+      "error": "planner_blocked",
+      "seconds": 32.79,
+      "ok": false
+    },
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "finish"
+      ],
+      "failures": [],
+      "error": null,
+      "seconds": 36.59,
+      "ok": true
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "finish"
+      ],
+      "failures": [],
+      "error": null,
+      "seconds": 98.69,
+      "ok": true
+    },
+    {
+      "profile": "gemini-first",
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "finish"
+      ],
+      "failures": [],
+      "error": null,
+      "seconds": 111.86,
+      "ok": true
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "finish"
+      ],
+      "failures": [],
+      "error": null,
+      "seconds": 110.91,
+      "ok": true
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "finish"
+      ],
+      "failures": [],
+      "error": null,
+      "seconds": 103.13,
+      "ok": true
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "browser",
+        "browser"
+      ],
+      "launched": false,
+      "calculated": false,
+      "about": false,
+      "closed": false,
+      "answer_match": false,
+      "steps": [
+        "click",
+        "click",
+        "click"
+      ],
+      "failures": [
+        "stale_snapshot",
+        "stale_snapshot",
+        "stale_snapshot"
+      ],
+      "error": "stale_snapshot",
+      "seconds": 54.9,
+      "ok": false
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5:30b",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "browser",
+        "browser"
+      ],
+      "launched": false,
+      "calculated": false,
+      "about": false,
+      "closed": false,
+      "answer_match": false,
+      "steps": [
+        "observe",
+        "observe",
+        "observe"
+      ],
+      "failures": [
+        "invalid_json",
+        "invalid_json",
+        "invalid_json"
+      ],
+      "error": "invalid_json",
+      "seconds": 336.95,
+      "ok": false
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "navigate",
+        "finish"
+      ],
+      "failures": [],
+      "error": null,
+      "seconds": 50.26,
+      "ok": true
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "model": "muse-glimmer-1.5:30b",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "w1",
+        "w1",
+        "w1",
+        "browser",
+        "browser"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": true,
+      "closed": true,
+      "answer_match": true,
+      "steps": [
+        "launch",
+        "calculate",
+        "calculate",
+        "switch",
+        "navigate",
+        "finish"
+      ],
+      "failures": [
+        "press_failed"
+      ],
+      "error": null,
+      "seconds": 411.61,
+      "ok": true
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "workspace",
+        "workspace"
+      ],
+      "launched": false,
+      "calculated": false,
+      "about": false,
+      "closed": false,
+      "answer_match": false,
+      "steps": [
+        "navigate",
+        "navigate",
+        "navigate"
+      ],
+      "failures": [
+        "outside_fixture",
+        "outside_fixture",
+        "outside_fixture"
+      ],
+      "error": "outside_fixture",
+      "seconds": 24.92,
+      "ok": false
+    },
+    {
+      "profile": "ollama-vl",
+      "named": true,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "automatic_current": true,
+      "surfaces": [
+        "browser",
+        "workspace",
+        "w1",
+        "w1",
+        "w1",
+        "w1",
+        "w1",
+        "w1"
+      ],
+      "launched": true,
+      "calculated": true,
+      "about": false,
+      "closed": true,
+      "answer_match": false,
+      "steps": [
+        "navigate",
+        "launch",
+        "calculate",
+        "click",
+        "click",
+        "click",
+        "click",
+        "click"
+      ],
+      "failures": [
+        "outside_fixture"
+      ],
+      "error": "step_limit",
+      "seconds": 109.17,
+      "ok": false
+    }
+  ],
+  "interrupted_retry": {
+    "profile": "ollama-vl",
+    "reason": "Repeated calculator actions during a named-site retry. The test was manually interrupted and its windows checked."
+  },
+  "mic_trial": {
+    "profile": "claude-personal",
+    "model": "claude-opus-5-5",
+    "ok": true,
+    "source": "physical_mic",
+    "initial_screen": true,
+    "surfaces": [
+      "w1",
+      "w1",
+      "w2",
+      "w1"
+    ],
+    "heard": true,
+    "page": true,
+    "launched": true,
+    "back": true,
+    "closed": true,
+    "seconds": 51.4,
+    "error": null,
+    "interrupted_ms": 28,
+    "heard_ms": 2699,
+    "launched_ms": 5478
+  },
+  "comparison": {
+    "reference_scroll": [
+      0,
+      450,
+      0
+    ],
+    "native_panel_scroll": [
+      0,
+      450,
+      0
+    ],
+    "native_panel_labels": [
+      "Applications",
+      "Python.org"
+    ]
+  }
+}

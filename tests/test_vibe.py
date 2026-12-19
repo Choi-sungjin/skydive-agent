@@ -19,8 +19,12 @@ from skydive.steering import Steering
 
 class PipeTests(TestCase):
     def test_only_explicit_panel_messages(self):
+        choices = {profile["id"] for profile in vibe.CHOICES}
+        self.assertNotIn("ollama", choices)
+        self.assertTrue({"ollama-vl", "muse-glimmer-1.5"} <= choices)
         for obj in [dict(op="send", text="한글 초안\n두 번째 줄"), dict(op="screen", text=""),
                     dict(op="screen", text="화면 확인"), dict(op="select", model="codex"),
+                    dict(op="select", model="muse-glimmer-1.5"), dict(op="select", model="ollama-vl"),
                     *(dict(op=op) for op in ("ready", "details", "mic", "stop", "hide", "quit"))]:
             self.assertEqual(vibe.event(json.dumps(obj).encode()), obj)
 
@@ -30,7 +34,7 @@ class PipeTests(TestCase):
                     dict(op="screen", text=" " * 1001), dict(op="screen", text="\r"),
                     dict(op="send", text="x" * 1001), dict(op="send", text="abc\x00"),
                     dict(op="screen", text="요청", approve=True), dict(op="select", model="unknown"),
-                    dict(op="select", model=[]), dict(op="mic", text="not dictated"),
+                    dict(op="select", model=[]), dict(op="select", model="ollama"), dict(op="mic", text="not dictated"),
                     dict(op="draft", text="forged"), dict(op="stop", session="other")]:
             with self.subTest(obj=obj), self.assertRaises(ValueError):
                 vibe.event(json.dumps(obj))
@@ -44,23 +48,22 @@ class PipeTests(TestCase):
                 patch("skydive.ollama_media._post") as local:
             planner.return_value.__enter__.return_value.session.ask.return_value = " 제미나이 "
             frames.return_value = ("response", "confirmed")
-            local.return_value = {"response": "local"}
             self.assertEqual(vibe.reply("gemini-first", previous, "질문", Event()), "제미나이")
-            self.assertEqual(vibe.reply("codex", previous, "질문", Event()), "response")
-            self.assertEqual(vibe.reply("ollama", previous, "질문", Event()), "local")
+            for profile in ("codex", "ollama-vl", "muse-glimmer-1.5"):
+                self.assertEqual(vibe.reply(profile, previous, "질문", Event()), "response")
+                self.assertEqual(frames.call_args.args[0], profile)
+                self.assertIsNone(frames.call_args.args[2])
             planner.assert_called_once()
-            frames.assert_called_once()
-            self.assertEqual(frames.call_args.args[0], "codex")
-            self.assertIsNone(frames.call_args.args[2])
+            self.assertEqual(frames.call_count, 3)
             state = json.loads(frames.call_args.args[1].splitlines()[-1])
             self.assertEqual(state["previous"], [list(turn) for turn in previous[-4:]])
             self.assertEqual(state["user"], "질문")
-            self.assertEqual(local.call_args.args[0], "/api/generate")
+            local.assert_not_called()
 
     def test_no_unconfirmed_model_empty_reply_or_late_submission(self):
         with patch.object(vibe.frame_media, "ask") as ask:
             stopped = Event()
-            for key in ("unknown", "local"):
+            for key in ("unknown", "local", "ollama"):
                 with self.assertRaisesRegex(ValueError, "invalid_request"):
                     vibe.reply(key, [], "질문", stopped)
             ask.assert_not_called()
@@ -121,7 +124,7 @@ class ComposerTests(TestCase):
         desk.model.get_active_id.return_value = "codex"
         desk.model.set_active_id.side_effect = lambda key: setattr(desk.model.get_active_id, "return_value", key)
         desk.prepared.side_effect = lambda *args: self.ui.Bridge.prepared(desk, *args)
-        desk.approve.side_effect = lambda: self.ui.Bridge.approve(desk)
+        desk.approve.side_effect = lambda **kw: self.ui.Bridge.approve(desk,**kw)
         desk.from_bar.side_effect = lambda value: self.ui.Bridge.from_bar(desk, value)
 
         def choose(number):
@@ -153,6 +156,68 @@ class ComposerTests(TestCase):
             if raw is not None:
                 packets.append(json.loads(raw))
         return packets
+
+    def enable_auto(self):
+        with patch.object(vibe.automatic,"HOST") as host:
+            host.is_file.return_value=True
+            self.send("auto",model="codex")
+        self.assertTrue(self.packets()[-1]["automatic"])
+        return self.panel.session
+
+    def test_auto_approval_is_bound_to_selected_profile(self):
+        self.send("auto",model="grok")
+        self.assertIsNone(self.panel.session)
+        session=self.enable_auto()
+        self.send("select",model="claude-team")
+        self.assertTrue(session.revoked.is_set())
+        self.assertIs(self.desk.jobs.get_nowait(),session)
+        self.assertIsNone(self.panel.session)
+
+    def test_auto_local_only_exact_ticket_cannot_approve_an_external_lookalike(self):
+        session=self.enable_auto()
+        command=session.prepare("현재 페이지 확인")
+        self.desk.inbox.receive(dict(op="submit",agent="local",command=command.wire()))
+        remote,=self.desk.inbox.pending()
+        self.desk.current=remote
+        with patch.object(vibe.automatic,"current_window",return_value=None):
+            self.send("send",text=command.goal)
+        job=self.desk.jobs.get_nowait()
+        self.assertIs(job[-1],session)
+        self.assertIsNot(job[0],remote)
+        self.assertEqual(remote.state,"pending")
+        self.assertEqual(job[0].state,"running")
+        self.assertTrue(self.desk.running is job[0])
+        self.desk.from_bar.assert_not_called()
+        self.reply.assert_not_called()
+
+    def test_auto_voice_starts_once_and_rearms_for_live_followups(self):
+        session=self.enable_auto()
+        self.send("mic")
+        listener=self.panel.recorder
+        with patch.object(vibe.automatic,"current_window",return_value=None):
+            listener.callback("text","지금 보이는 앱을 확인해 줘")
+        listener.stop.assert_called_once()
+        self.assertIsNone(self.panel.recorder)
+        self.assertIs(self.desk.jobs.get_nowait()[-1],session)
+        self.desk.live_desk.start.assert_called_once_with(self.desk.running,listen=True)
+        self.assertFalse(any(p["op"]=="draft" for p in self.packets()))
+        self.assertFalse(self.pending)
+
+    def test_auto_stops_before_late_recognizer_reply(self):
+        session=self.enable_auto()
+        self.send("mic")
+        listener=self.panel.recorder
+        self.send("manual")
+        listener.callback("text","새 지시")
+        self.assertTrue(session.revoked.is_set())
+        self.desk.approve.assert_not_called()
+        self.assertFalse(self.desk.inbox.pending())
+
+    def test_cannot_grant_auto_with_extra_parameters(self):
+        for body in [{"op":"auto"},{"op":"auto","model":"local"},{"op":"auto","model":"ollama"},
+                     {"op":"auto","model":"codex","text":"x"},{"op":"manual","model":"codex"}]:
+            with self.assertRaises(ValueError):
+                vibe.event(json.dumps(body))
 
     def test_idle_send_keeps_four_turns_and_model_change_erases_context(self):
         for i in range(6):

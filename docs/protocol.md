@@ -27,6 +27,12 @@ Use a multiline `goal` (up to 1,000 characters) with optional multiline `context
 
 The browser adapter supports `refresh` and `move_text`. The latter takes `text` equal to `left`, `center`, `right`, `up` or `down` on the local confirmed practice phrase. Reload success includes `refreshed` and `verified`. The placement receipt reports alignment and confirmation, omitting the raw phrase.
 
+## Foreground sessions
+
+The floating panel supports a separate, user-initiated automatic session. Only its private anonymous pipes can request this mode. An explicit confirmation is bound to the selected profile. Assistant text, speech recognition, MCP, Atlas and command-line messages cannot grant this authority. The session object lives in memory and is passed only with the exact local ticket. The wire format carries no grant.
+
+At submission the desktop captures the foreground window identity and rechecks it before inference. An eligible window is viewed directly, without requiring an ID from the user. The planner can choose a public HTTPS destination in the isolated browser and use its approved app set. Opening additional supported apps requires an explicit app name in the user's own instruction. This set applies only to launch, independently of the already visible foreground window. A job can also create a new note or PDF, switch windows and return to the browser. Recent local outcomes remain available for follow-up. Closing the session releases the browser and forgets the bindings. No external client gains these permissions.
+
 ## Live control
 
 ```json
@@ -42,7 +48,7 @@ The browser adapter supports `refresh` and `move_text`. The latter takes `text` 
 }
 ```
 
-The local desktop requires an explicit window, approved website, new document grant or practice selection before submission. Local single-target jobs open that window or website before the first model observation. CLI clients can request the same for one site with `--start-on-target` or `"start_on_target":true`. The app picker has no IPC counterpart. For older clients an empty site list with the browser enabled still permits the offline practice page. A job with named websites rejects site zero. With sites, the operator can also open an approved starting URL and follow eligible same-host links. The desk can bind up to six on-screen native windows selected locally. Existing window selection and enumeration are unavailable over MCP, CLI, JSON, and Atlas. No browser, test exercise, note, PDF, or Finder action is compulsory in local Live mode. The user can approve new note and PDF output without granting access to existing documents.
+The manual local dialog requires an explicit window, approved website, new document grant or practice selection before submission. Local single-target jobs open that window or website before the first model observation. CLI clients can request the same for one site with `--start-on-target` or `"start_on_target":true`. The app picker has no IPC counterpart. For older clients an empty site list with the browser enabled still permits the offline practice page. A job with named websites rejects site zero. With sites, the operator can also open an approved starting URL and follow eligible same-host links. The desk can bind up to six on-screen native windows selected locally. Existing window selection and enumeration are unavailable over MCP, CLI, JSON, and Atlas. No browser, test exercise, note, PDF, or Finder action is compulsory in local Live mode. The user can approve new note and PDF output without granting access to existing documents.
 
 Gemini Neon High and Helium XHigh use the existing [Antigravity ACP connection](https://antigravity.google/docs/cli/acp/) and an [embedded resource](https://agentclientprotocol.com/protocol/v1/content) with the actual `video/mp4` bytes. The tested adapter is agy 1.6.1. The integration checks embedded-context capability, the selected model, and the reported thinking level. Availability of embedded resources alone does not prove model vision. Use the opt-in blind video test to verify a particular installation. Unsupported direct media does not fall back to OCR, text-only instructions, or another model.
 
@@ -50,7 +56,7 @@ Live capture uses one continuous ScreenCaptureKit stream, with a 6 Hz upper boun
 
 Set `read_only:true` to confine Live to approved site opens, switching, observation and scrolling. This excludes `documents:true`. The local user can interrupt with voice or text without changing the grant. No client can arm listening or inject a follow-up over IPC. A revised decision receives the latest instructions and fresh evidence. In-flight operations already committed to the OS may finish. The original decision budget and timeout still apply.
 
-For `codex`, `claude-personal`, `claude-team` and `grok`, set `"frames":true` on either multi-step tool. In the local dialog it starts checked, while external requests must opt in. The separate `ollama-vl` profile requires frames and defaults to true. The text-only `ollama` profile and Gemini reject `frames:true`. Inspect `skydive_capabilities.direct_frames` and `skydive_status.frame_planners` for eligible profiles. The existing `live_transports` field reports defaults for external clients.
+For `codex`, `claude-personal`, `claude-team` and `grok`, set `"frames":true` on either multi-step tool. In the local dialog it starts checked, while external requests must opt in. The `ollama-vl` and `muse-glimmer-1.5` profiles require frames and default to true. Gemini rejects `frames:true` because it uses MP4. The legacy text-only `ollama` profile is no longer selectable. Inspect `skydive_capabilities.direct_frames` and `skydive_status.frame_planners` for eligible profiles. The existing `live_transports` field reports defaults for external clients.
 
 ```json
 {"name":"skydive_live","arguments":{"goal":"Read the visible heading and write a note.","planner":"codex","frames":true,"documents":true,"sites":["https://www.python.org/about/"]}}
@@ -58,7 +64,7 @@ For `codex`, `claude-personal`, `claude-team` and `grok`, set `"frames":true` on
 
 The `ordered-rgb` receipt denotes consecutive RGB samples at 768×480 encoded as ordered JPEG blocks in one turn. Refer to the actual fps and frame count in each record. The size in the receipt refers to decoded RGB bytes. Each visual turn uses the same selected model and includes no site text, control labels, OCR or local captions. The current goal, scope, geometry and bounded history of the model's own actions or observations are included. Startup and post-Finder turns without an active window use text. Frame failure never switches to control metadata. A local Ollama document-enabled live job may spend an extra text turn organizing the goal, with the same model choosing actions after observing the current window.
 
-In controls-only mode Codex, Claude, Grok and Ollama receive control names, roles, positions, availability and the current browser title. A supplied context or goal still goes to the selected service.
+In controls-only mode Codex, Claude and Grok receive control names, roles, positions, availability and the current browser title. A supplied context or goal still goes to the selected service.
 
 ## Goal-driven document jobs
 
@@ -111,6 +117,6 @@ The desktop menu can translate text into a single structured request, display a 
 | Antigravity Neon High and Helium XHigh | `agy acp` with the corresponding Atlas `gemini-first` or `gemini-second` profile |
 | Grok | Grok CLI single-turn mode with tools, web and subagents disabled |
 | Ollama VL | Loopback-only Ollama chat with the local `qwen3-vl:2b-instruct` vision model |
-| Ollama | Local HTTP on loopback port 11434. Default `qwen2.5:1.5b`. Override with `SKYDIVE_OLLAMA_MODEL` |
+| Muse Glimmer 1.5 | `muse-glimmer-1.5` via local Ollama `muse-glimmer-1.5:30b`. Supports GGUF or Apple MLX with verified vision capability. |
 
 Existing account sessions and service limits apply. The controller does not distribute credentials, install accounts, or enable paid API rows. Other providers can use MCP or JSON without modifying this list.

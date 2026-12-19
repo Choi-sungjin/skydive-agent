@@ -21,7 +21,7 @@ def main():
     from skydive.inbox import Inbox
     from skydive.ipc import Server
     from skydive.safety import Gate
-    names = ["codex", "claude-personal", "claude-team", "gemini-first", "gemini-second", "grok", "ollama"]
+    names = ["codex", "claude-personal", "claude-team", "gemini-first", "gemini-second", "grok", "muse-glimmer-1.5", "ollama-vl"]
     with TemporaryDirectory(dir="/tmp") as tmp:
         os.environ["XDG_RUNTIME_DIR"] = tmp
         engine = Engine()

@@ -50,8 +50,48 @@ def _safe_url(url):
     return public_url(url) and not _risky(url) and not _FILE.search(unquote(url))
 
 
+# A model-selected destination must be a plain public page, not a way to
+# submit a search, carry a session ID, or embed a private resource reference.
+# Keep this separate from the exact URLs reviewed in normal, list-only mode.
+_PRIVATE_ROUTE = re.compile(
+    r"(?:^|[./_-])(?:auth|oauth2?|sso|session|jwt|key|sid|uid|id|me|u|users?|profiles?|"
+    r"private|personal|admin|inbox|messages?|workspace|drive|shared?|notes?|homework|assignments?|"
+    r"classroom|coursework|student[s]?|lessons?|training|materials?|search|query|results?|find|q|"
+    r"redirect|redirector|proxy|webhook|callback|tracking|api)(?=$|[./_-])", re.I)
+_IDENTIFIER = re.compile(r"(?:^|[./_-])[0-9a-f]{8,}(?=$|[./_-])", re.I)
+_DOCUMENT = re.compile(r"\.(?:docx?|xlsx?|pptx?|hwpx?|pages|key|txt|md|json|xml|pem|db|sql)(?:$|/)", re.I)
+
+
+def safe_navigation_url(url):
+    """Validate a planner destination before any DNS lookup or browser launch.
+
+    This is a syntax and data minimization check. The pinned HTTPS reader
+    rechecks every resolved address and refuses redirects at connection time.
+    """
+    if type(url) is not str or len(url) > 256 or not _safe_url(url) or "?" in url or "#" in url:
+        return False
+    parts = urlsplit(url)
+    host = parts.hostname
+    if (len(host) > 100 or len(host.split(".")) > 5
+            or any(label.startswith("xn--") or label.endswith("-") for label in host.split("."))):
+        return False
+    # No percent escapes, embedded URLs, dot segments, parameter delimiters
+    # or free-form text. The original spelling is checked as well as Chromium's.
+    if not re.fullmatch(r"(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,39}){0,8}/?", parts.path):
+        return False
+    target = host + parts.path
+    return not (_PRIVATE.search(target) or _PRIVATE_ROUTE.search(target)
+                or _IDENTIFIER.search(target) or _DOCUMENT.search(parts.path))
+
+
 def _same_host(url, base):
     return public_url(url) and urlsplit(url).hostname == urlsplit(base).hostname
+
+
+def _canonical_public(url):
+    """Only for destinations that already passed safe_navigation_url()."""
+    parts = urlsplit(url)
+    return "https://" + parts.hostname + (parts.path or "/")
 
 
 def _safe_text(text):
@@ -112,6 +152,9 @@ def _asset(url, kind):
 # All parameters, including typed text, are data arguments to this fixed function.
 _SCAN = r"""arg => {
  const width = innerWidth, height = innerHeight;
+ const anchors = [], revision = arg?.revision;
+ if (revision && (revision.doc !== document || revision.url !== location.href)) return false;
+ let matched = false;
  const clean = s => String(s||'').replace(/[\s\p{C}]+/gu,' ').trim().slice(0,120);
  const controls = 'a[href],button,input,textarea,[role=button],summary';
  const nodes = document.querySelectorAll(controls), rows = [];
@@ -128,8 +171,9 @@ _SCAN = r"""arg => {
    const x=(left+right)/2,y=(top+bottom)/2;
    if(hit(x,y)!==el) continue;
    let role='button', href='';
-   const label=clean(el.getAttribute('aria-label') || el.labels?.[0]?.innerText ||
-                     el.innerText || el.placeholder || el.title || el.querySelector('img')?.alt);
+   const rawLabel=el.getAttribute('aria-label') || el.labels?.[0]?.innerText ||
+                  el.innerText || el.placeholder || el.title || el.querySelector('img')?.alt;
+   const label=clean(rawLabel);
    if(!label) continue;
    if(el.tagName==='A') {
      if(el.hasAttribute('download') || el.hasAttribute('ping') ||
@@ -142,14 +186,19 @@ _SCAN = r"""arg => {
         el.form?.querySelector('input[type=password],input[autocomplete=one-time-code]')) continue;
      role='textbox';
    } else if(el.form || el.closest('form') || el.hasAttribute('formaction')) continue;
-   const row = {pos:i, role,label,href,
-     hint:[el.name,el.id,el.title,el.placeholder,el.autocomplete,
-           el.getAttribute('aria-label'),el.form?.getAttribute('action')].join(' ').slice(0,500),
-     x:Math.round(x),y:Math.round(y)};
+   const hint = [el.name,el.id,el.title,el.placeholder,el.autocomplete,
+                 el.getAttribute('aria-label'),el.form?.getAttribute('action')].join(' ');
+   const row = {pos:i,role,label,href,hint:hint.slice(0,500),x:Math.round(x),y:Math.round(y)};
    if(arg?.point && hit(...arg.point)===el && !arg.target) return i;
    if(arg?.target?.pos===i) {
      if(JSON.stringify(row)!==JSON.stringify(arg.target) || hit(...arg.point)!==el) return false;
-     if(arg.type) {
+     if(revision) {
+       const original = revision.anchors[i];
+       if(role!=='link' || original?.el!==el || !el.isConnected ||
+          original.rawLabel!==rawLabel || original.hint!==hint ||
+          original.rawHref!==el.getAttribute('href') || original.x!==x || original.y!==y) return false;
+       matched = true;
+     } else if(arg.type) {
        if(role!=='textbox' || el.value || (el.maxLength>=0 && arg.text.length>el.maxLength)) return false;
        el.focus({preventScroll:true});
        if(document.activeElement!==el || el.value || !el.isConnected ||
@@ -158,16 +207,20 @@ _SCAN = r"""arg => {
        el.dispatchEvent(new Event('input',{bubbles:true}));
        el.dispatchEvent(new Event('change',{bubbles:true}));
        return el.isConnected && el.value===arg.text;
+     } else {
+       if(role==='link') return true;
+       el.click();
+       return true;
      }
-     if(role==='link') return true;
-     el.click();
-     return true;
    }
+   if(arg?.retain && role==='link') anchors[i]={el,rawLabel,hint,rawHref:el.getAttribute('href'),x,y};
    rows.push(row);
  }
- if(arg?.point) return false;
- return {title:clean(document.title),rows,width,height,outerWidth,outerHeight,
+ if(arg?.point && !matched) return false;
+ const view = {title:clean(document.title),rows,width,height,outerWidth,outerHeight,
+         scroll_x:scrollX,exact_y:scrollY,
          scroll_y:Math.round(scrollY),scroll_max:Math.max(0,document.documentElement.scrollHeight-height)};
+ return arg?.retain ? {view, anchors, doc:document, url:location.href} : view;
 }"""
 
 
@@ -184,16 +237,28 @@ def _viewport(view):
 
 class LiveBrowser(Browser):
     """A separate Chrome process, disposable contexts, and no native keyboard or mouse events."""
-    def __init__(self, approved_urls=()):
+    def __init__(self, approved_urls=(), *, auto_navigation=False):
         super().__init__()
         if not isinstance(approved_urls, (tuple, list)) or not all(_safe_url(u) for u in approved_urls):
             raise ValueError("invalid_url")
+        if type(auto_navigation) is not bool:
+            raise ValueError("invalid_navigation_scope")
         self._seeds = tuple(approved_urls)
+        self._auto_navigation = auto_navigation
+        self._auto_page = False
+        self._anchors = None
         self._history = []
         self._assets = {}
         self._budget = 0
         self._until = 0
         self._site = None
+
+    @property
+    def sites(self):
+        return self._seeds
+
+    def _page_allowed(self, url):
+        return safe_navigation_url(url) if self._auto_page else _safe_url(url)
 
     def _start(self):
         from playwright.sync_api import sync_playwright
@@ -208,6 +273,7 @@ class LiveBrowser(Browser):
                   "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
 
     def _new_context(self, url):
+        self._release_anchors()
         if self._page:
             self._page.context.close()
         self._site = url
@@ -236,9 +302,9 @@ class LiveBrowser(Browser):
                     return route.abort()
                 self._allowed = None
                 self._assets.clear()
-                if req.url == HOME:
+                if req.url == HOME and not self._auto_page:
                     body = DEMO.encode()
-                elif _same_host(req.url, self._site) and _safe_url(req.url):
+                elif _same_host(req.url, self._site) and self._page_allowed(req.url):
                     body = _fetch(req.url)
                     resources = _Resources(req.url)
                     resources.feed(body.decode("utf-8", errors="replace"))
@@ -265,16 +331,35 @@ class LiveBrowser(Browser):
     def close(self):
         if self._owner and self._owner is not current_thread():
             return
+        self._release_anchors()
         super().close()
         self._history.clear()
         self._assets.clear()
         self._site = None
+        self._auto_page = False
 
-    def _read(self):
+    def _release_anchors(self):
+        anchors, self._anchors = self._anchors, None
+        if anchors is not None:
+            with suppress(Exception):
+                anchors.dispose()
+
+    def _read(self, *, retain=False, check=None):
         url = self._page.url
+        if self._auto_page and (url != self._document_url or not safe_navigation_url(url)):
+            raise ValueError("outside_scope")
         if url != HOME and not (_safe_url(url) and _same_host(url, self._site)):
             raise ValueError("outside_scope")
-        view = self._page.evaluate(_SCAN, None)
+        if retain and self._auto_page:
+            # The page never receives a token or a mutable DOM attribute.
+            # Keep the actual anchor references inside this document's JS context.
+            self._release_anchors()
+            self._anchors = self._page.evaluate_handle(_SCAN, {"retain": True})
+            view = self._anchors.evaluate("snapshot => snapshot.view")
+        else:
+            view = self._page.evaluate(_SCAN, check)
+            if check is not None and (not isinstance(view, dict) or self._page.url != url):
+                return None
         view["url"] = url
         if url == HOME:
             view["placement"] = self._placement()
@@ -283,7 +368,7 @@ class LiveBrowser(Browser):
             hint = row["label"] + " " + row["hint"]
             if _risky(hint) or _PRIVATE.search(hint):
                 continue
-            if row["role"] == "link" and not (_safe_url(row["href"]) and _same_host(row["href"], url)):
+            if row["role"] == "link" and not (self._page_allowed(row["href"]) and _same_host(row["href"], url)):
                 continue
             safe.append(row)
         view["rows"] = safe
@@ -295,7 +380,7 @@ class LiveBrowser(Browser):
             return dict(reply, error=error)
         if not self.active:
             return reply
-        view = self._read()
+        view = self._read(retain=True)
         self._view = view
         self._snapshot = secrets.token_hex(32)
         reply.update(url=view["url"], title=view["title"], snapshot=self._snapshot, viewport=_viewport(view))
@@ -315,29 +400,62 @@ class LiveBrowser(Browser):
         data = super().read_page()
         if data.get("ok"):
             data["links"] = [x for x in data["links"] if _same_host(x["url"], self._site)
-                             and _safe_url(x["url"]) and not _risky(x["label"])]
+                             and self._page_allowed(x["url"]) and not _risky(x["label"])]
         return data
 
     def _visit(self, url, agent, *, fresh=False):
+        if self._auto_page and not safe_navigation_url(url):
+            raise ValueError("url_not_approved")
         if not self._browser:
             self._start()
         if fresh or not self.active or not _same_host(url, self._site):
             self._new_context(url)
-        self._navigate(url)
+        if self._auto_page:
+            # Decide the destination outside the page (its JS may replace URL).
+            destination = _canonical_public(url)
+            self._allowed = destination
+            loads = self._loads
+            response = self._page.goto(destination, wait_until="domcontentloaded")
+            if (not response or response.status != 200 or self._loads != loads + 1
+                    or self._document_url != destination or self._page.url != destination):
+                raise ValueError("navigation_unverified")
+        else:
+            self._navigate(url)
         self._page.wait_for_timeout(200)
         self._move(agent)
 
+    def _same_link(self, index):
+        """Verify the original DOM node, hit point, geometry and filtered control index."""
+        if not self._auto_page or not self._snapshot or self._anchors is None:
+            return False
+        view = self._view
+        row = view["rows"][index-1]
+        if (row["role"] != "link" or not safe_navigation_url(row["href"])
+                or not _same_host(row["href"], view["url"]) or self._page.url != view["url"]):
+            return False
+        fresh = self._read(check=dict(point=[row["x"], row["y"]], target=row, revision=self._anchors))
+        # Carousels and hover menus can change other controls. They may not move,
+        # replace, relabel, reorder or obscure the link the planner saw.
+        return (fresh is not None and index <= len(fresh["rows"]) and fresh["rows"][index-1] == row
+                and all(fresh[k] == value for k, value in view.items() if k not in ("rows", "title")))
+
     def _activate(self, verb, text, index, snapshot, agent, x, y):
-        if not snapshot or snapshot != self._snapshot or not self._view or self._read() != self._view:
+        if not snapshot or snapshot != self._snapshot or not self._view:
             return "stale_snapshot"
         view = self._view
         rows = view["rows"]
+        bound_link = False
         if index is not None:
             if x is not None or y is not None or type(index) is not int or not 1 <= index <= len(rows):
                 return "invalid_index"
             row = rows[index-1]
             point = [row["x"], row["y"]]
+            bound_link = self._auto_page and row["role"] == "link" and verb in ("click", "press")
+            if not (self._same_link(index) if bound_link else self._read() == view):
+                return "stale_snapshot"
         else:
+            if self._read() != view:
+                return "stale_snapshot"
             if not all(type(v) in (int, float) and 0 <= v < 1 for v in (x, y)):
                 return "invalid_coordinates"
             point = [x * view["width"], y * view["height"]]
@@ -352,12 +470,17 @@ class LiveBrowser(Browser):
         self._page.evaluate(_POINTER, [badge(agent), color(agent)])
         self._page.mouse.move(*point, steps=12)
         self._page.evaluate("window[Symbol.for('skydive.pointer')].tracking = false")
-        if self._read() != view:
-            return "stale_snapshot"
-        self._snapshot = ""
-        activated = self._page.evaluate(_SCAN, dict(point=point, target=row, type=verb == "type", text=text))
-        if activated is not True:
-            return "control_changed"
+        if bound_link:
+            if not self._same_link(index):
+                return "stale_snapshot"
+            self._snapshot = ""
+        else:
+            if self._read() != view:
+                return "stale_snapshot"
+            self._snapshot = ""
+            activated = self._page.evaluate(_SCAN, dict(point=point, target=row, type=verb == "type", text=text))
+            if activated is not True:
+                return "control_changed"
         if row["role"] == "link":
             # Never dispatch arbitrary link-side handlers or browser-selected targets.
             self._visit(row["href"], agent)
@@ -366,7 +489,18 @@ class LiveBrowser(Browser):
             self._page.wait_for_timeout(150)
         return None
 
+    def navigate_public(self, url, agent="worker"):
+        """Open one planner/goal URL in an explicitly approved local auto session.
+
+        The local owner supplies the grant at construction. Page content and
+        regular perform() calls cannot extend the manually approved site list.
+        """
+        return self._dispatch("open", url, None, "", agent, automatic=True)
+
     def perform(self, action, text="", index=None, snapshot="", agent="worker", *, x=None, y=None, delta=None):
+        return self._dispatch(action, text, index, snapshot, agent, x=x, y=y, delta=delta)
+
+    def _dispatch(self, action, text, index, snapshot, agent, *, automatic=False, x=None, y=None, delta=None):
         if self._owner and self._owner is not current_thread():
             return dict(ok=False, error="wrong_thread", app="browser")
         if type(agent) is not str or not re.fullmatch(LABEL, agent):
@@ -381,11 +515,28 @@ class LiveBrowser(Browser):
             if action == "close":
                 self.close()
             elif action == "open":
-                if text and text not in self._seeds:
+                if automatic:
+                    if not self._auto_navigation or not safe_navigation_url(text):
+                        return self._reply(action, "url_not_approved")
+                    text = _canonical_public(text)
+                    # Resolve a missing trailing slash only from an actual, visible
+                    # same-origin link. Never guess paths or follow redirects.
+                    if self._auto_page and not text.endswith("/") and not self.link_to(text):
+                        link = self.link_to(text + "/")
+                        if link:
+                            if not self._same_link(link["index"]):
+                                return self._reply(action, "stale_snapshot")
+                            text += "/"
+                elif text and text not in self._seeds:
                     return self._reply(action, "url_not_approved")
+                retain_history = automatic and all(safe_navigation_url(u) for u in self._history)
+                self._auto_page = automatic
                 self._visit(text or HOME, agent, fresh=True)
                 # A page may alter address-bar state. Only replay approved destinations.
-                self._history = [text or HOME]
+                if retain_history and self._history:
+                    self._history.append(text)
+                else:
+                    self._history = [text or HOME]
             elif not self.active:
                 return self._reply(action, "browser_closed")
             elif action in ("refresh", "move_text"):

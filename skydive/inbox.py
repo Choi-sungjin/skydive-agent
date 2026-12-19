@@ -100,11 +100,11 @@ class Inbox:
             live = [t for t in self.tickets.values() if t.state in ("pending", "running")]
             if op == "status":
                 from .live_scope import LIVE_PLANNERS, PROFILES
-                from .frame_media import PROFILES as VISUAL, LOCAL
+                from .frame_media import PROFILES as VISUAL, LOCALS
                 return dict(ok=True, armed=self.gate.snapshot() is not None, apps=list(self.apps),
                             live_transport="video/mp4" if "workspace" in self.apps else None,
                             frame_planners=list(VISUAL),
-                            live_transports={p:("video/mp4" if p in PROFILES else "ordered-rgb" if p==LOCAL else "controls")
+                            live_transports={p:("video/mp4" if p in PROFILES else "ordered-rgb" if p in LOCALS else "controls")
                                              for p in LIVE_PLANNERS} if "workspace" in self.apps else {},
                             pending=sum(t.state == "pending" for t in live),
                             running=any(t.state == "running" for t in live))

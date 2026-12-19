@@ -30,7 +30,7 @@ CONTROL = {
 AGENT = {"agent": {"type": "string", "pattern": "^" + LABEL + "$"}}
 KEY = {"request_id": {"type": "string", "pattern": "^" + TOKEN + "$"}}
 TOOLS = [
-    tool("live", "Request hands-on PC operation. Gemini uses MP4. Enable frames for Codex, Claude, Grok and Ollama VL. "
+    tool("live", "Request hands-on PC operation. Gemini uses MP4. Enable frames for Codex, Claude, Grok, Muse and Qwen3-VL. "
          "Requires human approval. Existing desktop windows can be granted only through the local picker.",
          {"goal":{"type":"string","minLength":1,"maxLength":1000},
           "context":{"type":"string","maxLength":2000},

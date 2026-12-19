@@ -76,15 +76,16 @@ class FrameGuiTests(TestCase):
                     self.assertTrue(d.frames.get_active())
                     self.assertIn(self.ui.frame_media.notice(planner), d.notice.get_text())
                     self.assertTrue(d.proposal().wire()["frames"])
-                    self.assertEqual(d.frames.get_sensitive(), planner != "ollama-vl")
+                    self.assertEqual(d.frames.get_sensitive(), planner not in self.ui.frame_media.LOCALS)
                     d.frames.set_active(False)
-                    self.assertEqual(d.proposal().frames, planner == "ollama-vl")
-            for planner in (*self.ui.VIDEO_PROFILES, "ollama"):
+                    self.assertEqual(d.proposal().frames, planner in self.ui.frame_media.LOCALS)
+            self.assertFalse(d.planner.set_active_id("ollama"))
+            for planner in self.ui.VIDEO_PROFILES:
                 self.assertTrue(d.planner.set_active_id(planner))
                 self.assertFalse(d.frames.get_sensitive())
                 self.assertFalse(d.frames.get_active())
                 self.assertFalse(d.proposal().frames)
-                self.assertEqual("MP4" in d.notice.get_text(), planner in self.ui.VIDEO_PROFILES)
+                self.assertIn("MP4", d.notice.get_text())
             d.response(self.ui.Gtk.ResponseType.CANCEL)
         self.assertFalse(self.app.inbox.pending())
         self.engine.perform.assert_not_called()
@@ -92,7 +93,7 @@ class FrameGuiTests(TestCase):
     def test_scope_and_pinned_consent_match_real_transfer(self):
         app = self.app
         for button in (app.new_live, app.new_mission):
-            for planner in ("codex", "claude-personal", "grok", "ollama-vl"):
+            for planner in ("codex", "claude-personal", "grok", "ollama-vl", "muse-glimmer-1.5"):
                 with self.subTest(planner=planner):
                     d = self.dialog(button, planner)
                     d.response(self.ui.Gtk.ResponseType.OK)

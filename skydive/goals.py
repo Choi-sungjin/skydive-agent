@@ -65,7 +65,7 @@ def mission(data):
             or (data.get("context","") != "" and not valid_prose(data["context"],2000))
             or not valid_prose(data.get("goal")) or data.get("planner") not in PLANNERS):
         raise ValueError("invalid mission")
-    frames = frame_media.validate(data["planner"],data.get("frames",data["planner"] == frame_media.LOCAL))
+    frames = frame_media.validate(data["planner"],data.get("frames",data["planner"] in frame_media.LOCALS))
     urls = data.get("sources", [])
     outputs = data.get("outputs", ["note", "pdf", "finder"])
     words = data.get("required", [])

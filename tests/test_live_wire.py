@@ -14,7 +14,7 @@ from skydive.mcp import Session
 
 class WireTests(TestCase):
     def test_explicit_mp4_disclosure_for_both_profiles_only(self):
-        for name in (*live_scope.PROFILES,"codex","ollama","gemini-first"):
+        for name in (*live_scope.PROFILES, "codex", "ollama-vl", "muse-glimmer-1.5"):
             cmd = mission({"goal":"test","planner":name})
             self.assertEqual("MP4" in cmd.describe(), name in live_scope.PROFILES)
 

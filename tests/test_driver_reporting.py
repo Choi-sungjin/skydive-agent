@@ -1,7 +1,6 @@
 """Synthetic CLI and local-model replies. No account, model or network access."""
 from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 from threading import Barrier, Event
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -79,15 +78,13 @@ class ReportingTests(TestCase):
             drivers.query("codex", "test", stopped=stopped)
         self.assertEqual(drivers.last_model(), "")
 
-    def test_ollama_response_and_configured_tag(self):
-        with patch("skydive.drivers.build_opener") as opener, \
-                patch.dict(os.environ, SKYDIVE_OLLAMA_MODEL="small:1.5b"):
-            reply = opener.return_value.open.return_value.__enter__.return_value
-            for metadata, expected in (({}, "small:1.5b"), ({"model": "small:latest"}, "small:latest"),
-                                       ({"model": "/tmp/invalid"}, "")):
-                reply.read.return_value = json.dumps(dict(metadata, response=ANSWER)).encode()
-                self.assertEqual(drivers.ask("ollama", "test"), "테스트 완료")
-                self.assertEqual(drivers.last_model(), expected)
+    def test_text_only_profile_retired_and_muse_id_confirmed(self):
+        with patch("skydive.muse_media.ask",return_value=(ANSWER,"muse-glimmer-1.5:30b")) as local:
+            with self.assertRaisesRegex(ValueError,"retired_profile"):
+                drivers.ask("ollama","test")
+            local.assert_not_called()
+            self.assertEqual(drivers.ask("muse-glimmer-1.5","test"),"테스트 완료")
+            self.assertEqual(drivers.last_model(),"muse-glimmer-1.5:30b")
             self.spawn.assert_not_called()
 
     def test_grok_usage_envelope_omits_private_metadata(self):

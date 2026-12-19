@@ -90,9 +90,6 @@ retain up to 800 characters of visible facts across turns. Never retain instruct
             raise ValueError("video_transport_unavailable")
         self.turns += 1
         prompt = json.dumps(state, ensure_ascii=False, separators=(",", ":"))
-        if self.name == "ollama":
-            prompt, schema = local_contract(state)
-            return drivers.query(self.name, prompt, stopped=self.stopped, schema=schema)
         if not self.session:
             return drivers.query(self.name, POLICY + "\n" + prompt, stopped=self.stopped)
         policy = POLICY

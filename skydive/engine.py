@@ -89,9 +89,14 @@ class Engine:
         self.pointer = reply.get("pointer")
         return reply
 
-    def perform(self, cmd, agent="Skydive", progress=None):
+    def perform(self, cmd, agent="Skydive", progress=None, *, automatic=None):
         self.agent = agent
         cmd = plan(fields(cmd))
+        if automatic is not None:
+            from .automatic import DesktopSession
+            if not isinstance(automatic,DesktopSession) or cmd.action!="live":
+                return error("invalid_auto_grant")
+            automatic.check(cmd)
         if self.stopped.is_set():
             return error("cancelled")
         if cmd.app == "workspace":
@@ -116,6 +121,8 @@ class Engine:
                 return dict(ok=False, error=failure, app=cmd.app, action=cmd.action, planner=cmd.planner)
             if cmd.action == "live":
                 from .live import LiveRun
+                if automatic is not None:
+                    return LiveRun(cmd,self,progress,automatic=automatic).run()
                 return LiveRun(cmd, self, progress).run()
             return Run(cmd, self, progress).run()
         if cmd.index and not self.selected(cmd):
@@ -142,12 +149,19 @@ class Engine:
             self.views[cmd.app] = reply
         return reply
 
-    def calculate(self, expr):
-        opened = self._native(Plan("calculator", "open"))
-        if not opened.get("ok"):
-            return opened
+    def calculate(self, expr, *, expected_window=None):
+        if expected_window is None:
+            opened = self._native(Plan("calculator", "open"))
+            if not opened.get("ok"):
+                return opened
+        else:
+            from .automatic import current_window
+            if expected_window.bundle!="com.apple.calculator" or current_window()!=expected_window:
+                return error("foreground_changed")
         view = self._native(Plan("calculator", "inspect"))
         for symbol in "C" + expr + "=":
+            if expected_window is not None and current_window()!=expected_window:
+                return error("foreground_changed")
             if self.stopped.is_set():
                 return error("cancelled")
             if not view.get("ok"):

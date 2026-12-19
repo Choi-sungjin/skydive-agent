@@ -61,7 +61,10 @@ enum LivePolicy {
         let installed = path.hasPrefix("/Applications/") ||
             path.hasPrefix(FileManager.default.homeDirectoryForCurrentUser.path + "/Applications/")
         let builtIn = path.hasPrefix("/System/Applications/") && !path.contains("/Utilities/")
-        guard installed || builtIn || (includeFinder && path == "/System/Library/CoreServices/Finder.app")
+        // Modern macOS exposes the system Safari app through a Cryptex symlink.
+        let safari = bundle == "com.apple.Safari" && path == URL(fileURLWithPath:
+            "/System/Cryptexes/App/System/Applications/Safari.app").resolvingSymlinksInPath().path
+        guard installed || builtIn || safari || (includeFinder && path == "/System/Library/CoreServices/Finder.app")
         else { return false }
         let identity = clean([bundle, name, url.lastPathComponent].joined(separator: " "))
         return excluded.firstMatch(in: identity, range: NSRange(identity.startIndex..., in: identity)) == nil
@@ -71,7 +74,8 @@ enum LivePolicy {
         guard app.activationPolicy == .regular, !app.isHidden, !app.isTerminated,
               app.processIdentifier > 1, let bundle = app.bundleIdentifier,
               let name = app.localizedName, let url = app.bundleURL,
-              let executable = app.executableURL, executable.path.hasPrefix(url.path + "/Contents/MacOS/"),
+              let executable = app.executableURL, executable.resolvingSymlinksInPath().path
+                .hasPrefix(url.resolvingSymlinksInPath().path + "/Contents/MacOS/"),
               Bundle(url: url)?.bundleIdentifier == bundle else { return false }
         return allowsApplication(url, bundle: bundle, name: name, includeFinder: true)
     }
@@ -104,6 +108,31 @@ enum LivePolicy {
                   let bundle = app.bundleIdentifier, let name = app.localizedName else { return nil }
             return LiveChoice(pid: item.pid, bundle: bundle, window: item.id, name: clean(name))
         }
+    }
+
+    // Do not choose the first window in the app, or a window behind the active one.
+    static func focused(_ app: NSRunningApplication) throws -> BoundWindow {
+        guard AXIsProcessTrusted() else { throw LiveFailure("accessibility_required") }
+        guard !IsSecureEventInputEnabled() else { throw LiveFailure("protected_window") }
+        guard eligible(app), let bundle = app.bundleIdentifier else { throw LiveFailure("app_not_allowed") }
+        guard app.isActive, NSWorkspace.shared.frontmostApplication == app
+        else { throw LiveFailure("focus_failed") }
+        let pid = app.processIdentifier
+        let root = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(root, 0.3)
+        guard let raw = value(root, kAXFocusedWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID()
+        else { throw LiveFailure("window_unavailable") }
+        let focused = raw as! AXUIElement
+        guard owned(focused, by: pid), let rect = bounds(focused)?.integral
+        else { throw LiveFailure("window_unavailable") }
+        let candidates = visible().filter { $0.pid == pid && $0.rect == rect }
+        guard candidates.count == 1 else {
+            throw LiveFailure(candidates.isEmpty ? "window_unavailable" : "ambiguous_window")
+        }
+        let bound = try bind(LiveWindowID(pid: pid, bundle: bundle, window: candidates[0].id))
+        guard bound.app.isEqual(app), CFEqual(bound.node, focused), bound.active()
+        else { throw LiveFailure("focus_failed") }
+        return bound
     }
 
     static func value(_ node: AXUIElement, _ key: String) -> CFTypeRef? {
