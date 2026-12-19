@@ -1,7 +1,10 @@
 // One native application window, never a display. No disk, network or audio output.
 import Foundation
 
-private let width = 384, height = 256, fps = 4
+private let highDefinition = ProcessInfo.processInfo.environment["SKYDIVE_LIVE_HD"] == "1"
+private let width = highDefinition ? 1024 : 384
+private let height = highDefinition ? 640 : 256
+private let fps = highDefinition ? 6 : 4
 private let probe = Array(CommandLine.arguments.dropFirst()) == ["--status"]
 
 private func report(_ error: String? = nil) -> Never {
@@ -124,12 +127,18 @@ private func native(_ alias: String) throws -> NSRunningApplication {
     return app
 }
 
-private func target(_ arguments: [String]) async throws -> (SCWindow, String?) {
+private func target(_ arguments: [String]) async throws -> (SCWindow, String?, BoundWindow?) {
     let app: NSRunningApplication
     var document: String?
+    var live: BoundWindow?
     let mode = arguments.first
     if mode == "--watch", arguments.count == 2 {
         app = try native(arguments[1])
+    } else if mode == "--watch-window", arguments.count == 4,
+              let pid = pid_t(arguments[1]), pid > 1, let number = CGWindowID(arguments[3]), number > 0 {
+        let bound = try LivePolicy.bind(LiveWindowID(pid: pid, bundle: arguments[2], window: number))
+        live = bound
+        app = bound.app
     } else if mode == "--watch-browser", arguments.count == 2, let pid = pid_t(arguments[1]) {
         app = try browser(pid)
     } else if mode == "--watch-document", arguments.count == 3,
@@ -150,7 +159,9 @@ private func target(_ arguments: [String]) async throws -> (SCWindow, String?) {
     guard !app.isHidden, !app.isTerminated, !windows.isEmpty else { throw Block("window_unavailable") }
     // With multiple visible windows, require an unambiguous AX main window.
     let selected: [SCWindow]
-    if mode == "--watch-browser" {
+    if let live {
+        selected = windows.filter { $0.windowID == live.id.window && $0.frame.integral == live.bounds }
+    } else if mode == "--watch-browser" {
         selected = windows.filter {
             guard $0.frame.width >= 240 && $0.frame.height >= 140 else { return false }
             if #available(macOS 13.1, *) { return $0.isActive }
@@ -166,7 +177,7 @@ private func target(_ arguments: [String]) async throws -> (SCWindow, String?) {
         selected = windows
     }
     guard selected.count == 1 else { throw Block("ambiguous_window") }
-    return (selected[0], document)
+    return (selected[0], document, live)
 }
 
 private func stillVisible(_ window: SCWindow, document: String?) -> Bool {
@@ -248,7 +259,7 @@ private func watch(_ arguments: [String]) async throws {
     var info = stat()
     guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFIFO
     else { throw Block("pipe_required") }
-    let (selected, document) = try await target(arguments)
+    let (selected, document, live) = try await target(arguments)
     let filter = SCContentFilter(desktopIndependentWindow: selected)
     let config = SCStreamConfiguration()
     config.width = width
@@ -261,7 +272,7 @@ private func watch(_ arguments: [String]) async throws {
     config.backgroundColor = background
     if #available(macOS 13, *) { config.capturesAudio = false }
     if #available(macOS 14, *) {
-        config.preservesAspectRatio = true
+        config.preservesAspectRatio = live == nil
         config.ignoreShadowsSingleWindow = true
         config.shouldBeOpaque = true
     }
@@ -278,8 +289,13 @@ private func watch(_ arguments: [String]) async throws {
         let step = UInt64(1_000_000_000 / fps)
         while true {
             guard stillVisible(selected, document: document) else { throw Block("window_unavailable") }
+            if let live {
+                let current = try LivePolicy.bind(live.id)
+                guard current.app.isEqual(live.app), CFEqual(current.node, live.node)
+                else { throw Block("window_unavailable") }
+            }
             if let frame = try frames.read() {
-                // Hold the latest complete frame at 4 fps when the window is idle.
+                // Hold the latest complete frame at the selected rate when idle.
                 try FileHandle.standardOutput.write(contentsOf: frame)
                 deadline = DispatchTime.now().uptimeNanoseconds + 4_000_000_000
             } else if tick >= deadline {
@@ -295,19 +311,26 @@ private func watch(_ arguments: [String]) async throws {
     }
 }
 
-if probe { report(CGPreflightScreenCaptureAccess() ? nil : "screen_recording_permission_required") }
-guard CGPreflightScreenCaptureAccess() else { report("screen_recording_permission_required") }
-// Establish the window-server connection on the main thread before SCStream
-// dispatches work to a background queue. No windows, dock icon or activation.
-NSApplication.shared.setActivationPolicy(.prohibited)
-signal(SIGPIPE, SIG_IGN)
-do {
-    try await watch(Array(CommandLine.arguments.dropFirst()))
-} catch let blocked as Block {
-    report(blocked.name)
-} catch {
-    report("capture_failed")
+@main private enum StreamMain {
+    static func main() async {
+        if probe { report(CGPreflightScreenCaptureAccess() ? nil : "screen_recording_permission_required") }
+        guard CGPreflightScreenCaptureAccess() else { report("screen_recording_permission_required") }
+        // Establish the window-server connection before SCStream uses background queues.
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        signal(SIGPIPE, SIG_IGN)
+        do {
+            try await watch(Array(CommandLine.arguments.dropFirst()))
+        } catch let blocked as Block {
+            report(blocked.name)
+        } catch let blocked as LiveFailure {
+            report(blocked.name)
+        } catch {
+            report("capture_failed")
+        }
+    }
 }
 #else
-report("macos_required")
+@main private enum StreamMain {
+    static func main() { report("macos_required") }
+}
 #endif

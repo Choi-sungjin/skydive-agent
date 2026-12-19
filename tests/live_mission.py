@@ -66,7 +66,9 @@ def live_run(profile):
             assert data["settings"] == {"model": "gemini-helium", "thought_level": "xhigh"}
             assert set(data["verified"]) == {"note", "pdf", "finder", "motion"}
             assert data["pdf_pages"] == 1 and data["video_clips"] >= 6
-            assert {"A","B"} == {x["label"] for x in data["motion_evidence"]}
+            assert data["transport"] == "video/mp4"
+            assert data["motion_evidence"][0]["via"] == "video/mp4"
+            assert all(v["mime"] == "video/mp4" and v["bytes"] > 0 for v in data["video"])
             assert {v["app"] for v in data["video"]} >= {"browser","editor","preview"}
             folder = Path.home() / ".local/share/skydive-agent/missions"
             text = (folder / data["artifacts"]["note"]).read_text()

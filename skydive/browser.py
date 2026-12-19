@@ -379,6 +379,25 @@ class Browser:
                 return dict(index=index, snapshot=self._snapshot)
         return None
 
+    def frame_article(self, direction=None):
+        """Move the document viewport without extracting or rewriting article text."""
+        if (self._owner is not current_thread() or not self.active
+                or not public_url(self._page.url) or direction not in (None, "up", "down")):
+            raise ValueError("page_unavailable")
+        area = self._page.evaluate("""dir => {
+            const h = innerHeight;
+            const header = document.querySelector('main h1,article h1,[role=main] h1') ||
+                           document.querySelector('h1,main,article,[role=main]');
+            if (dir) {
+                window.scrollBy({top: (dir==='up' ? -1 : 1) * h * .78,behavior:'instant'});
+            } else if (header && header.getBoundingClientRect().top > h * .55) {
+                window.scrollBy({top:header.getBoundingClientRect().top - h * .06,behavior:'instant'});
+            }
+            return {above:scrollY>1, below:scrollY+h<document.documentElement.scrollHeight-1};
+        }""", direction)
+        self._page.wait_for_timeout(120)
+        return area
+
     def read_page(self) -> dict:
         """Return bounded, untrusted public-page text. Never dispatch its contents."""
         if self._owner is not current_thread() or not self.active or not self._view:

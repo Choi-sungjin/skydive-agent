@@ -1,0 +1,345 @@
+{
+  "format": "Helium direct video · session evidence",
+  "blind": {
+    "model": "gemini-helium-xhigh",
+    "local_caption": false,
+    "local_ocr": false,
+    "attempts": [
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 1,
+        "last_frame": 18,
+        "mime": "video/mp4",
+        "bytes": 76908,
+        "width": 1024,
+        "height": 640,
+        "matched": true,
+        "synthetic_answer": "5464"
+      }
+    ],
+    "settings": {
+      "model": "gemini-helium",
+      "thought_level": "xhigh"
+    },
+    "ok": true,
+    "elapsed_seconds": 26.6
+  },
+  "navigation": {
+    "ok": true,
+    "app": "workspace",
+    "action": "live",
+    "planner": "gemini-helium-xhigh",
+    "model": "gemini-helium-xhigh",
+    "settings": {
+      "model": "gemini-helium",
+      "thought_level": "xhigh"
+    },
+    "turns": 9,
+    "steps": [
+      {
+        "action": "open",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "click",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "scroll",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "note",
+        "app": "note",
+        "ok": true
+      },
+      {
+        "action": "switch",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "scroll",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "finish",
+        "app": "browser",
+        "ok": false,
+        "error": "invalid_summary"
+      },
+      {
+        "action": "observe",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "finish",
+        "app": "browser",
+        "ok": true
+      }
+    ],
+    "verified": [
+      "note"
+    ],
+    "pdf_pages": null,
+    "video": [
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 1,
+        "last_frame": 18,
+        "mime": "video/mp4",
+        "bytes": 206648,
+        "width": 1024,
+        "height": 640,
+        "turn": 2
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 160,
+        "last_frame": 177,
+        "mime": "video/mp4",
+        "bytes": 258132,
+        "width": 1024,
+        "height": 640,
+        "turn": 3
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 315,
+        "last_frame": 332,
+        "mime": "video/mp4",
+        "bytes": 282369,
+        "width": 1024,
+        "height": 640,
+        "turn": 4
+      },
+      {
+        "app": "editor",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 1,
+        "last_frame": 18,
+        "mime": "video/mp4",
+        "bytes": 162390,
+        "width": 1024,
+        "height": 640,
+        "turn": 5
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 1,
+        "last_frame": 18,
+        "mime": "video/mp4",
+        "bytes": 236463,
+        "width": 1024,
+        "height": 640,
+        "turn": 6
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 175,
+        "last_frame": 192,
+        "mime": "video/mp4",
+        "bytes": 282359,
+        "width": 1024,
+        "height": 640,
+        "turn": 7
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 355,
+        "last_frame": 372,
+        "mime": "video/mp4",
+        "bytes": 208061,
+        "width": 1024,
+        "height": 640,
+        "turn": 8
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 485,
+        "last_frame": 502,
+        "mime": "video/mp4",
+        "bytes": 208061,
+        "width": 1024,
+        "height": 640,
+        "turn": 9
+      }
+    ],
+    "video_clips": 8,
+    "transport": "video/mp4",
+    "elapsed_seconds": 218.5
+  },
+  "handoff": {
+    "ok": true,
+    "app": "workspace",
+    "action": "live",
+    "planner": "gemini-helium-xhigh-2",
+    "model": "gemini-helium-xhigh",
+    "settings": {
+      "model": "gemini-helium",
+      "thought_level": "xhigh"
+    },
+    "turns": 8,
+    "steps": [
+      {
+        "action": "switch",
+        "app": "w1",
+        "ok": true
+      },
+      {
+        "action": "click",
+        "app": "w1",
+        "ok": true
+      },
+      {
+        "action": "click",
+        "app": "w1",
+        "ok": true
+      },
+      {
+        "action": "click",
+        "app": "w1",
+        "ok": true
+      },
+      {
+        "action": "open",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "type",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "click",
+        "app": "browser",
+        "ok": true
+      },
+      {
+        "action": "finish",
+        "app": "browser",
+        "ok": true
+      }
+    ],
+    "verified": [],
+    "pdf_pages": null,
+    "video": [
+      {
+        "app": "w1",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 1,
+        "last_frame": 18,
+        "mime": "video/mp4",
+        "bytes": 86690,
+        "width": 1024,
+        "height": 640,
+        "turn": 2
+      },
+      {
+        "app": "w1",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 108,
+        "last_frame": 125,
+        "mime": "video/mp4",
+        "bytes": 85063,
+        "width": 1024,
+        "height": 640,
+        "turn": 3
+      },
+      {
+        "app": "w1",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 206,
+        "last_frame": 223,
+        "mime": "video/mp4",
+        "bytes": 85619,
+        "width": 1024,
+        "height": 640,
+        "turn": 4
+      },
+      {
+        "app": "w1",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 391,
+        "last_frame": 408,
+        "mime": "video/mp4",
+        "bytes": 86653,
+        "width": 1024,
+        "height": 640,
+        "turn": 5
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 1,
+        "last_frame": 18,
+        "mime": "video/mp4",
+        "bytes": 57562,
+        "width": 1024,
+        "height": 640,
+        "turn": 6
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 122,
+        "last_frame": 139,
+        "mime": "video/mp4",
+        "bytes": 61414,
+        "width": 1024,
+        "height": 640,
+        "turn": 7
+      },
+      {
+        "app": "browser",
+        "frames": 18,
+        "fps": 6,
+        "first_frame": 232,
+        "last_frame": 249,
+        "mime": "video/mp4",
+        "bytes": 61394,
+        "width": 1024,
+        "height": 640,
+        "turn": 8
+      }
+    ],
+    "video_clips": 7,
+    "transport": "video/mp4",
+    "elapsed_seconds": 155.4,
+    "independent_checks": {
+      "calculator_start": 30,
+      "calculator_end": 35,
+      "browser_input": 35,
+      "confirmed": true
+    }
+  }
+}

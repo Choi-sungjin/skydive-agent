@@ -169,6 +169,18 @@ class BrowserLiveTests(TestCase):
             self.assertEqual(data["links"], [{"label": "Python", "url": "https://www.python.org/"}])
             self.assertNotIn("private", json.dumps(data))
 
+    def test_direct_article_scroll_bypasses_a_long_navigation_header(self):
+        page = b'<title>Report</title><nav style="height:1800px">Links</nav><h1>Actual body</h1><p style="height:2000px">Words</p>'
+        with patch("skydive.browser._fetch", return_value=page):
+            self.assertTrue(self.perform("open", "https://example.com/")["ok"])
+            self.assertTrue(self.browser.frame_article()["above"])
+            self.assertTrue(self.browser._page.evaluate("document.querySelector('h1').getBoundingClientRect().top < 130"))
+            start = self.browser._page.evaluate("scrollY")
+            self.browser.frame_article("down")
+            self.assertGreater(self.browser._page.evaluate("scrollY"), start)
+            self.browser.frame_article("up")
+            self.assertAlmostEqual(self.browser._page.evaluate("scrollY"), start, delta=2)
+
     def test_sensitive_hidden_and_changed_controls_are_excluded(self):
         html = """<title>Test</title><script>document.title='not trusted'</script>
           <input aria-label="비밀번호" type="text"><input aria-label="Name" type="password">

@@ -1,0 +1,139 @@
+"""Set SKYDIVE_BROWSER_LIVE=1 for a disposable Chrome window and a Python.org visit."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from unittest import TestCase, skipUnless
+from unittest.mock import patch
+
+from skydive.live_browser import LiveBrowser, _asset, _Resources, _safe_text, _viewport
+
+SITE = "https://www.python.org/"
+FIXTURE = "https://example.org/"
+
+
+class LiveBrowserPolicyTests(TestCase):
+    def test_no_implicit_sites_or_unreviewed_commands(self):
+        for url in ("http://example.org", "https://user@example.org", "file:///tmp",
+                    "https://127.0.0.1", "https://localhost", "https://site.local",
+                    "https://example.org/sign-in", "https://example.org/%64elete",
+                    "https://example.org/pay", "https://example.org/a.zip"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                LiveBrowser([url])
+        browser = LiveBrowser([FIXTURE])
+        with patch.object(browser, "_start") as start:
+            self.assertFalse(browser.perform("evaluate", "script")["ok"])
+            self.assertFalse(browser.perform("open", SITE)["ok"])
+            self.assertFalse(browser.perform("open", FIXTURE + "other")["ok"])
+            self.assertFalse(browser.perform("open", agent="<user>")["ok"])
+            self.assertFalse(browser.perform("open", x=0.4, y=0.5)["ok"])
+            self.assertFalse(browser.perform("inspect")["ok"])
+            start.assert_not_called()
+        self.assertFalse(browser.bring_front())
+        self.assertEqual(browser.process_id(), 0)
+
+    def test_only_explicit_same_host_static_assets(self):
+        resources = _Resources(FIXTURE)
+        resources.feed("""
+        <link rel="stylesheet" href="main.css"><script src="/logic.js"></script>
+        <link rel="preload" href="/index"><img src="/icon.png">
+        <script src="https://remote.example.org/other.js"></script>
+        <img src="//127.0.0.1/i"><img src="/logout"><img src="/purchase"><iframe src="/frame"></iframe>
+        """)
+        self.assertEqual(resources.assets, {
+            FIXTURE + "main.css": "stylesheet", FIXTURE + "logic.js": "script",
+            FIXTURE + "icon.png": "image"})
+        for ip in ("127.0.0.1", "169.254.169.254", "192.168.0.10", "::1", "fc00::1"):
+            answers = [(0, 0, 0, "", (ip, 443)), (0, 0, 0, "", ("1.1.1.1", 443))]
+            with self.subTest(ip=ip), patch("socket.getaddrinfo", return_value=answers), \
+                    patch("socket.create_connection") as connect:
+                with self.assertRaises(ValueError):
+                    _asset(FIXTURE + "main.css", "stylesheet")
+                connect.assert_not_called()
+
+    def test_rejects_sensitive_inputs(self):
+        for text in ("", " ", "123456", "123-456-7890", "sk-example", "otp: 1234", "password",
+                     "person@example.org", "인증 코드", "영수증\n확인", "x" * 501):
+            self.assertFalse(_safe_text(text), text)
+        self.assertTrue(_safe_text("Skydive 공개 문구"))
+
+    def test_direct_window_letterboxing_and_toolbar(self):
+        geometry = _viewport(dict(width=1000, height=700, outerWidth=1000, outerHeight=800,
+                                  scroll_y=13, scroll_max=50))
+        self.assertEqual(geometry["video_rect"], [0.10938, 0.125, 0.78125, 0.875])
+
+
+@skipUnless(os.environ.get("SKYDIVE_BROWSER_LIVE") == "1", "requires a headed Chrome session")
+class InteractiveTests(TestCase):
+    def setUp(self):
+        self.live = LiveBrowser([SITE, FIXTURE])
+        self.addCleanup(self.live.close)
+        self.act = self.live.perform
+
+    def test_local_coordinates_index_snapshot_and_isolation(self):
+        opened = self.act("open")
+        self.assertTrue(opened["ok"], opened)
+        self.assertGreater(self.live.process_id(), 1)
+        self.assertTrue(self.live.bring_front())
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            self.assertEqual(worker.submit(self.act, "close").result()["error"], "wrong_thread")
+        view = self.act("inspect")
+        field = view["elements"][0]
+        for x in (True, 1, -0.1, float("nan")):
+            reply = self.act("type", "sample", x=x, y=field["y"], snapshot=view["snapshot"])
+            self.assertEqual(reply["error"], "invalid_coordinates")
+        self.assertEqual(self.act("type", "text", index=1, snapshot=opened["snapshot"])["error"],
+                         "stale_snapshot")
+        self.assertFalse(self.act("press", x=0.01, y=0.01, snapshot=view["snapshot"])["ok"])
+        filled = self.act("type", "테스트 문구", x=field["x"], y=field["y"], snapshot=view["snapshot"])
+        self.assertTrue(filled["ok"], filled)
+        self.assertNotIn("테스트 문구", json.dumps(filled, ensure_ascii=False))
+        self.assertEqual(self.live._page.locator("#note").input_value(), "테스트 문구")
+        self.assertFalse(self.act("type", "again", index=1, snapshot=filled["snapshot"])["ok"])
+        pressed = self.act("click", index=1, snapshot=filled["snapshot"], agent="gemini-helium-xhigh")
+        self.assertEqual(pressed["title"], "Skydive · 입력 확인 완료")
+        page = self.live._page
+        page.evaluate("localStorage.setItem('marker','test')")
+        self.act("open")
+        self.assertTrue(page.is_closed())
+        self.assertIsNone(self.live._page.evaluate("localStorage.getItem('marker')"))
+        self.assertFalse(self.live.read_page()["ok"])
+        self.assertFalse(self.act("close")["running"])
+
+    def test_protected_controls_and_mouseover_change_are_blocked(self):
+        body = b"""<title>Demo</title><input aria-label="query" name="email">
+            <input aria-label="password" type="password"><input aria-label="OTP">
+            <form><input aria-label="test"><input type="password"><button>Continue</button></form>
+            <input aria-label="phrase" value="existing"><button>PAY</button><button>Delete</button>
+            <a href="/sign-in">Continue</a><a download href="/hello">Details</a>
+            <a href="https://other.org/">Outside</a><a href="http://127.0.0.1">Internal</a>
+            <button id="b" onmouseenter="this.innerText='Delete'" onclick="document.title='wrong'">Read</button>"""
+        with patch("skydive.live_browser._fetch", return_value=body):
+            view = self.act("open", FIXTURE)
+            self.assertEqual([e["label"] for e in view["elements"]], ["Read"])
+            self.assertFalse(self.act("press", index=1, snapshot=view["snapshot"])["ok"])
+            self.assertEqual(self.live._page.title(), "Demo")
+
+    def test_dynamic_link_can_only_be_followed_on_the_approved_site(self):
+        body = b"""<title>Start</title>
+          <button onclick="document.getElementById('next').hidden=false">Details</button>
+          <a hidden id="next" href="/next">Go to details</a>
+          <script>fetch('/unrequested', {method: 'POST'}).catch(()=>{});</script>"""
+        with patch("skydive.live_browser._fetch", side_effect=[body, b"<title>Details</title>"]) as fetch:
+            view = self.act("open", FIXTURE)
+            self.assertEqual([r["label"] for r in view["elements"]], ["Details"])
+            changed = self.act("press", index=1, snapshot=view["snapshot"])
+            link = changed["elements"][1]
+            followed = self.act("click", x=link["x"], y=link["y"], snapshot=changed["snapshot"])
+            self.assertEqual(followed["title"], "Details")
+            self.assertEqual([c.args[0] for c in fetch.call_args_list], [FIXTURE, FIXTURE + "next"])
+
+    def test_public_site_navigation_real_scroll_and_back(self):
+        opened = self.act("open", SITE)
+        self.assertTrue(opened["ok"], opened)
+        about = next(item for item in opened["elements"] if item.get("href") == SITE + "about/")
+        detail = self.act("press", index=about["index"], snapshot=opened["snapshot"])
+        self.assertEqual(detail.get("url"), about["href"], detail)
+        self.assertIn("Python", detail["title"])
+        self.assertTrue(self.live.read_page()["ok"])
+        self.assertGreater(self.act("scroll", delta=500)["viewport"]["scroll_y"], 0)
+        self.assertEqual(self.act("back")["url"], SITE)

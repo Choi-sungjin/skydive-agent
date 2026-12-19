@@ -1,4 +1,4 @@
-"""Optional inference clients. Autonomous jobs also send scoped, derived observations."""
+"""Optional inference clients. Helium desktop jobs also use approved MP4 input via ACP."""
 import json
 import os
 from pathlib import Path

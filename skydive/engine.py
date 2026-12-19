@@ -25,14 +25,17 @@ def error(name):
     return {"ok": False, "error": name}
 
 
-def mission_preflight():
+def mission_preflight(*, direct=False, require_ax=True):
     """Check local dependencies before contacting a potentially metered planner."""
     from .video import availability, load_model
     if any(not (ROOT / ".build" / tool).is_file() for tool in
            ("skydive-host", "window-stream", "video-text", "artifact-host")):
         return "build_native_first"
-    if not native(Plan("editor", "status")).get("accessibility"):
+    if require_ax and not native(Plan("editor", "status")).get("accessibility"):
         return "accessibility_required"
+    if direct:
+        from .direct import ready
+        return ready()
     if not availability().get("permission"):
         return "screen_recording_permission_required"
     try:
@@ -92,11 +95,15 @@ class Engine:
         if cmd.app == "workspace":
             from .mission import Run
             progress = progress or (lambda _: None)
-            progress(dict(step=0, phase="preparing", app="workspace", action="mission",
+            progress(dict(step=0, phase="preparing", app="workspace", action=cmd.action,
                           planner=cmd.planner, clips=0, frames=0, verified=[]))
-            failure = mission_preflight()
+            failure = mission_preflight(direct=cmd.planner.startswith("gemini-helium"),
+                                        require_ax=cmd.action != "live" or bool(cmd.windows) or cmd.documents)
             if failure:
                 return dict(ok=False, error=failure, app=cmd.app, action=cmd.action, planner=cmd.planner)
+            if cmd.action == "live":
+                from .live import LiveRun
+                return LiveRun(cmd, self, progress).run()
             return Run(cmd, self, progress).run()
         if cmd.index and not self.selected(cmd):
             return error("stale_snapshot")

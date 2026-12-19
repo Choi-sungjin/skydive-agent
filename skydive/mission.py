@@ -8,12 +8,13 @@ from .artifacts import Workspace
 from .browser import Browser
 from .commands import Plan, valid_text
 from .decisions import Planner
+from .direct import DirectVideo
 from .goals import LIMIT
 from .perception import Vision
 
 APP = {"read":"browser", "workbench":"browser", "enter":"browser", "verify":"browser",
        "reset":"browser", "note":"editor", "pdf":"preview", "reveal":"finder"}
-FIELDS = {"read":{"source"}, "enter":{"value"}, "note":{"text"}, "pdf":{"text"},
+FIELDS = {"scroll":{"direction"}, "read":{"source"}, "enter":{"value"}, "note":{"text"}, "pdf":{"text"},
           "focus":{"kind"}, "reveal":{"kind"}, "finish":{"summary"}}
 
 
@@ -43,7 +44,9 @@ class Run:
         self.progress = progress
         self.agent = scope.planner
         self.stopped = engine.stopped
-        self.vision = Vision(self.stopped)
+        self.direct = self.agent.startswith("gemini-helium")
+        self.vision = DirectVideo(self.stopped) if self.direct else Vision(self.stopped)
+        self.clip = None
         self.browser = Browser()
         self.workspace = None
         self.planner = Planner(scope.planner, self.stopped)
@@ -62,6 +65,7 @@ class Run:
         self.attempts = 0
         self.video_events = []
         self.routes = []
+        self.viewport = None
         self.motion_evidence = []
         self.step = 0
 
@@ -74,7 +78,7 @@ class Run:
     def report(self, phase, action="", app=""):
         self.progress(dict(planner=self.scope.planner, step=self.step, limit=LIMIT, phase=phase,
                            action=action, app=app or self.active or "workspace", clips=self.vision.clips,
-                           frames=self.vision.clips * 12, verified=sorted(self.verified)))
+                           frames=self.vision.clips * (18 if self.direct else 12), verified=sorted(self.verified)))
 
     def allowed(self):
         allowed = ["blocked"]
@@ -92,6 +96,8 @@ class Run:
             return allowed
         if self.scope.sources:
             allowed.append("read")
+        if self.direct and self.active == "browser" and self.viewport and any(self.viewport.values()):
+            allowed.append("scroll")
         if self.exercise == "not_started":
             allowed.append("workbench")
         if len(self.sources) == len(self.scope.sources) and self.exercise in ("off", "passed"):
@@ -108,7 +114,7 @@ class Run:
         return allowed
 
     def state(self):
-        return dict(goal=self.scope.goal, pdf_pages=self.pages, one_page=self.scope.one_page, sources={i:u for i,u in enumerate(self.scope.sources, 1)},
+        return dict(goal=self.scope.goal, viewport=self.viewport if self.active == "browser" else None, pdf_pages=self.pages, one_page=self.scope.one_page, sources={i:u for i,u in enumerate(self.scope.sources, 1)},
                     required_phrases=self.scope.required, outputs=self.scope.outputs, motion=self.exercise,
                     read_sources=self.sources, created=list(self.records), verified=sorted(self.verified),
                     last_action=self.steps[-1] if self.steps else None, latest_video=self.screen,
@@ -146,7 +152,11 @@ class Run:
         exercise = self.exercise in ("ready", "typed", "wrong")
         for attempt in range(2):
             try:
-                self.screen = self.vision.observe(app, exercise=exercise, **selector)
+                if self.direct:
+                    self.clip = self.vision.read(app, fresh=True, **selector)
+                    self.screen = dict(self.vision.metadata)
+                else:
+                    self.screen = self.vision.observe(app, exercise=exercise, **selector)
                 break
             except RuntimeError as exc:
                 self.vision.close()
@@ -156,7 +166,8 @@ class Run:
                     raise JobError(str(exc) if re.fullmatch("[a-z_]{1,60}", str(exc)) else "vision_error") from None
                 self.report("retry", "observe", app)
         self.guard()
-        self.video_events.append({key:self.screen[key] for key in ("app","first_frame","last_frame","frames","fps")})
+        if not self.direct:
+            self.video_events.append({key:self.screen[key] for key in ("app","first_frame","last_frame","frames","fps")})
         if app == "browser" and self.exercise == "confirming":
             self.exercise = "passed"
             self.verified.add("motion")
@@ -182,18 +193,22 @@ class Run:
         if not page["title"] and not page["paragraphs"]:
             raise JobError("source_empty")
         self.active = "browser"
+        if self.direct:
+            self.viewport = self.browser.frame_article()
         self.watch()
         if check(self.browser.read_page())["url"] != page["url"]:
             raise JobError("source_changed")
         self.routes.append(dict(source=number, via="link" if type(link) is dict else "address"))
-        self.sources[number] = dict(title=page["title"], heading=page["heading"],
-                                    text="\n".join(page["paragraphs"])[:1900])
+        self.sources[number] = ({"viewed":True} if self.direct else
+                                dict(title=page["title"], heading=page["heading"],
+                                     text="\n".join(page["paragraphs"])[:1900]))
 
     def workbench(self):
         self.vision.close()
         self.active = None
         check(self.browser.open_workbench(self.agent, temporal=True))
         self.exercise = "ready"
+        self.viewport = None
         self.active = "browser"
         self.watch()
 
@@ -202,12 +217,12 @@ class Run:
             if type(value) is not str or not re.fullmatch("[0-9]{4}", value):
                 raise JobError("expected_four_digits")
             sequence = self.screen.get("sequence", [])
-            if not all(any(x["label"] == k and x["digits"] == digits for x in sequence)
+            if not self.direct and not all(any(x["label"] == k and x["digits"] == digits for x in sequence)
                        for k, digits in (("A", value[:2]), ("B", value[2:]))):
                 raise JobError("observe_again_missing_temporal_evidence")
             if self.attempts >= 3:
                 raise JobError("exercise_attempt_limit")
-            self.motion_evidence = list(sequence)
+            self.motion_evidence = ([{"via":"video/mp4","answer":value}] if self.direct else list(sequence))
             self.attempts += 1
         page = check(self.browser.perform("inspect", agent=self.agent))
         label = {"enter":"Entry", "verify":"Verify", "reset":"Reset"}[name]
@@ -285,6 +300,12 @@ class Run:
             raise JobError("planner_blocked")
         if name == "read":
             self.open_source(data["source"])
+        elif name == "scroll":
+            direction = data["direction"]
+            if direction not in ("up", "down"):
+                raise JobError("invalid_direction")
+            self.viewport = self.browser.frame_article(direction)
+            self.watch()
         elif name == "workbench":
             self.workbench()
         elif name in ("enter", "verify", "reset"):
@@ -315,7 +336,8 @@ class Run:
         paths = self.workspace.files if self.workspace else {}
         result = dict(ok=error is None, app="workspace", action="mission", planner=self.scope.planner,
                       pdf_pages=self.pages, model=self.planner.model, settings=self.planner.settings, turns=self.planner.turns,
-                      routes=self.routes, motion_evidence=self.motion_evidence, steps=self.steps, verified=sorted(self.verified), video_clips=self.vision.clips,
+                      routes=self.routes, transport="video/mp4" if self.direct else "local_analysis",
+                      motion_evidence=self.motion_evidence, steps=self.steps, verified=sorted(self.verified), video_clips=self.vision.clips,
                       video=self.video_events, summary=self.explanation,
                       artifacts={kind:f"{p.parent.name}/{p.name}" for kind,p in paths.items() if kind in self.verified})
         if error:
@@ -331,6 +353,8 @@ class Run:
                 self.guard()
                 self.workspace = Workspace()
                 cleanup.enter_context(self.planner)
+                if self.direct and not self.planner.session.embedded:
+                    return self.receipt("video_transport_unavailable")
                 for n in range(1, LIMIT+1):
                     self.step = n
                     self.guard()
@@ -338,7 +362,14 @@ class Run:
                     action = "invalid"
                     app = self.active or "workspace"
                     try:
-                        decision = self.planner.decide(self.state())
+                        if self.direct and self.clip is not None:
+                            try:
+                                decision = self.planner.decide(self.state(), video=self.clip)
+                                self.video_events.append(dict(self.screen,turn=n))
+                            finally:
+                                self.clip = None
+                        else:
+                            decision = self.planner.decide(self.state())
                         if type(decision) is dict and decision.get("action") in self.allowed():
                             action = decision["action"]
                             app = APP.get(action, app)

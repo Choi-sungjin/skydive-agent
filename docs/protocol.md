@@ -8,6 +8,7 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 
 | Tool | Arguments | Purpose |
 |---|---|---|
+| `skydive_live` | `goal`, optional `planner`, `sites`, `browser`, `documents`, `limit`, `agent` | Request direct video-based control with explicit local approval |
 | `skydive_mission` | `goal`, `planner`, optional `sources`, `outputs`, `required`, `motion_test`, `agent` | Propose a multi-app job and get a ticket |
 | `skydive_capabilities` | none | All known app and action combinations, including optional features |
 | `skydive_status` | none | Desk connection, armed state, adapters, pending and running counts |
@@ -20,7 +21,28 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 
 For any other client, pass one object to `./run-agent json` through stdin. The object has exactly two fields, `name` and `arguments`, with the same contract as MCP. The launcher works outside the checkout. Exit status 0 means a valid response. A receipt lookup can succeed for a failed action. Check `request.state`.
 
-## Goal-driven jobs
+## Helium Live
+
+```json
+{
+  "name": "skydive_live",
+  "arguments": {
+    "goal": "Find the About section and explain what you see.",
+    "planner": "gemini-helium-xhigh",
+    "sites": ["https://www.python.org/"],
+    "documents": false,
+    "limit": 12
+  }
+}
+```
+
+An empty site list permits the dedicated browser's offline practice page. With sites, the operator can also open an approved starting URL and follow eligible same-host links. The desk can bind up to six on-screen native windows selected locally. Existing window selection and enumeration are unavailable over MCP, CLI, JSON, and Atlas. No browser, test exercise, note, PDF, or Finder action is compulsory in local Live mode. The user can approve new note and PDF output without granting access to existing documents.
+
+Helium uses the existing [Antigravity ACP connection](https://antigravity.google/docs/cli/acp/) and an [embedded resource](https://agentclientprotocol.com/protocol/v1/content) with the actual `video/mp4` bytes. The tested adapter is agy 1.6.1. The integration checks embedded-context capability, the selected model, and the reported thinking level. Availability of embedded resources alone does not prove model vision. Use the opt-in blind video test to verify a particular installation. Unsupported direct media does not fall back to OCR, text-only instructions, or another model.
+
+The capture process and encoder operate over anonymous pipes. One silent clip contains 18 consecutive samples from the live buffer. A model request may take much longer than three seconds. Frames outside the latest window can be skipped. No persistent bidirectional video connection or frame-by-frame reasoning is implied. On a window switch the old buffer is discarded. The current state includes coarse hit targets and control roles. In Live mode it omits document contents, button labels, page titles, OCR and generated captions. Use `skydive_result` to retrieve progress, the final model response and clip metadata, not the actual video. The final summary is a model report, not independent proof of every action.
+
+## Goal-driven document jobs
 
 ```json
 {
@@ -41,7 +63,7 @@ The owner reviews the immutable goal, provider, public pages and outputs once. D
 
 At most three public HTTPS pages, six mandatory phrases, 16 decisions and an eight-minute deadline between steps. Select a note, a PDF or both. Finder selection is optional. Retries count toward the limit. The agent can revisit a listed page or an artifact from this job, but cannot choose new URL destinations, executable code or paths. A page link matching an approved URL can be followed directly. The motion exercise only accepts a response supported by two labels observed in the local video. No page scripts from the network are enabled.
 
-The local model consumes time-ordered window clips and OCR. Provider prompts include derived observations and bounded public text, never raw video. Inference latency varies. Each window switch requires a new stream with verified ownership. The dedicated browser, TextEdit and Preview are video targets during a mission. Finder selection is verified by Accessibility without viewing other Finder windows.
+For Helium XHigh, actual MP4 clips are attached after approval. Other providers receive locally derived observations and bounded public text. Inference latency varies. Each window switch requires a new stream with verified ownership. The dedicated browser, TextEdit and Preview are video targets during a mission. Finder selection is verified by Accessibility without viewing other Finder windows.
 
 For Atlas Antigravity use `gemini-helium-xhigh` or `gemini-helium-xhigh-2`. Each opens one ACP session. Both the Helium family and the XHigh setting must be confirmed in the configuration reply. If unavailable, the request fails without a model substitution. Other planners are listed in `skydive_capabilities.mission_planners`.
 

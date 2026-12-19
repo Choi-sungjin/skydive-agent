@@ -8,8 +8,9 @@ printf '%s' '{"app":"calculator","action":"status"}' | .build/skydive-host
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/Dictate.swift \
     -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist \
     -Xlinker integrations/macos/Dictate-Info.plist -o .build/dictate
-/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/WindowStream.swift -o .build/window-stream
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/LiveWindowPolicy.swift integrations/macos/WindowStream.swift -o .build/window-stream
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/Readout.swift -o .build/readout
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/VideoText.swift -o .build/video-text
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/ArtifactHost.swift -o .build/artifact-host
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/StopHotkey.swift -o .build/stop-hotkey
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/LiveWindowPolicy.swift integrations/macos/LiveWindow.swift -o .build/live-window

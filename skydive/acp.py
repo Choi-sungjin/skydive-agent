@@ -1,4 +1,5 @@
 """Prompt-only ACP, with explicit selection and readback for Helium XHigh."""
+import base64
 import json
 import os
 from queue import Empty, Queue
@@ -34,7 +35,9 @@ class Session:
         self.reader = Thread(target=self._read, daemon=True)
         self.reader.start()
         try:
-            self.rpc("initialize", protocolVersion=1, clientCapabilities={})
+            hello = self.rpc("initialize", protocolVersion=1, clientCapabilities={})
+            caps = hello.get("agentCapabilities", {}).get("promptCapabilities", {})
+            self.embedded = caps.get("embeddedContext") is True
             initial = self.rpc("session/new", cwd=self.cwd, mcpServers=[])
             if (not isinstance(initial, dict) or not isinstance(initial.get("sessionId"), str)
                     or not initial["sessionId"]):
@@ -138,10 +141,21 @@ class Session:
                 return msg["result"]
         raise ValueError("provider_timeout")
 
-    def ask(self, prompt):
+    def ask(self, prompt, *, video=None):
         self._verify()
         self.parts = []
-        result = self.rpc("session/prompt", sessionId=self.sid, prompt=[{"type":"text", "text":prompt}])
+        blocks = [{"type": "text", "text": prompt}]
+        if video is not None:
+            if not self.embedded or self.model != HELIUM:
+                raise ValueError("video_transport_unavailable")
+            if (type(video) is not bytes or len(video) > 2_000_000 or video[4:8] != b"ftyp"
+                    or b"mdat" not in video):
+                raise ValueError("invalid_video")
+            blocks.append({"type": "resource", "resource": {
+                "uri": f"memory:///window-{self.turns + 1}.mp4", "mimeType": "video/mp4",
+                "blob": base64.b64encode(video).decode("ascii"),
+            }})
+        result = self.rpc("session/prompt", sessionId=self.sid, prompt=blocks)
         self._verify()
         text = "".join(self.parts).strip()
         if not isinstance(result, dict) or result.get("stopReason") != "end_turn" or not text:

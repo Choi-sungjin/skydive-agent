@@ -1,0 +1,116 @@
+"""An explicit grant to send video of particular windows to Helium, never an entire display."""
+from dataclasses import asdict, dataclass, field
+import json
+from pathlib import Path
+import re
+import subprocess
+
+from .acp import HELIUM
+from .commands import valid_text
+from .identity import badge, color
+
+HOST = Path(__file__).resolve().parents[1] / ".build/live-window"
+PROFILES = (HELIUM, HELIUM + "-2")
+
+
+@dataclass(frozen=True)
+class Window:
+    pid: int
+    window: int
+    bundle: str
+    name: str
+
+    def binding(self):
+        return dict(pid=self.pid, window=self.window, bundle=self.bundle)
+
+
+def window_info(row):
+    if (type(row) is not dict or row.keys() != {"pid","window","bundle","name"}
+            or not all(type(row[k]) is int and 0 < row[k] < 2**32 for k in ("pid","window"))
+            or type(row["bundle"]) is not str or not re.fullmatch(r"[a-zA-Z0-9._-]{1,200}", row["bundle"])
+            or not valid_text(row["name"]) or len(row["name"]) > 80):
+        raise ValueError("invalid_window")
+    return Window(**row)
+
+
+def native_action(action, window=None, *, agent="Helium", **params):
+    data = dict(action=action, **params)
+    if window:
+        data.update(window.binding())
+    try:
+        proc = subprocess.run([HOST], input=json.dumps(data).encode(), timeout=10, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL,
+                              env={"PATH": "/usr/bin:/bin", "HOME":str(Path.home()),
+                                   "SKYDIVE_AGENT_NAME":badge(agent), "SKYDIVE_AGENT_COLOR":color(agent)})
+        reply = json.loads(proc.stdout)
+        if (not proc.returncode and isinstance(reply, dict) and type(reply.get("ok")) is bool
+                and reply.get("action") == action):
+            return reply
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        pass
+    return dict(ok=False, error="window_adapter_unavailable")
+
+
+def local_windows():
+    """Local UI only. Never expose the desktop inventory to a client or planner."""
+    result = native_action("list")
+    rows = []
+    for row in result.get("windows", []) if result.get("ok") else []:
+        try:
+            rows.append(asdict(window_info(row)))
+        except ValueError:
+            continue
+    return rows
+
+
+@dataclass(frozen=True)
+class LiveGoal:
+    goal: str
+    planner: str
+    sites: tuple
+    windows: tuple
+    browser: bool
+    documents: bool
+    limit: int
+    app: str = field(default="workspace", init=False)
+    action: str = field(default="live", init=False)
+    index = 0
+
+    def wire(self):
+        return dict(app=self.app, action=self.action, goal=self.goal, planner=self.planner,
+                    sites=list(self.sites), windows=[asdict(w) for w in self.windows],
+                    browser=self.browser, documents=self.documents, limit=self.limit)
+
+    def describe(self, label=""):
+        rows = [f"Gemini Helium XHigh · 계정 {PROFILES.index(self.planner)+1} · 최대 {self.limit}회",
+                "승인한 창의 실제 MP4 영상이 Google Gemini로 전송됩니다. 민감한 정보는 가려 주세요.",
+                self.goal]
+        rows += [f"제어할 창  ·  {w.name}   #{w.window}" for w in self.windows]
+        if self.browser:
+            rows.append("전용 브라우저  ·  로컬 연습 페이지 및 아래 주소와 같은 호스트의 링크")
+            rows.extend(self.sites)
+        if self.documents:
+            rows.append("새 텍스트와 PDF 작성 및 영상 확인, Finder에서 결과 선택 허용")
+        rows.append("모델이 창 전환, 클릭, 스크롤, 빈 칸 입력을 직접 선택합니다. 사용량이 차감될 수 있습니다.")
+        return "\n".join(rows)
+
+
+def live_goal(data):
+    from .live_browser import _safe_url
+    if (type(data) is not dict or data.keys() - {"app","action","goal","planner","sites","windows",
+                                                "browser","documents","limit"}
+            or data.get("app", "workspace") != "workspace" or data.get("action","live") != "live"
+            or not valid_text(data.get("goal")) or data.get("planner", HELIUM) not in PROFILES):
+        raise ValueError("invalid_live_goal")
+    sites, windows = data.get("sites", []), data.get("windows", [])
+    browser, documents, limit = data.get("browser", True), data.get("documents", False), data.get("limit",18)
+    if (type(sites) is not list or len(sites) > 8 or not all(_safe_url(x) and len(x)<=512 for x in sites)
+            or len(set(sites)) != len(sites) or type(windows) is not list or len(windows)>6
+            or type(browser) is not bool or type(documents) is not bool
+            or (sites and not browser) or not (browser or windows or documents)
+            or type(limit) is not int or not 3 <= limit <= 32):
+        raise ValueError("invalid_live_scope")
+    chosen = tuple(window_info(w) for w in windows)
+    if len({w.window for w in chosen}) != len(chosen):
+        raise ValueError("duplicate_window")
+    return LiveGoal(data["goal"],data.get("planner",HELIUM),tuple(sites),chosen,browser,documents,limit)

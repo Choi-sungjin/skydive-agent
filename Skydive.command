@@ -8,7 +8,7 @@ if [ ! -x .venv/bin/python ]; then
     exit 1
 fi
 if [ "$(/usr/bin/uname -s)" = Darwin ]; then
-    for item in SkydiveHost:skydive-host Dictate:dictate WindowStream:window-stream Readout:readout VideoText:video-text ArtifactHost:artifact-host StopHotkey:stop-hotkey; do
+    for item in SkydiveHost:skydive-host Dictate:dictate WindowStream:window-stream Readout:readout VideoText:video-text ArtifactHost:artifact-host StopHotkey:stop-hotkey LiveWindow:live-window LiveWindowPolicy:live-window LiveWindowPolicy:window-stream; do
         source_file="integrations/macos/${item%:*}.swift"
         binary=".build/${item#*:}"
         if [ ! -x "$binary" ] || [ "$source_file" -nt "$binary" ]; then

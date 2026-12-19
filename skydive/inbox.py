@@ -85,6 +85,13 @@ class Inbox:
             elif now >= item.deadline:
                 del self.tickets[key]
 
+    def receive(self, message):
+        # An IPC caller cannot nominate an existing private window, even with its exact ID.
+        command = message.get("command")
+        if isinstance(command, dict) and command.get("windows"):
+            return dict(ok=False, error="local_window_picker_required")
+        return self.handle(message)
+
     def handle(self, message):
         cmd = validate(message)
         with self.lock:
@@ -93,6 +100,7 @@ class Inbox:
             live = [t for t in self.tickets.values() if t.state in ("pending", "running")]
             if op == "status":
                 return dict(ok=True, armed=self.gate.snapshot() is not None, apps=list(self.apps),
+                            live_transport="video/mp4" if "workspace" in self.apps else None,
                             pending=sum(t.state == "pending" for t in live),
                             running=any(t.state == "running" for t in live))
             if op == "results":

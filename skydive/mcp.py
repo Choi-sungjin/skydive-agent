@@ -95,7 +95,7 @@ class Session:
                 return _error(ident, -32600, "Duplicate tool request ID")
             self.recent_calls.append(ident)
             try:
-                if name in ("skydive_task", "skydive_control", "skydive_video", "skydive_mission"):
+                if name in ("skydive_task", "skydive_control", "skydive_video", "skydive_mission", "skydive_live"):
                     arguments = {"agent": self.client, **arguments}
                 data = self.call(name, arguments)
                 if not isinstance(data, dict) or type(data.get("ok")) is not bool:

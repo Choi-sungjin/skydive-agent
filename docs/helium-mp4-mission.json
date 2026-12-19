@@ -1,0 +1,226 @@
+{
+  "elapsed_seconds": 282.2,
+  "ok": true,
+  "app": "workspace",
+  "action": "mission",
+  "planner": "gemini-helium-xhigh-2",
+  "pdf_pages": 1,
+  "model": "gemini-helium-xhigh",
+  "settings": {
+    "model": "gemini-helium",
+    "thought_level": "xhigh"
+  },
+  "turns": 12,
+  "routes": [
+    {
+      "source": 1,
+      "via": "address"
+    },
+    {
+      "source": 2,
+      "via": "address"
+    },
+    {
+      "source": 1,
+      "via": "address"
+    }
+  ],
+  "transport": "video/mp4",
+  "motion_evidence": [
+    {
+      "via": "video/mp4",
+      "answer": "9055"
+    }
+  ],
+  "steps": [
+    {
+      "action": "read",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "scroll",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "scroll",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "workbench",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "enter",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "verify",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "note",
+      "app": "editor",
+      "ok": true
+    },
+    {
+      "action": "read",
+      "app": "browser",
+      "ok": true
+    },
+    {
+      "action": "pdf",
+      "app": "preview",
+      "ok": true
+    },
+    {
+      "action": "reveal",
+      "app": "finder",
+      "ok": true
+    },
+    {
+      "action": "finish",
+      "app": "finder",
+      "ok": true
+    }
+  ],
+  "verified": [
+    "finder",
+    "motion",
+    "note",
+    "pdf"
+  ],
+  "video_clips": 10,
+  "video": [
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 1,
+      "last_frame": 18,
+      "mime": "video/mp4",
+      "bytes": 191075,
+      "width": 1024,
+      "height": 640,
+      "turn": 2
+    },
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 124,
+      "last_frame": 141,
+      "mime": "video/mp4",
+      "bytes": 197205,
+      "width": 1024,
+      "height": 640,
+      "turn": 3
+    },
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 1,
+      "last_frame": 18,
+      "mime": "video/mp4",
+      "bytes": 124561,
+      "width": 1024,
+      "height": 640,
+      "turn": 4
+    },
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 109,
+      "last_frame": 126,
+      "mime": "video/mp4",
+      "bytes": 216217,
+      "width": 1024,
+      "height": 640,
+      "turn": 5
+    },
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 1,
+      "last_frame": 18,
+      "mime": "video/mp4",
+      "bytes": 79192,
+      "width": 1024,
+      "height": 640,
+      "turn": 6
+    },
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 165,
+      "last_frame": 182,
+      "mime": "video/mp4",
+      "bytes": 86346,
+      "width": 1024,
+      "height": 640,
+      "turn": 7
+    },
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 324,
+      "last_frame": 341,
+      "mime": "video/mp4",
+      "bytes": 70397,
+      "width": 1024,
+      "height": 640,
+      "turn": 8
+    },
+    {
+      "app": "editor",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 1,
+      "last_frame": 18,
+      "mime": "video/mp4",
+      "bytes": 133913,
+      "width": 1024,
+      "height": 640,
+      "turn": 9
+    },
+    {
+      "app": "browser",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 1,
+      "last_frame": 18,
+      "mime": "video/mp4",
+      "bytes": 188584,
+      "width": 1024,
+      "height": 640,
+      "turn": 10
+    },
+    {
+      "app": "preview",
+      "frames": 18,
+      "fps": 6,
+      "first_frame": 1,
+      "last_frame": 18,
+      "mime": "video/mp4",
+      "bytes": 171023,
+      "width": 1024,
+      "height": 640,
+      "turn": 11
+    }
+  ]
+}

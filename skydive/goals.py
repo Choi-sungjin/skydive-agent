@@ -43,8 +43,10 @@ class Mission:
         rows.extend("열어 볼 주소  ·  " + url for url in self.sources)
         if self.required:
             rows.append("필수 문구  ·  " + ", ".join(self.required))
-        rows.append("작업 전용 창 영상은 기기에서 처리합니다. 목표, 공개 페이지 내용, 영상 분석 결과와 생성 문서가 "
-                    "선택한 모델에 전달됩니다. 모델 사용량이 차감될 수 있습니다.")
+        media = ("작업 전용 창의 실제 MP4 영상을 Google Gemini에 전송합니다."
+                 if self.planner.startswith("gemini-helium") else "작업 전용 창 영상은 기기에서 처리합니다.")
+        rows.append(media + " 목표, 공개 페이지 내용, 관찰 결과와 생성 문서가 선택한 모델에 전달됩니다. "
+                    "모델 사용량이 차감될 수 있습니다.")
         return "\n".join(rows)
 
 

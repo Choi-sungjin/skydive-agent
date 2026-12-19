@@ -56,6 +56,9 @@ class Plan:
 
 def plan(data):
     if type(data) is dict and data.get("app") == "workspace":
+        if data.get("action") == "live":
+            from .live_scope import live_goal
+            return live_goal(data)
         from .goals import mission
         if data.get("action") != "mission":
             raise ValueError("not a mission")

@@ -1,6 +1,7 @@
 """Short overlapping clips from a single ScreenCaptureKit stream. No image files."""
 from collections import deque
 import json
+import os
 from pathlib import Path
 import subprocess
 from threading import Condition, Event, Lock, Thread
@@ -13,11 +14,12 @@ _model = None
 _inference = Lock()
 
 
-def availability():
+def availability(*, hd=False):
     if not STREAM.is_file():
         return dict(ok=False, error="build_native_first")
     try:
-        p = subprocess.run([STREAM, "--status"], capture_output=True, timeout=5)
+        p = subprocess.run([STREAM, "--status"], capture_output=True, timeout=5,
+                           env=dict(os.environ, SKYDIVE_LIVE_HD=str(int(hd))))
         return json.loads(p.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return dict(ok=False, error="stream_unavailable")
@@ -26,9 +28,15 @@ def availability():
 class WindowVideo:
     """One producer with a bounded three-second history, even if inference lags."""
 
-    def __init__(self, app, *, browser_pid=None, document=None):
+    def __init__(self, app, *, browser_pid=None, document=None, hd=False, window=None):
         self.app = app
-        if app == "browser":
+        self.hd = hd
+        self.width, self.height, self.fps = (1024, 640, 6) if hd else (W, H, FPS)
+        self.frames = self.fps * 3
+        self.size = self.width * self.height * 4
+        if window is not None:
+            self.selector = ["--watch-window", str(window.pid), window.bundle, str(window.window)]
+        elif app == "browser":
             if type(browser_pid) is not int or browser_pid < 2:
                 raise ValueError("missing_owned_browser")
             self.selector = ["--watch-browser", str(browser_pid)]
@@ -36,7 +44,7 @@ class WindowVideo:
             self.selector = ["--watch-document", app, document]
         else:
             self.selector = ["--watch", app]
-        self.samples = deque(maxlen=FRAMES)
+        self.samples = deque(maxlen=self.frames)
         self.changed = Condition()
         self.done = Event()
         self.count = 0
@@ -45,12 +53,15 @@ class WindowVideo:
         self.reader = None
 
     def start(self, cancelled):
-        info = availability()
+        info = availability(hd=self.hd)
         if not info.get("ok") or not info.get("permission"):
             raise RuntimeError(info.get("error") or "screen_permission_required")
-        if (info["width"], info["height"], info["fps"], info["format"]) != (W, H, FPS, "BGRA"):
+        if (info["width"], info["height"], info["fps"], info["format"]) != (self.width, self.height, self.fps, "BGRA"):
             raise RuntimeError("stream_format_changed")
+        if cancelled.is_set():
+            raise RuntimeError("cancelled")
         self.proc = subprocess.Popen([STREAM, *self.selector], stdout=subprocess.PIPE,
+                                     env=dict(os.environ, SKYDIVE_LIVE_HD=str(int(self.hd))),
                                      stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
         self.reader = Thread(target=self._read, daemon=True)
         self.reader.start()
@@ -67,8 +78,8 @@ class WindowVideo:
     def _read(self):
         try:
             while not self.done.is_set():
-                packet = self.proc.stdout.read(W * H * 4)
-                if len(packet) != W * H * 4:
+                packet = self.proc.stdout.read(self.size)
+                if len(packet) != self.size:
                     self.error = "window_stream_ended"
                     if not self.done.is_set():
                         try:
@@ -89,11 +100,10 @@ class WindowVideo:
                 self.changed.notify_all()
 
     def clip(self, after, cancelled):
-        import numpy as np
         deadline = monotonic() + 12
         with self.changed:
             while not self.done.is_set() and not cancelled.is_set():
-                if len(self.samples) == FRAMES and self.count >= after + FRAMES // 2:
+                if len(self.samples) == self.frames and self.count >= after + self.frames // 2:
                     raw, count = tuple(self.samples), self.count
                     break
                 if monotonic() >= deadline:
@@ -101,7 +111,10 @@ class WindowVideo:
                 self.changed.wait(timeout=.2)
             else:
                 raise RuntimeError(self.error or "cancelled")
-        bgra = np.frombuffer(b"".join(raw), dtype=np.uint8).reshape(FRAMES, H, W, 4)
+        if self.hd:
+            return b"".join(raw), count
+        import numpy as np
+        bgra = np.frombuffer(b"".join(raw), dtype=np.uint8).reshape(self.frames, self.height, self.width, 4)
         return bgra[:, :, :, 2::-1].copy(), count
 
     def close(self):
