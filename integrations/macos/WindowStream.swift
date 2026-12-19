@@ -1,0 +1,226 @@
+// One native application window, never a display. No disk, network or audio output.
+import Foundation
+
+private let width = 384, height = 256, fps = 4
+private let probe = Array(CommandLine.arguments.dropFirst()) == ["--status"]
+
+private func report(_ error: String? = nil) -> Never {
+    var value: [String: Any] = ["ok": error == nil]
+    if let error { value["error"] = error }
+    if probe {
+        value["permission"] = error == nil
+        value["width"] = width
+        value["height"] = height
+        value["fps"] = fps
+        value["format"] = "BGRA"
+    }
+    var data = try! JSONSerialization.data(withJSONObject: value)
+    data.append(10)
+    (probe ? FileHandle.standardOutput : FileHandle.standardError).write(data)
+    exit(probe || error == nil ? 0 : 1)
+}
+
+#if os(macOS)
+import AppKit
+import ApplicationServices
+import ScreenCaptureKit
+
+// SCStreamConfiguration borrows this color for the lifetime of the stream.
+private let background = CGColor(gray: 0, alpha: 1)
+
+private let apps = [
+    "calculator": ("/System/Applications/Calculator.app", "com.apple.calculator"),
+    "editor": ("/System/Applications/TextEdit.app", "com.apple.TextEdit"),
+    "finder": ("/System/Library/CoreServices/Finder.app", "com.apple.finder"),
+    "safari": ("/Applications/Safari.app", "com.apple.Safari"),
+    "chrome": ("/Applications/Google Chrome.app", "com.google.Chrome"),
+    "vscode": ("/Applications/Visual Studio Code.app", "com.microsoft.VSCode"),
+    "freecad": ("/Applications/FreeCAD.app", "org.freecad.FreeCAD"),
+    "bambu": ("/Applications/BambuStudio.app", "com.bambulab.bambu-studio"),
+    "preview": ("/System/Applications/Preview.app", "com.apple.Preview"),
+    "notes": ("/System/Applications/Notes.app", "com.apple.Notes"),
+    "pages": ("/Applications/Pages.app", "com.apple.iWork.Pages"),
+    "keynote": ("/Applications/Keynote.app", "com.apple.iWork.Keynote"),
+    "numbers": ("/Applications/Numbers.app", "com.apple.iWork.Numbers")
+]
+
+private struct Block: Error {
+    let name: String
+    init(_ name: String) { self.name = name }
+}
+
+private func mainBounds(_ pid: pid_t) -> CGRect? {
+    guard AXIsProcessTrusted() else { return nil }
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 0.3)
+    var raw: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &raw) == .success,
+          let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+    let window = raw as! AXUIElement
+    AXUIElementSetMessagingTimeout(window, 0.3)
+    var position: CFTypeRef?, size: CFTypeRef?
+    var origin = CGPoint.zero, dimensions = CGSize.zero
+    guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &position) == .success,
+          let position, CFGetTypeID(position) == AXValueGetTypeID(),
+          AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+          AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &size) == .success,
+          let size, CFGetTypeID(size) == AXValueGetTypeID(),
+          AXValueGetValue(size as! AXValue, .cgSize, &dimensions) else { return nil }
+    return CGRect(origin: origin, size: dimensions)
+}
+
+private func target(_ alias: String) async throws -> SCWindow {
+    guard let (path, id) = apps[alias] else { throw Block("unsupported_app") }
+    let matches = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+        .filter { !$0.isTerminated }
+    guard let app = matches.first else { throw Block("not_running") }
+    guard matches.count == 1, app.processIdentifier > 0, app.bundleURL?.path == path,
+          Bundle(path: path)?.bundleIdentifier == id else { throw Block("process_invalid") }
+    let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+    let windows = content.windows.filter {
+        $0.owningApplication?.processID == app.processIdentifier &&
+        $0.owningApplication?.bundleIdentifier == id && $0.isOnScreen &&
+        $0.windowLayer == 0 && !$0.frame.isEmpty
+    }
+    guard !app.isHidden, !app.isTerminated, !windows.isEmpty else { throw Block("window_unavailable") }
+    // With multiple visible windows, require an unambiguous AX main window.
+    let selected: [SCWindow]
+    if windows.count > 1, let bounds = mainBounds(app.processIdentifier) {
+        selected = windows.filter { $0.frame.integral == bounds.integral }
+    } else {
+        selected = windows
+    }
+    guard selected.count == 1 else { throw Block("ambiguous_window") }
+    return selected[0]
+}
+
+private func stillVisible(_ window: SCWindow) -> Bool {
+    guard let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.windowID)
+            as? [[String: Any]], let current = info.first,
+          let pid = window.owningApplication?.processID else { return false }
+    return current[kCGWindowOwnerPID as String] as? pid_t == pid &&
+        current[kCGWindowIsOnscreen as String] as? Bool == true
+}
+
+// Only the latest packed frame is retained. The producer replaces it without
+// queuing data for a slow consumer. A static window emits idle samples.
+private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
+    private let lock = NSLock()
+    private var latest: Data?
+    private var stopped = false
+
+    private func stop() {
+        lock.lock()
+        stopped = true
+        latest = nil
+        lock.unlock()
+    }
+
+    func read() throws -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        if stopped { throw Block("stream_stopped") }
+        return latest
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) { stop() }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sample.isValid,
+              let info = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
+                as? [[SCStreamFrameInfo: Any]],
+              let raw = info.first?[.status] as? Int, let status = SCFrameStatus(rawValue: raw) else { return }
+        switch status {
+        case .idle: return
+        case .started, .complete: break
+        default: stop(); return
+        }
+        guard let buffer = sample.imageBuffer,
+              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferGetWidth(buffer) == width, CVPixelBufferGetHeight(buffer) == height,
+              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        let row = width * 4
+        guard let base = CVPixelBufferGetBaseAddress(buffer), stride >= row else { return }
+        var bytes = Data(count: row * height)
+        bytes.withUnsafeMutableBytes { output in
+            for y in 0..<height {
+                output.baseAddress!.advanced(by: y * row)
+                    .copyMemory(from: base.advanced(by: y * stride), byteCount: row)
+            }
+        }
+        lock.lock()
+        if !stopped { latest = bytes }
+        lock.unlock()
+    }
+}
+
+private func watch(_ alias: String) async throws {
+    // Refuse accidental terminal display, files or network sockets.
+    var info = stat()
+    guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFIFO
+    else { throw Block("pipe_required") }
+    let selected = try await target(alias)
+    let filter = SCContentFilter(desktopIndependentWindow: selected)
+    let config = SCStreamConfiguration()
+    config.width = width
+    config.height = height
+    config.pixelFormat = kCVPixelFormatType_32BGRA
+    config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+    config.queueDepth = 3
+    config.scalesToFit = true
+    config.showsCursor = false
+    config.backgroundColor = background
+    if #available(macOS 13, *) { config.capturesAudio = false }
+    if #available(macOS 14, *) {
+        config.preservesAspectRatio = true
+        config.ignoreShadowsSingleWindow = true
+        config.shouldBeOpaque = true
+    }
+    if #available(macOS 14.2, *) { config.includeChildWindows = false }
+    if #available(macOS 15, *) { config.captureMicrophone = false }
+
+    let frames = Frames()
+    let stream = SCStream(filter: filter, configuration: config, delegate: frames)
+    try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "skydive.window"))
+    try await stream.startCapture()
+    do {
+        var tick = DispatchTime.now().uptimeNanoseconds
+        let deadline = tick + 4_000_000_000
+        let step = UInt64(1_000_000_000 / fps)
+        while true {
+            guard stillVisible(selected) else { throw Block("window_unavailable") }
+            if let frame = try frames.read() {
+                // Hold the latest complete frame at 4 fps when the window is idle.
+                try FileHandle.standardOutput.write(contentsOf: frame)
+            } else if tick >= deadline {
+                throw Block("no_video")
+            }
+            let now = DispatchTime.now().uptimeNanoseconds
+            repeat { tick += step } while tick <= now
+            try await Task.sleep(nanoseconds: tick - now)
+        }
+    } catch {
+        try? await stream.stopCapture()
+        throw error
+    }
+}
+
+if probe { report(CGPreflightScreenCaptureAccess() ? nil : "screen_recording_permission_required") }
+guard CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--watch" else { report("invalid_input") }
+guard CGPreflightScreenCaptureAccess() else { report("screen_recording_permission_required") }
+// Establish the window-server connection on the main thread before SCStream
+// dispatches work to a background queue. No windows, dock icon or activation.
+NSApplication.shared.setActivationPolicy(.prohibited)
+signal(SIGPIPE, SIG_IGN)
+do {
+    try await watch(CommandLine.arguments[2])
+} catch let blocked as Block {
+    report(blocked.name)
+} catch {
+    report("capture_failed")
+}
+#else
+report("macos_required")
+#endif

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+ulimit -c 0 2>/dev/null || true
+cd -P -- "$(dirname -- "$0")"
+exec python3 -E -s -B -m skydive.agent "$@"

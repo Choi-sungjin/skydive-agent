@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.sqlite*
+*.log
+test-results/
+
+/target/
+/.atlas-map/
+/.venv/
+/.build/

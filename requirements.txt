@@ -1,0 +1,2 @@
+PyGObject==3.58.2
+playwright==1.66.1

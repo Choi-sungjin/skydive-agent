@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd -P -- "$(dirname -- "$0")"
+test "$(/usr/bin/uname -s)" = Darwin || { echo 'macOS only' >&2; exit 1; }
+mkdir -p .build
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/SkydiveHost.swift -o .build/skydive-host
+printf '%s' '{"app":"calculator","action":"status"}' | .build/skydive-host
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/Dictate.swift \
+    -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist \
+    -Xlinker integrations/macos/Dictate-Info.plist -o .build/dictate
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/WindowStream.swift -o .build/window-stream
+/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/Readout.swift -o .build/readout

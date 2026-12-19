@@ -1,0 +1,173 @@
+"""Short overlapping clips from a single ScreenCaptureKit stream. No image files."""
+from collections import deque
+import json
+from pathlib import Path
+import subprocess
+from threading import Condition, Event, Lock, Thread
+from time import monotonic
+
+STREAM = Path(__file__).resolve().parents[1] / ".build/window-stream"
+W, H, FPS, FRAMES = 384, 256, 4, 12
+PROMPT = "Describe what changed from the beginning to the end of this video in one short sentence."
+_model = None
+_inference = Lock()
+
+
+def availability():
+    if not STREAM.is_file():
+        return dict(ok=False, error="build_native_first")
+    try:
+        p = subprocess.run([STREAM, "--status"], capture_output=True, timeout=5)
+        return json.loads(p.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return dict(ok=False, error="stream_unavailable")
+
+
+class WindowVideo:
+    """One producer with a bounded three-second history, even if inference lags."""
+
+    def __init__(self, app):
+        self.app = app
+        self.samples = deque(maxlen=FRAMES)
+        self.changed = Condition()
+        self.done = Event()
+        self.count = 0
+        self.error = None
+        self.proc = None
+        self.reader = None
+
+    def start(self, cancelled):
+        info = availability()
+        if not info.get("ok") or not info.get("permission"):
+            raise RuntimeError(info.get("error") or "screen_permission_required")
+        if (info["width"], info["height"], info["fps"], info["format"]) != (W, H, FPS, "BGRA"):
+            raise RuntimeError("stream_format_changed")
+        self.proc = subprocess.Popen([STREAM, "--watch", self.app], stdout=subprocess.PIPE,
+                                     stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.reader = Thread(target=self._read, daemon=True)
+        self.reader.start()
+        Thread(target=self._cancel, args=(cancelled,), daemon=True).start()
+
+    def _cancel(self, cancelled):
+        # Capture must stop promptly even while a model is busy generating text.
+        while not self.done.wait(.08):
+            if cancelled.is_set():
+                if self.proc.poll() is None:
+                    self.proc.terminate()
+                return
+
+    def _read(self):
+        try:
+            while not self.done.is_set():
+                packet = self.proc.stdout.read(W * H * 4)
+                if len(packet) != W * H * 4:
+                    self.error = "window_stream_ended"
+                    if not self.done.is_set():
+                        try:
+                            self.error = json.loads(self.proc.stderr.read(1024))["error"]
+                        except (ValueError, KeyError):
+                            pass
+                    return
+                with self.changed:
+                    if not self.done.is_set():
+                        self.samples.append(packet)
+                        self.count += 1
+                        self.changed.notify_all()
+        except OSError:
+            self.error = "window_stream_failed"
+        finally:
+            self.done.set()
+            with self.changed:
+                self.changed.notify_all()
+
+    def clip(self, after, cancelled):
+        import numpy as np
+        deadline = monotonic() + 12
+        with self.changed:
+            while not self.done.is_set() and not cancelled.is_set():
+                if len(self.samples) == FRAMES and self.count >= after + FRAMES // 2:
+                    raw, count = tuple(self.samples), self.count
+                    break
+                if monotonic() >= deadline:
+                    raise RuntimeError("video_timeout")
+                self.changed.wait(timeout=.2)
+            else:
+                raise RuntimeError(self.error or "cancelled")
+        bgra = np.frombuffer(b"".join(raw), dtype=np.uint8).reshape(FRAMES, H, W, 4)
+        return bgra[:, :, :, 2::-1].copy(), count
+
+    def close(self):
+        self.done.set()
+        if self.proc and not self.proc.stdout.closed:
+            if self.proc.poll() is None:
+                self.proc.terminate()
+                try:
+                    self.proc.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    self.proc.wait()
+            self.reader.join(timeout=1)
+            self.proc.stdout.close()
+            self.proc.stderr.close()
+        with self.changed:
+            self.samples.clear()
+            self.changed.notify_all()
+
+
+def describe(frames, question=PROMPT):
+    global _model
+    with _inference:
+        if _model is None:
+            from .video_model import VideoModel
+            _model = VideoModel()
+        return _model.describe(frames, float(FPS), question or PROMPT)
+
+
+def observe(app, question, cancelled, publish=None):
+    """When publish is set, keep a live local subscription until explicitly stopped."""
+    stream = WindowVideo(app)
+    count = 0
+    try:
+        stream.start(cancelled)
+        while not cancelled.is_set():
+            frames, count = stream.clip(count, cancelled)
+            if publish is None:
+                stream.close()
+            changes = numeric_changes(frames) if app == "calculator" else []
+            if cancelled.is_set():
+                break
+            answer = describe(frames, question)
+            del frames
+            if cancelled.is_set():
+                break
+            result = dict(ok=True, app=app, action="video", description=answer,
+                          fps=FPS, frames=FRAMES, through_frame=count)
+            if changes:
+                result["readout"] = changes
+            if publish is None:
+                return result
+            publish(result)
+    except RuntimeError as exc:
+        code = str(exc)
+        if code.isascii() and code.replace("_", "").isalpha() and len(code) < 60:
+            return dict(ok=False, error=code)
+        return dict(ok=False, error="video_inference_failed")
+    except (ImportError, OSError):
+        return dict(ok=False, error="video_setup_required")
+    except Exception:
+        return dict(ok=False, error="video_unavailable")
+    finally:
+        stream.close()
+    return dict(ok=False, error="cancelled")
+
+
+def numeric_changes(frames):
+    helper = STREAM.with_name("readout")
+    if not helper.is_file():
+        return []
+    try:
+        result = subprocess.run([helper], input=frames.tobytes(), stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=5)
+        return json.loads(result.stdout).get("changes", [])
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
