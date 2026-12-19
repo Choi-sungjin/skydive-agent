@@ -1,8 +1,8 @@
 """Immutable, reviewable bounds for a multi-application job."""
 from dataclasses import dataclass, field
 import re
-from .commands import valid_text
-from .drivers import AGENTS
+from .commands import valid_text, valid_prose
+from .drivers import AGENTS, DIRECT
 
 PLANNERS = tuple(key for key in AGENTS if key != "local")
 LIMIT = 16
@@ -18,6 +18,7 @@ class Mission:
     outputs: tuple
     motion_test: bool
     required: tuple
+    context: str = ""
     app: str = field(default=APP, init=False)
     action: str = field(default=ACTION, init=False)
     index = 0
@@ -30,12 +31,14 @@ class Mission:
     def wire(self):
         return dict(app=self.app, action=self.action, goal=self.goal, planner=self.planner,
                     sources=list(self.sources), outputs=list(self.outputs), motion_test=self.motion_test,
-                    required=list(self.required))
+                    required=list(self.required), context=self.context)
 
     def describe(self, label=""):
         targets = {"note": "텍스트 편집기", "pdf": "미리보기 PDF", "finder": "Finder에서 선택"}
         rows = [f"{AGENTS[self.planner]}   ·   자율 작업   ·   최대 {LIMIT}회 결정", self.goal,
                 "새 파일  ·  " + ", ".join(targets[k] for k in self.outputs)]
+        if self.context:
+            rows.append("참고할 맥락\n" + self.context)
         if self.one_page:
             rows.append("PDF 1쪽 제한 · 내보내기 전에 분량 확인")
         if self.motion_test:
@@ -44,7 +47,7 @@ class Mission:
         if self.required:
             rows.append("필수 문구  ·  " + ", ".join(self.required))
         media = ("작업 전용 창의 실제 MP4 영상을 Google Gemini에 전송합니다."
-                 if self.planner.startswith("gemini-helium") else "작업 전용 창 영상은 기기에서 처리합니다.")
+                 if self.planner in DIRECT else "작업 전용 창 영상은 기기에서 처리합니다.")
         rows.append(media + " 목표, 공개 페이지 내용, 관찰 결과와 생성 문서가 선택한 모델에 전달됩니다. "
                     "모델 사용량이 차감될 수 있습니다.")
         return "\n".join(rows)
@@ -53,9 +56,10 @@ class Mission:
 def mission(data):
     from .browser import public_url
     if (type(data) is not dict or data.keys() - {"app", "action", "goal", "planner", "sources", "outputs",
-                                                "motion_test", "required"}
+                                                "motion_test", "required","context"}
             or data.get("app", APP) != APP or data.get("action", ACTION) != ACTION
-            or not valid_text(data.get("goal")) or data.get("planner") not in PLANNERS):
+            or (data.get("context","") != "" and not valid_prose(data["context"],2000))
+            or not valid_prose(data.get("goal")) or data.get("planner") not in PLANNERS):
         raise ValueError("invalid mission")
     urls = data.get("sources", [])
     outputs = data.get("outputs", ["note", "pdf", "finder"])
@@ -68,4 +72,4 @@ def mission(data):
             or type(words) is not list or len(words) > 6 or not all(valid_text(w) and len(w) <= 80 for w in words)
             or type(motion) is not bool):
         raise ValueError("invalid scope")
-    return Mission(data["goal"], data["planner"], tuple(urls), tuple(outputs), motion, tuple(words))
+    return Mission(data["goal"], data["planner"], tuple(urls), tuple(outputs), motion, tuple(words),data.get("context",""))

@@ -116,6 +116,57 @@ class BrowserLiveTests(TestCase):
         self.assertFalse(self.perform("close")["running"])
         self.assertFalse(self.perform("inspect")["ok"])
 
+    def test_move_text_preserves_draft_and_verified_layout_across_refresh(self):
+        text = "오후 회의 <b>공지</b>"
+        start = self.perform("open")
+        self.assertEqual(self.perform("move_text", "right")["error"], "confirm_text_first")
+        typed = self.perform("type", text, 1, start["snapshot"])
+        draft = self.perform("refresh")
+        page = self.browser._page
+        self.assertTrue(draft["refreshed"] and draft["verified"])
+        self.assertNotEqual(typed["snapshot"], draft["snapshot"])
+        self.assertEqual(page.locator("#note").input_value(), text)
+        self.assertFalse(draft["placement"]["confirmed"])
+        self.assertFalse(self.perform("press", index=1, snapshot=typed["snapshot"])["ok"])
+        self.perform("press", index=1, snapshot=draft["snapshot"])
+        phrase = page.locator("#phrase")
+        self.assertEqual(phrase.text_content(), text)
+        self.assertEqual(phrase.locator("b").count(), 0)
+        left = phrase.bounding_box()
+        self.assertEqual(self.perform("move_text", "top")["error"], "invalid_direction")
+        self.assertTrue(self.perform("move_text", "center")["verified"])
+        center = phrase.bounding_box()
+        self.perform("move_text", "right")
+        right = phrase.bounding_box()
+        self.assertLess(left["x"], center["x"])
+        self.assertLess(center["x"], right["x"])
+        moved = self.perform("move_text", "up")
+        self.assertLess(phrase.bounding_box()["y"], right["y"])
+        refreshed = self.perform("refresh")
+        self.assertEqual(refreshed["placement"], moved["placement"])
+        self.assertEqual(phrase.text_content(), text)
+        self.assertNotIn(text, json.dumps(refreshed, ensure_ascii=False))
+        self.assertEqual(page.evaluate("performance.getEntriesByType('navigation')[0].type"), "reload")
+        self.perform("press", index=2, snapshot=refreshed["snapshot"])
+        reset = self.perform("refresh")
+        self.assertFalse(reset["placement"]["has_text"])
+        self.assertEqual(page.locator("#note").input_value(), "")
+        self.assertEqual(phrase.text_content(), "")
+
+    def test_public_refresh_gets_only_the_current_page_and_blocks_dirty_fields(self):
+        url = "https://example.org/report"
+        with patch("skydive.browser._fetch", side_effect=[
+                b"<title>Old</title>", b'<title>New</title><input aria-label="query">']) as fetch:
+            self.assertTrue(self.perform("open", url)["ok"])
+            self.assertFalse(self.perform("refresh", "https://example.org/elsewhere")["ok"])
+            self.assertEqual(self.perform("move_text", "up")["error"], "local_page_required")
+            current = self.perform("refresh")
+            self.assertEqual(current["title"], "New")
+            self.assertTrue(self.perform("type", "sample", 1, current["snapshot"])["ok"])
+            self.assertEqual(self.perform("refresh")["error"], "unsaved_input")
+            self.assertEqual(self.browser._page.locator("input").input_value(), "sample")
+            self.assertEqual([c.args for c in fetch.call_args_list], [(url,), (url,)])
+
     def test_isolated_visual_exercises_allow_reset_without_publishing_target(self):
         # Only a live video observer can provide a correct answer. Exercise
         # failure and retry with a nonnumeric string. Never inspect the canvas.

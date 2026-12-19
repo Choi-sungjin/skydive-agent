@@ -113,6 +113,38 @@ class InteractiveTests(TestCase):
             self.assertFalse(self.act("press", index=1, snapshot=view["snapshot"])["ok"])
             self.assertEqual(self.live._page.title(), "Demo")
 
+    def test_refresh_retains_local_text_and_button_position_without_echoing_it(self):
+        start = self.act("open")
+        draft = self.act("type", "테스트 문구", index=1, snapshot=start["snapshot"])
+        self.assertTrue(draft["ok"])
+        reloaded = self.act("refresh")
+        self.assertFalse(reloaded["placement"]["confirmed"])
+        checked = self.act("press", index=1, snapshot=reloaded["snapshot"])
+        right = next(row for row in checked["elements"] if row["label"] == "오른쪽")
+        moved = self.act("click", x=right["x"], y=right["y"], snapshot=checked["snapshot"])
+        self.assertEqual(moved["placement"]["horizontal"], "right")
+        self.assertEqual(self.act("move_text", "down")["placement"]["vertical"], "bottom")
+        reloaded = self.act("refresh")
+        self.assertTrue(reloaded["verified"])
+        self.assertEqual(reloaded["placement"]["horizontal"], "right")
+        self.assertEqual(reloaded["placement"]["vertical"], "bottom")
+        self.assertEqual(self.live._page.locator("#phrase").text_content(), "테스트 문구")
+        self.assertNotIn("테스트 문구", json.dumps(reloaded, ensure_ascii=False))
+
+    def test_public_refresh_denies_unsaved_input_and_script_rewritten_destination(self):
+        with patch("skydive.live_browser._fetch", return_value=b'<input aria-label="query">') as fetch:
+            self.assertTrue(self.act("open", FIXTURE)["ok"])
+            self.assertTrue(self.act("refresh")["refreshed"])
+            page = self.live._page
+            page.locator("input").fill("draft")
+            self.assertEqual(self.act("refresh")["error"], "unsaved_input")
+            self.assertEqual(page.locator("input").input_value(), "draft")
+            page.locator("input").clear()
+            page.evaluate("history.replaceState(null, '', '/other')")
+            self.act("inspect")
+            self.assertEqual(self.act("refresh")["error"], "refresh_not_permitted")
+            self.assertEqual([c.args for c in fetch.call_args_list], [(FIXTURE,), (FIXTURE,)])
+
     def test_dynamic_link_can_only_be_followed_on_the_approved_site(self):
         body = b"""<title>Start</title>
           <button onclick="document.getElementById('next').hidden=false">Details</button>

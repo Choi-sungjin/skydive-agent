@@ -6,11 +6,13 @@ import re
 import subprocess
 
 from .acp import HELIUM
-from .commands import valid_text
+from .commands import valid_prose, valid_text
+from .drivers import AGENTS, DIRECT
 from .identity import badge, color
 
 HOST = Path(__file__).resolve().parents[1] / ".build/live-window"
-PROFILES = (HELIUM, HELIUM + "-2")
+PROFILES = DIRECT
+LIVE_PLANNERS = (*PROFILES, *(n for n in AGENTS if n != "local" and n not in PROFILES))
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class LiveGoal:
     browser: bool
     documents: bool
     limit: int
+    context: str = ""
     app: str = field(default="workspace", init=False)
     action: str = field(default="live", init=False)
     index = 0
@@ -79,18 +82,21 @@ class LiveGoal:
     def wire(self):
         return dict(app=self.app, action=self.action, goal=self.goal, planner=self.planner,
                     sites=list(self.sites), windows=[asdict(w) for w in self.windows],
-                    browser=self.browser, documents=self.documents, limit=self.limit)
+                    browser=self.browser, documents=self.documents, limit=self.limit, context=self.context)
 
     def describe(self, label=""):
-        rows = [f"Gemini Helium XHigh · 계정 {PROFILES.index(self.planner)+1} · 최대 {self.limit}회",
-                "승인한 창의 실제 MP4 영상이 Google Gemini로 전송됩니다. 민감한 정보는 가려 주세요.",
+        rows = [f"{AGENTS[self.planner]} · 최대 {self.limit}회",
+                ("승인한 창의 실제 MP4 영상이 Google Gemini로 전송됩니다. 민감한 정보는 가려 주세요."
+                 if self.planner in DIRECT else "선택한 모델에 창 이름과 조작 가능한 항목의 이름·위치·상태를 전달합니다."),
                 self.goal]
+        if self.context:
+            rows.append("참고할 맥락\n" + self.context)
         rows += [f"제어할 창  ·  {w.name}   #{w.window}" for w in self.windows]
         if self.browser:
             rows.append("전용 브라우저  ·  로컬 연습 페이지 및 아래 주소와 같은 호스트의 링크")
             rows.extend(self.sites)
         if self.documents:
-            rows.append("새 텍스트와 PDF 작성 및 영상 확인, Finder에서 결과 선택 허용")
+            rows.append("새 텍스트·PDF 작성 및 결과 확인, Finder에서 선택 허용")
         rows.append("모델이 창 전환, 클릭, 스크롤, 빈 칸 입력을 직접 선택합니다. 사용량이 차감될 수 있습니다.")
         return "\n".join(rows)
 
@@ -98,9 +104,10 @@ class LiveGoal:
 def live_goal(data):
     from .live_browser import _safe_url
     if (type(data) is not dict or data.keys() - {"app","action","goal","planner","sites","windows",
-                                                "browser","documents","limit"}
+                                                "browser","documents","limit","context"}
             or data.get("app", "workspace") != "workspace" or data.get("action","live") != "live"
-            or not valid_text(data.get("goal")) or data.get("planner", HELIUM) not in PROFILES):
+            or not valid_prose(data.get("goal")) or data.get("planner", HELIUM) not in LIVE_PLANNERS
+            or (data.get("context", "") != "" and not valid_prose(data["context"], 2000))):
         raise ValueError("invalid_live_goal")
     sites, windows = data.get("sites", []), data.get("windows", [])
     browser, documents, limit = data.get("browser", True), data.get("documents", False), data.get("limit",18)
@@ -113,4 +120,4 @@ def live_goal(data):
     chosen = tuple(window_info(w) for w in windows)
     if len({w.window for w in chosen}) != len(chosen):
         raise ValueError("duplicate_window")
-    return LiveGoal(data["goal"],data.get("planner",HELIUM),tuple(sites),chosen,browser,documents,limit)
+    return LiveGoal(data["goal"],data.get("planner",HELIUM),tuple(sites),chosen,browser,documents,limit,data.get("context",""))

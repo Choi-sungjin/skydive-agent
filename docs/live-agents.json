@@ -1,0 +1,268 @@
+{
+  "test": "Korean contextual text → place → refresh → verify in a new dedicated browser",
+  "verification": "Checked the rendered text and the geometry of the confirmed phrase after the actual reload. No agent or provider messages, identifiers or media are included.",
+  "browser": [
+    {
+      "profile": "codex",
+      "model": "gpt-6.3-astra",
+      "verified": true,
+      "transport": "controls",
+      "seconds": 49.5,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "refresh",
+        "finish"
+      ],
+      "direction": "right",
+      "video_clips": 0
+    },
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "verified": true,
+      "transport": "controls",
+      "seconds": 25.1,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "refresh",
+        "finish"
+      ],
+      "direction": "right",
+      "video_clips": 0
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "verified": true,
+      "transport": "controls",
+      "seconds": 22.6,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "click",
+        "refresh",
+        "finish"
+      ],
+      "direction": "center",
+      "video_clips": 0
+    },
+    {
+      "profile": "gemini-first",
+      "model": "gemini-4-neon-high",
+      "verified": true,
+      "transport": "video/mp4",
+      "seconds": 131.4,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "refresh",
+        "finish"
+      ],
+      "direction": "right",
+      "video_clips": 5
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "verified": true,
+      "transport": "video/mp4",
+      "seconds": 125.2,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "refresh",
+        "finish"
+      ],
+      "direction": "right",
+      "video_clips": 5
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "model": "gemini-helium-xhigh",
+      "verified": true,
+      "transport": "video/mp4",
+      "seconds": 134,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "refresh",
+        "finish"
+      ],
+      "direction": "right",
+      "video_clips": 5
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "model": "gemini-helium-xhigh",
+      "verified": true,
+      "transport": "video/mp4",
+      "seconds": 106.2,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "refresh",
+        "finish"
+      ],
+      "direction": "right",
+      "video_clips": 5
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "verified": true,
+      "transport": "controls",
+      "seconds": 81.9,
+      "turns": 6,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "refresh",
+        "finish"
+      ],
+      "direction": "center",
+      "video_clips": 0
+    },
+    {
+      "profile": "ollama",
+      "model": "qwen2.5:1.5b",
+      "verified": true,
+      "transport": "controls",
+      "seconds": 13.4,
+      "turns": 8,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "observe",
+        "refresh",
+        "observe",
+        "finish"
+      ],
+      "direction": "center",
+      "video_clips": 0
+    },
+    {
+      "profile": "ollama",
+      "model": "qwen2.5:1.5b",
+      "verified": true,
+      "transport": "controls",
+      "seconds": 10.8,
+      "turns": 8,
+      "actions": [
+        "open",
+        "type",
+        "click",
+        "move_text",
+        "observe",
+        "refresh",
+        "observe",
+        "finish"
+      ],
+      "direction": "right",
+      "video_clips": 0
+    }
+  ],
+  "blind_video": [
+    {
+      "profile": "gemini-first",
+      "model": "gemini-4-neon-high",
+      "settings": {
+        "model": "gemini-4-neon",
+        "thought_level": "high"
+      },
+      "verified": true,
+      "seconds": 12,
+      "synthetic_codes": [
+        "206",
+        "298",
+        "355"
+      ]
+    },
+    {
+      "profile": "gemini-second",
+      "model": "gemini-4-neon-high",
+      "settings": {
+        "model": "gemini-4-neon",
+        "thought_level": "high"
+      },
+      "verified": true,
+      "seconds": 12.7,
+      "synthetic_codes": [
+        "952",
+        "894",
+        "743"
+      ]
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "model": "gemini-helium-xhigh",
+      "settings": {
+        "model": "gemini-helium",
+        "thought_level": "xhigh"
+      },
+      "verified": true,
+      "seconds": 9.4,
+      "synthetic_codes": [
+        "823",
+        "261",
+        "874"
+      ]
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "model": "gemini-helium-xhigh",
+      "settings": {
+        "model": "gemini-helium",
+        "thought_level": "xhigh"
+      },
+      "verified": true,
+      "seconds": 11.4,
+      "synthetic_codes": [
+        "331",
+        "621",
+        "290"
+      ]
+    }
+  ],
+  "earlier_ollama_failures": [
+    {
+      "observed": "repeated clicks",
+      "error": "step_limit"
+    },
+    {
+      "observed": "repeated moves",
+      "error": "step_limit"
+    },
+    {
+      "observed": "wrong alignment on two attempts",
+      "requested": "center",
+      "actual": "right",
+      "verified": false
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import socket
 import stat
 from threading import Event, Thread
 
-LIMIT = 8192
+LIMIT = 32768
 REPLY_LIMIT = 512 * 1024
 
 

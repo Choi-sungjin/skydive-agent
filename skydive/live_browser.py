@@ -17,7 +17,7 @@ from .browser import Browser, CHROME, DEMO, HOME, LIMIT, _POINTER, _fetch, publi
 from .identity import badge, color
 from .inbox import LABEL
 
-ACTIONS = ("open", "inspect", "scroll", "press", "click", "type", "back", "close")
+ACTIONS = ("open", "inspect", "scroll", "press", "click", "type", "back", "close", "refresh", "move_text")
 _RISK = re.compile(
     r"sign[ -]?(in|out|up)|log[ -]?(in|out|on)|pass(word|code)|credential|secret|token|api[ _-]?key|"
     r"account|authenticat|authorize|register|subscribe|unsubscribe|donat|pay(ment|pal)?\b|checkout|"
@@ -212,6 +212,7 @@ class LiveBrowser(Browser):
             self._page.context.close()
         self._site = url
         self._view = None
+        self._document_url = None
         self._snapshot = ""
         self._assets.clear()
         context = self._browser.new_context(offline=True, service_workers="block", accept_downloads=False,
@@ -246,7 +247,7 @@ class LiveBrowser(Browser):
                     self._until = monotonic() + 9
                 else:
                     return route.abort()
-                return route.fulfill(body=body, content_type="text/html; charset=utf-8",
+                return self._serve_document(route, body=body,
                     headers={"Content-Security-Policy": _POLICY, "Referrer-Policy": "no-referrer",
                              "X-Content-Type-Options": "nosniff"})
             if (req.resource_type not in _ASSET_TYPES or self._assets.pop(req.url, None) != req.resource_type
@@ -275,6 +276,8 @@ class LiveBrowser(Browser):
             raise ValueError("outside_scope")
         view = self._page.evaluate(_SCAN, None)
         view["url"] = url
+        if url == HOME:
+            view["placement"] = self._placement()
         safe = []
         for row in view["rows"]:
             hint = row["label"] + " " + row["hint"]
@@ -296,6 +299,7 @@ class LiveBrowser(Browser):
         self._view = view
         self._snapshot = secrets.token_hex(32)
         reply.update(url=view["url"], title=view["title"], snapshot=self._snapshot, viewport=_viewport(view))
+        self._add_details(action, reply)
         for i, row in enumerate(view["rows"], 1):
             entry = dict(index=i, label=row["label"], role=row["role"],
                          x=row["x"] / view["width"], y=row["y"] / view["height"],
@@ -368,7 +372,8 @@ class LiveBrowser(Browser):
         if type(agent) is not str or not re.fullmatch(LABEL, agent):
             return self._reply("invalid", "invalid_agent")
         target = action in ("press", "click", "type")
-        if (action not in ACTIONS or type(text) is not str or (text and action not in ("open", "type"))
+        if (action not in ACTIONS or type(text) is not str or (text and action not in ("open", "type", "move_text"))
+                or (action in ("refresh", "move_text") and snapshot)
                 or (not target and any(v is not None for v in (index, x, y)))
                 or (action != "scroll" and delta is not None)):
             return self._reply("invalid", "invalid_action")
@@ -383,6 +388,8 @@ class LiveBrowser(Browser):
                 self._history = [text or HOME]
             elif not self.active:
                 return self._reply(action, "browser_closed")
+            elif action in ("refresh", "move_text"):
+                return self._update_page(action, text, agent)
             elif target:
                 error = self._activate(action, text, index, snapshot, agent, x, y)
                 if error:

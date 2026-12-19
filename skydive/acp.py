@@ -1,4 +1,4 @@
-"""Prompt-only ACP, with explicit selection and readback for Helium XHigh."""
+"""Prompt-only ACP with exact model and thinking-level readback for direct video."""
 import base64
 import json
 import os
@@ -10,6 +10,8 @@ from threading import Thread
 from time import monotonic
 
 HELIUM = "gemini-helium-xhigh"
+NEON = "gemini-4-neon-high"
+VIDEO_MODELS = {HELIUM: ("gemini-helium", "xhigh"), NEON: ("gemini-4-neon", "high")}
 
 
 class Session:
@@ -25,7 +27,7 @@ class Session:
         self.turns = 0
         self.sid = None
         self._check_cancelled()
-        if model is not None and model != HELIUM:
+        if model is not None and model not in VIDEO_MODELS:
             raise ValueError("model_unavailable")
         args = ["agy", "acp", "--gemini-dir", str(profile), "--app-data-dir", "atlas",
                 "--sandbox", "--include-default-customizations=false"]
@@ -52,7 +54,7 @@ class Session:
                     raise ValueError("model_unavailable")
                 self.rpc("session/set_model", sessionId=self.sid, modelId=model)
                 report = self.rpc("session/set_config_option", sessionId=self.sid,
-                                  configId="thought_level", value="xhigh")
+                                  configId="thought_level", value=VIDEO_MODELS[model][1])
                 # Initial defaults or intermediate updates cannot confirm a
                 # selection. Both values must be present in this response.
                 self.settings.clear()
@@ -77,9 +79,10 @@ class Session:
         self.settings.update(current)
 
     def _verify(self):
-        if self.model and (self.settings.get("model") != "gemini-helium"
-                           or self.settings.get("thought_level") != "xhigh"):
-            raise ValueError("model_not_confirmed")
+        if self.model:
+            actual = (self.settings.get("model"), self.settings.get("thought_level"))
+            if actual != VIDEO_MODELS.get(self.model):
+                raise ValueError("model_not_confirmed")
 
     def _read(self):
         try:
@@ -146,7 +149,7 @@ class Session:
         self.parts = []
         blocks = [{"type": "text", "text": prompt}]
         if video is not None:
-            if not self.embedded or self.model != HELIUM:
+            if not self.embedded or self.model not in VIDEO_MODELS:
                 raise ValueError("video_transport_unavailable")
             if (type(video) is not bytes or len(video) > 2_000_000 or video[4:8] != b"ftyp"
                     or b"mdat" not in video):

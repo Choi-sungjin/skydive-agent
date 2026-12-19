@@ -10,6 +10,7 @@ from threading import Event
 from .agent import fields
 from .commands import APPS, Plan, plan
 from .identity import badge, color
+from .drivers import DIRECT
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / ".build/skydive-host"
@@ -97,8 +98,13 @@ class Engine:
             progress = progress or (lambda _: None)
             progress(dict(step=0, phase="preparing", app="workspace", action=cmd.action,
                           planner=cmd.planner, clips=0, frames=0, verified=[]))
-            failure = mission_preflight(direct=cmd.planner.startswith("gemini-helium"),
-                                        require_ax=cmd.action != "live" or bool(cmd.windows) or cmd.documents)
+            if cmd.action == "live" and cmd.planner not in DIRECT:
+                failure = None
+                if (cmd.windows or cmd.documents) and not native(Plan("editor","status")).get("accessibility"):
+                    failure = "accessibility_required"
+            else:
+                failure = mission_preflight(direct=cmd.planner in DIRECT,
+                                            require_ax=cmd.action != "live" or bool(cmd.windows) or cmd.documents)
             if failure:
                 return dict(ok=False, error=failure, app=cmd.app, action=cmd.action, planner=cmd.planner)
             if cmd.action == "live":

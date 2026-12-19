@@ -19,6 +19,7 @@ HOME = "https://skydive.invalid/"
 WORKBENCH = HOME + "workbench"
 SEQUENCE = HOME + "sequence"
 _LOCAL = {HOME, WORKBENCH, SEQUENCE}
+MOVES = ("left", "center", "right", "up", "down")
 CHROME = ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
           "/Applications/Chromium.app/Contents/MacOS/Chromium",
           "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome-stable")
@@ -28,41 +29,102 @@ DEMO = """<!doctype html><html lang="ko"><meta charset="utf-8">
 <style>
 body {margin:0; background:#eef4fb; color:#13243b; font:17px system-ui; letter-spacing:-.02em;
       display:grid; place-items:center; min-height:100vh}
-main {width:min(534px,80vw); padding:42px 5vw 64px; border-radius:24px; background:white;
+main {width:min(660px,83vw); padding:26px 4vw 30px; border-radius:24px; background:white;
       border:1px solid #dfe8f2; box-shadow:0 15px 48px #244c7310}
 header,strong,footer {display:flex; align-items:center; gap:10px}
 strong {font-size:21px; letter-spacing:-.04em}
 small {margin-left:auto; color:#176357; font-weight:600}
 small:before {content:""; display:inline-block; width:8px; height:8px; margin-right:7px;
               border-radius:50%; background:#139875}
-h1 {margin:34px 0 10px; font-size:34px; letter-spacing:-.045em}
+h1 {margin:20px 0 6px; font-size:30px; letter-spacing:-.045em}
 p {margin:0; color:#52657d; line-height:1.6}
-label {display:block; margin:30px 0 9px; font-size:16px; font-weight:600}
+label {display:block; margin:18px 0 8px; font-size:16px; font-weight:600}
 input, button {font:inherit; border-radius:10px; padding:14px 20px}
 input {display:block; border:1px solid #abc0d3; width:100%; box-sizing:border-box;}
 input:focus {outline:3px solid #dbeafe; border-color:#276fe0}
-footer {margin-top:18px; flex-wrap:wrap}
+footer {margin-top:12px; flex-wrap:wrap}
 button {background:#056654; color:white; border:0; cursor:pointer; min-width:104px; font-weight:600}
 button+button {background:#edf2f7; color:#192c43}
 output {margin-left:auto; color:#056654; font-size:15px; font-weight:600}
 output:not(:empty):before {content:"✓"; padding-right:7px}
+#board {margin-top:18px;display:flex;align-items:center;justify-content:flex-start;
+        height:144px;padding:12px;box-sizing:border-box;border-radius:12px;overflow:auto;
+        background:radial-gradient(#c9d5e5 1px,transparent 1px) 0 0/15px 15px,#f1f6fc}
+#phrase {max-width:100%;box-sizing:border-box;padding:8px 16px;max-height:100%;overflow:auto;
+         overflow-wrap:anywhere;white-space:pre-wrap;border-radius:10px;background:#153563;
+         color:white;font-size:22px;font-weight:650;line-height:1.35}
+#phrase:empty {margin:auto;color:#536581;background:#f1f6fc;font-size:15px;font-weight:500}
+#phrase:empty:before {content:"확인한 문구가 여기에 표시됩니다."}
+nav {display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+nav button {min-width:0;padding:10px 14px;font-size:15px;background:#edf2f7;color:#192c43}
+nav button:disabled {opacity:.48;cursor:default}
+nav button[aria-pressed=true] {color:#184bb8;background:#dce9ff}
+nav button[data-move=up] {margin-left:auto}
+button:focus-visible {outline:3px solid #85b2ff}
+@media (max-height:640px) {
+  main {padding-block:14px} h1 {margin-top:10px;font-size:25px}
+  label {margin-top:12px} #board {height:124px;margin-top:12px}
+}
 </style>
 <main><header><strong><svg height="34" width="34" viewBox="0 0 34 34" aria-hidden="true">
 <rect width="34" height="34" rx="10" fill="#2555da"/>
 <path d="M5 11 29 7 16 28 15 17Z" fill="white"/><path d="M15 17 29 7 13 15Z" fill="#92baff"/>
 </svg>Skydive</strong><small>로컬 전용</small></header><h1>브라우저 연습</h1>
-<p>짧은 문구를 입력하고 확인을 눌러 보세요.<br>입력한 문구는 이 창 안에만 남습니다.</p>
+<p>문구를 입력하고 확인을 누른 뒤 아래 버튼으로 위치를 바꿔 보세요.</p>
 <label for="note">연습 문구</label><input id="note" autocomplete="off" maxlength="1000">
 <footer><button id="check">확인</button><button id="clear">초기화</button><output id="result"></output></footer>
+<section id="board" aria-label="문구 배치"><div id="phrase" aria-live="polite"></div></section>
+<nav aria-label="문구 위치">
+<button data-move="left">왼쪽</button><button data-move="center">가운데</button>
+<button data-move="right">오른쪽</button><button data-move="up">위로</button>
+<button data-move="down">아래로</button></nav>
 </main><script>
+(() => {
 const field=document.querySelector('#note'), result=document.querySelector('#result');
-document.querySelector('#check').onclick=()=>{
-  result.textContent=field.value ? '입력 확인 완료' : '버튼 동작 확인 완료';
-  document.title='Skydive · '+result.textContent;
-};
+const board=document.querySelector('#board'), phrase=document.querySelector('#phrase');
+const buttons=document.querySelectorAll('[data-move]');
+const defaults={draft:'',checked:false,horizontal:'left',vertical:'middle'};
+const key='skydive.board';
+let state=JSON.parse(sessionStorage.getItem(key)) || {...defaults};
+field.value=state.draft;
+function render() {
+  const visible=state.checked && Boolean(field.value);
+  phrase.textContent=visible ? field.value : '';
+  board.style.justifyContent={left:'flex-start',center:'center',right:'flex-end'}[state.horizontal];
+  board.style.alignItems={top:'flex-start',middle:'center',bottom:'flex-end'}[state.vertical];
+  for(const button of buttons) {
+    button.disabled=!visible;
+    button.setAttribute('aria-pressed',String(visible && (button.dataset.move===state.horizontal ||
+        button.dataset.move===({top:'up',bottom:'down'})[state.vertical])));
+  }
+  result.textContent=state.checked ? (visible ? '입력 확인 완료' : '버튼 동작 확인 완료') : '';
+  document.title='Skydive · '+(result.textContent || '브라우저 연습');
+}
+function save() {
+  state.draft=field.value;
+  sessionStorage.setItem(key,JSON.stringify(state));
+  render();
+}
+field.oninput=()=>{ state.checked=false; save() };
+document.querySelector('#check').onclick=()=>{state.checked=true; save()};
 document.querySelector('#clear').onclick=()=>{
-  field.value=''; result.textContent=''; document.title='Skydive · 브라우저 연습';
+  state={...defaults}; field.value=''; sessionStorage.removeItem(key); render();
 };
+for (const button of buttons) button.onclick=()=>{
+  const move=button.dataset.move;
+  if(move==='up' || move==='down') state.vertical=move==='up'?'top':'bottom';
+  else state.horizontal=move;
+  save();
+};
+render();
+// Only report placement and save status. Never include the field contents.
+window.skydivePlacement=()=>({
+  horizontal:state.horizontal,vertical:state.vertical,
+  confirmed:state.checked && !!field.value, has_text:!!field.value,
+  saved:field.value===state.draft && phrase.textContent===(state.checked?field.value:'') &&
+    JSON.stringify(JSON.parse(sessionStorage.getItem(key)) || defaults)===JSON.stringify(state)
+});
+})();
 </script></html>"""
 
 
@@ -331,12 +393,31 @@ _POINTER = """([agent, color]) => {
 }"""
 
 
+# Read a boolean inside the disposable page. Field values never cross this boundary.
+_DIRTY = """() => {
+  if (document.querySelector('[contenteditable]:not([contenteditable=false])')) return true;
+  for (const e of document.querySelectorAll('textarea,input,select')) {
+    if(e.tagName==='SELECT') {
+      if(e.selectedIndex !== Math.max(0,Array.from(e.options).findIndex(o=>o.defaultSelected))) return true;
+    } else if (e.type==='checkbox' || e.type==='radio') {
+      if(e.checked!==e.defaultChecked) return true;
+    } else if(!['hidden','button','image','submit','reset'].includes(e.type) &&
+              (e.value!==e.defaultValue || (e.value && ['text','search','password','textarea'].includes(e.type)))) {
+      return true;
+    }
+  }
+  return false;
+}"""
+
+
 class Browser:
     def __init__(self):
         self._owner = self._driver = self._browser = self._page = None
         self._snapshot = ""
         self._view = None
         self._allowed = None
+        self._document_url = None
+        self._loads = 0
 
     @property
     def active(self):
@@ -443,16 +524,21 @@ class Browser:
         if req.url.split("#")[0] != approved.split("#")[0]:
             return route.abort()
         if req.url in _LOCAL:
-            return route.fulfill(content_type="text/html; charset=utf-8",
-                                 body=DEMO if req.url == HOME else _EXERCISE)
+            return self._serve_document(route, body=DEMO if req.url == HOME else _EXERCISE)
         try:
             body = _fetch(req.url)
         except Exception:
             return route.abort()
         # Public pages are a static, credential-free reading mode.
         policy = "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
-        return route.fulfill(content_type="text/html; charset=utf-8", body=body,
-                             headers={"Content-Security-Policy": policy})
+        return self._serve_document(route, body=body, headers={"Content-Security-Policy": policy})
+
+    def _serve_document(self, route, **content):
+        # Only approved, intercepted main-frame GETs can establish a refresh target.
+        url = route.request.url.split("#")[0]
+        route.fulfill(content_type="text/html; charset=utf-8", **content)
+        self._document_url = url
+        self._loads += 1
 
     def close(self):
         if self._owner and self._owner is not current_thread():
@@ -466,12 +552,15 @@ class Browser:
         self._owner = self._driver = self._browser = self._page = None
         self._snapshot = ""
         self._view = self._allowed = None
+        self._document_url = None
 
     def _read(self):
         if self._page.url not in _LOCAL and not public_url(self._page.url):
             raise ValueError("outside the approved browser session")
         view = self._page.evaluate(_CONTROLS)
         view["url"] = self._page.url
+        if view["url"] == HOME:
+            view["placement"] = self._placement()
         view["rows"] = [r for r in view["rows"] if not r["href"] or public_url(r["href"])]
         return view
 
@@ -485,11 +574,74 @@ class Browser:
             payload = json.dumps(self._view, sort_keys=True).encode()
             self._snapshot = sha256(secrets.token_bytes(16) + payload).hexdigest()
             result.update(snapshot=self._snapshot, title=self._view["title"])
+            self._add_details(action, result)
             for index, row in enumerate(self._view["rows"], 1):
                 verb = "type" if row["role"] == "textbox" else "press"
                 result["elements"].append(dict(index=index, role=row["role"], label=row["label"],
                                                actions=[verb]))
         return result
+
+    def _placement(self):
+        return self._page.evaluate("window.skydivePlacement()")
+
+    def _add_details(self, action, result):
+        if self._view.get("placement"):
+            result["placement"] = dict(self._view["placement"])
+        if action == "refresh":
+            result.update(refreshed=True, verified=True)
+        if action == "move_text":
+            result["verified"] = True
+
+    def _refresh(self, agent):
+        page = self._page
+        url = page.url
+        if (not self._view or self._view["url"] != url or self._document_url != url.split("#")[0]
+                or (url != HOME and not public_url(url))):
+            return "refresh_not_permitted"
+        placement = self._placement() if url == HOME else None
+        dirty = not placement["saved"] if placement is not None else page.evaluate(_DIRTY)
+        if dirty:
+            return "unsaved_input"
+        loads = self._loads
+        self._allowed = url
+        self._snapshot = ""
+        response = page.reload(wait_until="domcontentloaded")
+        if (not response or response.status != 200 or self._loads != loads + 1
+                or page.url != url or response.request.method != "GET"
+                or (placement is not None and self._placement() != placement)):
+            return "refresh_unverified"
+        self._move(agent)
+        return None if page.url == url else "refresh_unverified"
+
+    def _move_text(self, direction, agent):
+        if self._page.url != HOME or self._document_url != HOME:
+            return "local_page_required"
+        if direction not in MOVES:
+            return "invalid_direction"
+        before = self._placement()
+        if not before["confirmed"] or not before["saved"]:
+            return "confirm_text_first"
+        control = self._page.locator(f'button[data-move="{direction}"]')
+        self._move(agent, control)
+        if self._page.url != HOME or self._placement() != before:
+            return "stale_snapshot"
+        control.click()
+        if direction in ("up", "down"):
+            before["vertical"] = "top" if direction == "up" else "bottom"
+        else:
+            before["horizontal"] = direction
+        if self._placement() != before:
+            return "movement_unverified"
+        return None
+
+    def _update_page(self, action, text, agent):
+        # A transient failure here must not tear down the tab containing the draft.
+        try:
+            error = self._refresh(agent) if action == "refresh" else self._move_text(text, agent)
+            return self._reply(action, error)
+        except Exception:
+            self._snapshot = ""
+            return self._reply(action, "refresh_unverified" if action == "refresh" else "movement_unverified")
 
     def _navigate(self, url):
         # Use Chromium's canonical spelling for the route (including a trailing slash).
@@ -524,8 +676,9 @@ class Browser:
                         elements=[], error="wrong_thread")
         if type(agent) is not str or not re.fullmatch(LABEL, agent):
             return self._reply("invalid", "invalid_agent")
-        if (action not in ("open", "inspect", "press", "type", "back", "close")
-                or type(text) is not str or (text and action not in ("open", "type"))):
+        if (action not in ("open", "inspect", "press", "type", "back", "close", "refresh", "move_text")
+                or type(text) is not str or (text and action not in ("open", "type", "move_text"))
+                or (action in ("refresh", "move_text") and (index is not None or snapshot))):
             return self._reply("invalid", "invalid_action")
         try:
             if action == "close":
@@ -539,6 +692,8 @@ class Browser:
                 self._navigate(text or local_page)
             elif not self.active:
                 return self._reply(action, "browser_closed")
+            elif action in ("refresh", "move_text"):
+                return self._update_page(action, text, agent)
             elif action == "back":
                 history = self._page.context.new_cdp_session(self._page)
                 try:

@@ -9,11 +9,11 @@ APPS = {
     "freecad": "FreeCAD", "bambu": "Bambu Studio", "preview": "미리보기", "notes": "메모",
     "pages": "Pages", "keynote": "Keynote", "numbers": "Numbers", "browser": "전용 브라우저",
 }
-NAMES = {"video": "창 영상 분석", "open": "열기", "focus": "앞으로 가져오기", "hide": "숨기기", "inspect": "화면 읽기",
+NAMES = {"refresh": "새로고침", "move_text": "텍스트 이동", "video": "창 영상 분석", "open": "열기", "focus": "앞으로 가져오기", "hide": "숨기기", "inspect": "화면 읽기",
          "press": "누르기", "type": "입력", "status": "상태 확인", "back": "뒤로 가기",
          "close": "전용 창 닫기", "calculate": "계산", "new": "새 문서 만들기"}
 ACTIONS = {app: ["open", "focus", "hide", "inspect", "press", "type", "status", "video"] for app in APPS}
-ACTIONS["browser"] = ["open", "inspect", "press", "type", "back", "close"]
+ACTIONS["browser"] = ["open", "inspect", "press", "type", "back", "refresh", "move_text", "close"]
 ACTIONS["editor"].append("new")
 ACTIONS["calculator"].append("calculate")
 ALIASES = {key: key for key in APPS}
@@ -24,6 +24,12 @@ VERBS = {v: k for k, v in NAMES.items()}
 VERBS.update({key: key for key in NAMES})
 VERBS.update({"열어": "open", "열어 줘": "open", "실행": "open", "화면 확인": "inspect",
               "버튼 보기": "inspect", "상태": "status", "활성화": "focus", "닫기": "close"})
+
+
+def valid_prose(value, limit=1000):
+    """Reviewable, possibly multiline text. Do not relax the single-line control grammar."""
+    return (type(value) is str and 0 < len(value) <= limit and bool(value.strip())
+            and all((c.isprintable() or c in "\n\t") and c not in "\u2800\u3164\uffa0" for c in value))
 
 
 def valid_text(value):
@@ -82,6 +88,9 @@ def plan(data):
     elif action == "video" and "text" in data:
         if not valid_text(text):
             raise ValueError("invalid video question")
+    elif action == "move_text":
+        if text not in ("left", "right", "center", "up", "down"):
+            raise ValueError("invalid direction")
     elif app == "browser" and action == "open" and "text" in data:
         if not valid_text(text):
             raise ValueError("invalid URL")
@@ -99,6 +108,12 @@ def parse(instruction):
     if not valid_text(instruction):
         raise ValueError("expected one printable line")
     raw = instruction.strip()
+    if raw in ("새로고침", "새로 고침", "브라우저 새로 고침"):
+        return Plan("browser", "refresh")
+    m = re.fullmatch(r"(?:브라우저 )?(?:텍스트|글자|문구) (왼쪽|가운데|오른쪽|위|아래)(?:으로|로)?(?: 이동| 옮겨| 옮겨 줘)?",raw)
+    if m:
+        return Plan("browser", "move_text", {"왼쪽":"left", "가운데":"center", "오른쪽":"right",
+                                              "위":"up", "아래":"down"}[m[1]])
     match = re.fullmatch(r"(?:계산기(?:에서)?\s*|calculate\s+)?([0-9]+)\s*(더하기|빼기|곱하기|나누기|[+*/×÷-])\s*([0-9]+)(?:\s*계산(?:해\s*줘)?)?", raw)
     if match:
         left, op, right = match.groups()

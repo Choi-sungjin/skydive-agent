@@ -9,6 +9,7 @@ from .browser import Browser
 from .commands import Plan, valid_text
 from .decisions import Planner
 from .direct import DirectVideo
+from .drivers import DIRECT
 from .goals import LIMIT
 from .perception import Vision
 
@@ -44,7 +45,7 @@ class Run:
         self.progress = progress
         self.agent = scope.planner
         self.stopped = engine.stopped
-        self.direct = self.agent.startswith("gemini-helium")
+        self.direct = self.agent in DIRECT
         self.vision = DirectVideo(self.stopped) if self.direct else Vision(self.stopped)
         self.clip = None
         self.browser = Browser()
@@ -114,7 +115,7 @@ class Run:
         return allowed
 
     def state(self):
-        return dict(goal=self.scope.goal, viewport=self.viewport if self.active == "browser" else None, pdf_pages=self.pages, one_page=self.scope.one_page, sources={i:u for i,u in enumerate(self.scope.sources, 1)},
+        return dict(goal=self.scope.goal, context=self.scope.context, viewport=self.viewport if self.active == "browser" else None, pdf_pages=self.pages, one_page=self.scope.one_page, sources={i:u for i,u in enumerate(self.scope.sources, 1)},
                     required_phrases=self.scope.required, outputs=self.scope.outputs, motion=self.exercise,
                     read_sources=self.sources, created=list(self.records), verified=sorted(self.verified),
                     last_action=self.steps[-1] if self.steps else None, latest_video=self.screen,

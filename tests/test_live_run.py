@@ -52,7 +52,7 @@ class ScopeTests(TestCase):
         self.assertNotIn(GOAL, str(reply))
 
     def test_invalid_grants_and_identity_fields(self):
-        invalid = [dict(planner="gemini-first"), dict(limit=True), dict(limit=33),
+        invalid = [dict(planner="unregistered-model"), dict(limit=True), dict(limit=33),
                    dict(browser=False), dict(browser=False, sites=[SITE], documents=True),
                    dict(sites=[SITE, SITE]), dict(sites=["http://127.0.0.1/"]),
                    dict(windows=[ONE, ONE]), dict(approve=True)]

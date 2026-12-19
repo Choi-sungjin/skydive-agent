@@ -38,7 +38,7 @@ class WireTests(TestCase):
             response = session.handle(dict(jsonrpc="2.0",id=2,method="tools/call",
                                            params=dict(name="skydive_live",arguments=args)))
             self.assertEqual(response["result"]["structuredContent"]["request"]["state"],"pending")
-            for bad in [dict(windows=[]),dict(approve=True),dict(planner="gemini-first")]:
+            for bad in [dict(windows=[]),dict(approve=True),dict(planner="unregistered-model")]:
                 with self.assertRaises(ValueError):
                     agent.call("skydive_live",dict(args,**bad))
             candidate, = inbox.pending()

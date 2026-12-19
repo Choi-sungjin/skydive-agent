@@ -6,13 +6,15 @@ import re
 import signal
 import subprocess
 import sys
+from threading import local
 from time import monotonic
 from tempfile import TemporaryDirectory
 from urllib.request import ProxyHandler, Request, build_opener
 
-from .commands import plan, valid_text
+from .commands import plan, valid_prose, valid_text
 from .ipc import _unique_object
 
+DIRECT = ("gemini-helium-xhigh", "gemini-helium-xhigh-2", "gemini-first", "gemini-second")
 AGENTS = {
     "local": "로컬 명령",
     "codex": "Codex",
@@ -20,8 +22,8 @@ AGENTS = {
     "claude-team": "Claude 팀",
     "gemini-helium-xhigh": "Gemini Helium XHigh",
     "gemini-helium-xhigh-2": "Gemini Helium XHigh 2",
-    "gemini-first": "Antigravity 1",
-    "gemini-second": "Antigravity 2",
+    "gemini-first": "Gemini Neon High 1",
+    "gemini-second": "Gemini Neon High 2",
     "grok": "Grok",
     "ollama": "Ollama",
 }
@@ -34,9 +36,53 @@ Output ONLY a single JSON object. No markdown. Examples of the exact schema:
 {"app":"finder","action":"inspect"}
 Apps: calculator, editor, finder, safari, chrome, vscode, freecad, bambu, preview, notes, pages, keynote, numbers.
 Native actions: open, focus, hide, status, inspect. No text except for calculator calculate (2 integers joined by a single + - * / with no spaces) and editor new.
-Separate app browser supports open (optional public HTTPS text), inspect, back, close.
+Separate app browser supports open (optional public HTTPS text), inspect, back, refresh, move_text (text=left/center/right/up/down on local practice page), close.
 If asked a question rather than an action, or if unsupported, respond with {"answer":"short Korean answer"}. No extra fields.
 Request: """
+
+
+_report = local()
+
+
+def last_model():
+    """The last inference's model ID on this thread, or '' when unreported."""
+    return getattr(_report, "model", "")
+
+
+def _model_id(value):
+    # Exclude arbitrary paths, account-qualified names, URLs and diagnostic text.
+    if (isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}(?::[A-Za-z0-9._-]{1,40})?", value)
+            and not value.lower().startswith(("sk-", "ghp_", "xoxb-"))):
+        return value
+    return ""
+
+
+def _cli_result(name, raw, diagnostics):
+    if name == "codex":
+        # Ignore any echoed prompt, tool output or model response below the CLI header.
+        header = diagnostics[:4096].decode(errors="replace")
+        header = re.split(r"(?m)^(?:user|codex|assistant|exec)\s*$", header, maxsplit=1)[0]
+        match = re.search(r"(?m)^model:[ \t]*([^\s]+)[ \t]*\r?$", header)
+        if match and re.match(r"^(?:gpt-|codex(?:-|$)|o[1-9](?:-|$)|sol-|astra-)", match[1], re.I):
+            _report.model = _model_id(match[1])
+    elif name in ("claude-personal", "claude-team", "grok"):
+        try:
+            envelope = json.loads(raw, object_pairs_hook=_unique_object)
+        except (ValueError, RecursionError):
+            return raw
+        if isinstance(envelope, dict) and envelope.get("type") == "result":
+            answer = envelope.get("text") if name == "grok" else envelope.get("result")
+            if not isinstance(answer, str) and name == "grok":
+                answer = envelope.get("result")
+            if envelope.get("is_error") or not isinstance(answer, str) or not answer.strip():
+                raise ValueError("provider_failed")
+            usage = envelope.get("modelUsage")
+            if isinstance(usage, dict) and len(usage) == 1:
+                model = next(iter(usage))
+                if model.startswith("grok-" if name == "grok" else "claude-"):
+                    _report.model = _model_id(model)
+            return answer.strip()
+    return raw
 
 
 def profile_root():
@@ -59,7 +105,7 @@ def command(name):
         elif name == "claude-team":
             raise ValueError("profile_missing")
         argv = ["claude", "-p", "--tools", "", "--no-session-persistence", "--strict-mcp-config",
-                "--output-format", "text"]
+                "--output-format", "json"]
     elif name in ("gemini-first", "gemini-second", "gemini-helium-xhigh", "gemini-helium-xhigh-2"):
         slot = {"gemini-helium-xhigh": "gemini-first", "gemini-helium-xhigh-2": "gemini-second"}.get(name, name)
         profile = profile_root() / slot
@@ -67,16 +113,16 @@ def command(name):
             raise ValueError("profile_missing")
         env.update(AGY_ADC_AUTH="false", AGY_CLI_FORCE_FILE_TOKEN_STORAGE="true")
         argv = [sys.executable, "-I", str(Path(__file__).with_name("acp.py").resolve()), str(profile)]
-        if name.startswith("gemini-helium"):
-            argv.append("gemini-helium-xhigh")
+        argv.append("gemini-helium-xhigh" if name.startswith("gemini-helium") else "gemini-4-neon-high")
     elif name == "grok":
-        argv = ["grok", "--tools", "", "--no-subagents", "--no-memory", "--disable-web-search", "-p"]
+        argv = ["grok", "--tools", "", "--no-subagents", "--no-memory", "--disable-web-search", "--output-format", "json", "-p"]
     else:
         raise ValueError("unknown_provider")
     return argv, env
 
 
 def run_cli(name, prompt, *, stopped=None):
+    _report.model = ""
     argv, env = command(name)
     with TemporaryDirectory() as work:
         proc = subprocess.Popen(argv, cwd=work, env=env, start_new_session=True, stdin=subprocess.PIPE,
@@ -109,10 +155,11 @@ def run_cli(name, prompt, *, stopped=None):
             if any(s in hint for s in ("login", "auth", "sign in", "unauthorized")):
                 raise ValueError("login_required")
             raise ValueError("provider_failed")
-        return out.decode().strip()
+        return _cli_result(name, out.decode().strip(), diag)
 
 
 def query(name, prompt, *, stopped=None, schema=None):
+    _report.model = ""
     if stopped is not None and stopped.is_set():
         raise ValueError("cancelled")
     if name == "ollama":
@@ -121,17 +168,21 @@ def query(name, prompt, *, stopped=None, schema=None):
         request = Request("http://127.0.0.1:11434/api/generate", data=json.dumps(body).encode(),
                           headers={"Content-Type": "application/json"})
         with build_opener(ProxyHandler({})).open(request, timeout=70) as response:
-            raw = json.loads(response.read(65536))["response"]
+            payload = json.loads(response.read(65536))
+            raw = payload["response"]
+            _report.model = _model_id(payload.get("model", body["model"]))
     else:
         raw = run_cli(name, prompt, stopped=stopped)
     fenced = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)
     return json.loads(fenced[1] if fenced else raw, object_pairs_hook=_unique_object)
 
 
-def ask(name, instruction):
-    if not valid_text(instruction):
+def ask(name, instruction, context=""):
+    _report.model = ""
+    if not valid_prose(instruction) or (context != "" and not valid_prose(context, 2000)):
         raise ValueError("invalid_instruction")
-    obj = query(name, OPTIONS + json.dumps(instruction, ensure_ascii=False))
+    payload = {"instruction":instruction, "context":context} if context else instruction
+    obj = query(name, OPTIONS + json.dumps(payload, ensure_ascii=False))
     if type(obj) is dict and obj.keys() == {"answer"} and valid_text(obj["answer"]):
         return obj["answer"]
     return plan(obj)

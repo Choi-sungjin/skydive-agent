@@ -1,15 +1,16 @@
-// One user-initiated Korean draft. No background listener or cloud fallback.
+// One explicit recording per GUI request. No passive microphone, files or cloud recognition.
 import Foundation
 import AVFoundation
 import Speech
 
-private struct Reply: Encodable {
-    let ok: Bool
-    let text: String?
-    let error: String?
+private let duration = 20.0
+private typealias Reply = [String: Any]
 
-    init(text: String) { self.ok = true; self.text = text; self.error = nil }
-    init(error: String) { self.ok = false; self.text = nil; self.error = error }
+private func failed(_ code: String) -> Reply { ["ok": false, "error": code] }
+
+private func isPipe(_ fd: Int32) -> Bool {
+    var info = stat()
+    return fstat(fd, &info) == 0 && info.st_mode & S_IFMT == S_IFIFO
 }
 
 private func wait(until deadline: TimeInterval, while pending: () -> Bool) {
@@ -18,90 +19,182 @@ private func wait(until deadline: TimeInterval, while pending: () -> Bool) {
     }
 }
 
-private func permissions(interactive: Bool) -> String? {
-    // Both prompts share a deadline. Status probes never request authorization.
+private func appleRecognizer() -> SFSpeechRecognizer? {
+    guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR")),
+          recognizer.locale.identifier.replacingOccurrences(of: "_", with: "-") == "ko-KR",
+          recognizer.supportsOnDeviceRecognition else { return nil }
+    return recognizer
+}
+
+private func status() -> Reply {
+    let speech = SFSpeechRecognizer.authorizationStatus() == .authorized
+    let microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    let available = appleRecognizer()?.isAvailable == true
+    var reply: Reply = ["ok": available && speech && microphone, "speech": speech,
+                        "microphone": microphone, "available": available, "text": ""]
+    if !available { reply["error"] = "on_device_unavailable" }
+    else if !speech { reply["error"] = "speech_permission_required" }
+    else if !microphone { reply["error"] = "microphone_permission_required" }
+    return reply
+}
+
+// All state transitions run on the main queue. EOF means the parent vanished.
+private final class Control {
+    var finish = false
+    var cancel = false
+    let source = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
+
+    init() {
+        source.setEventHandler { [weak self] in
+            guard let self else { return }
+            var bytes = [UInt8](repeating: 0, count: 32)
+            let n = read(STDIN_FILENO, &bytes, bytes.count)
+            if n == 7 && bytes.prefix(n).elementsEqual("finish\n".utf8) {
+                self.finish = true
+            } else {
+                self.cancel = true
+                self.source.cancel()
+            }
+        }
+        source.resume()
+    }
+
+    deinit { source.cancel() }
+}
+
+private func permissions(apple: Bool, control: Control) -> String? {
     let deadline = ProcessInfo.processInfo.systemUptime + 30
-    if SFSpeechRecognizer.authorizationStatus() == .notDetermined && interactive {
-        SFSpeechRecognizer.requestAuthorization { _ in }
-        wait(until: deadline) { SFSpeechRecognizer.authorizationStatus() == .notDetermined }
+    if apple {
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+            SFSpeechRecognizer.requestAuthorization { _ in }
+            wait(until: deadline) {
+                !control.finish && !control.cancel && SFSpeechRecognizer.authorizationStatus() == .notDetermined
+            }
+        }
+        if control.finish || control.cancel { return "cancelled" }
+        guard SFSpeechRecognizer.authorizationStatus() == .authorized else { return "speech_permission_required" }
     }
-    guard SFSpeechRecognizer.authorizationStatus() == .authorized else { return "speech_permission_required" }
-    if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined && interactive {
+    if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
         AVCaptureDevice.requestAccess(for: .audio) { _ in }
-        wait(until: deadline) { AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined }
+        wait(until: deadline) {
+            !control.finish && !control.cancel && AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined
+        }
     }
+    if control.finish || control.cancel { return "cancelled" }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return "microphone_permission_required" }
     return nil
 }
 
-// The recognizer delivers results on the main queue. Accept only a final
-// transcript, never a hypothesis duplicated while the user is speaking.
-private final class Transcript {
-    var text: String?
-    var failed = false
-    var pending: Bool { text == nil && !failed }
+// Track a pause after speech so users can finish hands-free. Only the local
+// Whisper path retains PCM, capped at 20 seconds of mono float samples.
+private final class Audio {
+    let rate: Int
+    private let lock = NSLock()
+    private var total = 0, voiced = 0, lastVoice = 0
+    private var data = Data()
+
+    init(_ rate: Int) { self.rate = rate }
+
+    func add(_ buffer: AVAudioPCMBuffer, store: Bool) {
+        guard let samples = buffer.floatChannelData?[0] else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        let count = min(Int(buffer.frameLength), Int(duration) * rate - total)
+        guard count > 0 else { return }
+        var energy: Float = 0
+        for i in 0..<count { energy += samples[i] * samples[i] }
+        total += count
+        if energy > Float(count) * 0.000064 {
+            voiced += count
+            lastVoice = total
+        }
+        if store { data.append(UnsafeRawBufferPointer(start: samples, count: count * 4).bindMemory(to: UInt8.self)) }
+    }
+
+    var ended: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return voiced >= rate / 5 && total - lastVoice >= rate * 2
+    }
+
+    func packet() -> Reply {
+        lock.lock()
+        defer { lock.unlock() }
+        guard data.count >= rate / 5 * 4 else { return failed("no_speech") }
+        return ["ok": true, "rate": rate, "pcm": data.base64EncodedString()]
+    }
 }
 
-private func listen(_ recognizer: SFSpeechRecognizer) -> Reply {
-    guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable
-    else { return Reply(error: "on_device_unavailable") }
-    let request = SFSpeechAudioBufferRecognitionRequest()
-    request.requiresOnDeviceRecognition = true
-    request.shouldReportPartialResults = false
-    request.taskHint = .dictation
+private func record(apple: Bool) -> Reply {
+    guard isPipe(STDIN_FILENO), isPipe(STDOUT_FILENO) else { return failed("pipe_required") }
+    let control = Control()
+    let recognizer = apple ? appleRecognizer() : nil
+    if apple && recognizer == nil { return failed("on_device_unavailable") }
+    if let error = permissions(apple: apple, control: control) { return failed(error) }
+    if apple && recognizer?.isAvailable != true { return failed("on_device_unavailable") }
 
     let engine = AVAudioEngine()
     let input = engine.inputNode
     let format = input.outputFormat(forBus: 0)
-    guard format.sampleRate > 0, format.channelCount > 0 else { return Reply(error: "microphone_unavailable") }
-
-    let transcript = Transcript()
-    recognizer.queue = OperationQueue.main
-    let task = recognizer.recognitionTask(with: request) { result, error in
-        if let result, result.isFinal {
-            transcript.text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
-        } else if error != nil {
-            transcript.failed = true
+    guard (8000...192000).contains(format.sampleRate), format.channelCount > 0,
+          format.commonFormat == .pcmFormatFloat32, !format.isInterleaved
+    else { return failed("microphone_unavailable") }
+    let audio = Audio(Int(format.sampleRate))
+    let request = apple ? SFSpeechAudioBufferRecognitionRequest() : nil
+    request?.requiresOnDeviceRecognition = true
+    request?.shouldReportPartialResults = false
+    request?.taskHint = .dictation
+    var task: SFSpeechRecognitionTask?
+    var final: String?
+    var error = false
+    if let recognizer, let request {
+        recognizer.queue = OperationQueue.main
+        task = recognizer.recognitionTask(with: request) { result, failure in
+            if let result, result.isFinal {
+                final = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if failure != nil {
+                error = true
+            }
         }
     }
-    defer { task.cancel() }
-    let end = ProcessInfo.processInfo.systemUptime + 6
+    defer { task?.cancel() }
+    let deadline = ProcessInfo.processInfo.systemUptime + duration
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-        if ProcessInfo.processInfo.systemUptime < end { request.append(buffer) }
+        if ProcessInfo.processInfo.systemUptime < deadline {
+            audio.add(buffer, store: !apple)
+            request?.append(buffer)
+        }
     }
     do {
         defer {
             engine.stop()
             input.removeTap(onBus: 0)
-            request.endAudio()
+            request?.endAudio()
         }
         engine.prepare()
         try engine.start()
-        wait(until: end) { transcript.pending && engine.isRunning }
+        wait(until: deadline) {
+            engine.isRunning && !control.cancel && !control.finish && !audio.ended && final == nil && !error
+        }
     } catch {
-        return Reply(error: "microphone_unavailable")
+        return failed("microphone_unavailable")
     }
-    // Audio is already stopped while the local recognizer finishes.
-    wait(until: ProcessInfo.processInfo.systemUptime + 3) { transcript.pending }
-    guard let text = transcript.text, !text.isEmpty else {
-        return Reply(error: transcript.failed ? "recognition_failed" : "no_speech")
-    }
-    return Reply(text: text)
+    if control.cancel { return failed("cancelled") }
+    if !apple { return audio.packet() }
+    wait(until: ProcessInfo.processInfo.systemUptime + 4) { !control.cancel && final == nil && !error }
+    if control.cancel { return failed("cancelled") }
+    guard let text = final, !text.isEmpty else { return failed(error ? "recognition_failed" : "no_speech") }
+    return ["ok": true, "text": text]
 }
 
 private func run() -> Reply {
-    let args = CommandLine.arguments
-    guard args.count == 2, ["--status", "--listen"].contains(args[1]) else { return Reply(error: "invalid_input") }
-    let interactive = args[1] == "--listen"
-    guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR")),
-          recognizer.locale.identifier.replacingOccurrences(of: "_", with: "-") == "ko-KR",
-          recognizer.supportsOnDeviceRecognition
-    else { return Reply(error: "on_device_unavailable") }
-    if let error = permissions(interactive: interactive) { return Reply(error: error) }
-    guard recognizer.isAvailable else { return Reply(error: "on_device_unavailable") }
-    guard interactive else { return Reply(text: "") }
-    return listen(recognizer)
+    switch Array(CommandLine.arguments.dropFirst()) {
+    case ["--status"]: return status()
+    case ["--listen"]: return record(apple: true)
+    case ["--capture"]: return record(apple: false)
+    default: return failed("invalid_input")
+    }
 }
 
-let output = try JSONEncoder().encode(run())
-print(String(decoding: output, as: UTF8.self))
+let output = try JSONSerialization.data(withJSONObject: run())
+FileHandle.standardOutput.write(output)

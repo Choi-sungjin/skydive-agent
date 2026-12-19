@@ -8,8 +8,8 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 
 | Tool | Arguments | Purpose |
 |---|---|---|
-| `skydive_live` | `goal`, optional `planner`, `sites`, `browser`, `documents`, `limit`, `agent` | Request direct video-based control with explicit local approval |
-| `skydive_mission` | `goal`, `planner`, optional `sources`, `outputs`, `required`, `motion_test`, `agent` | Propose a multi-app job and get a ticket |
+| `skydive_live` | `goal`, optional `context`, `planner`, `sites`, `browser`, `documents`, `limit`, `agent` | Request direct video or control-metadata operation with explicit local approval |
+| `skydive_mission` | `goal`, `planner`, optional `context`, `sources`, `outputs`, `required`, `motion_test`, `agent` | Propose a multi-app job and get a ticket |
 | `skydive_capabilities` | none | All known app and action combinations, including optional features |
 | `skydive_status` | none | Desk connection, armed state, adapters, pending and running counts |
 | `skydive_preview` | `app`, `action`, optional `text`, `index`, `snapshot` | Describe a request without submitting |
@@ -21,7 +21,13 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 
 For any other client, pass one object to `./run-agent json` through stdin. The object has exactly two fields, `name` and `arguments`, with the same contract as MCP. The launcher works outside the checkout. Exit status 0 means a valid response. A receipt lookup can succeed for a failed action. Check `request.state`.
 
-## Helium Live
+## Prompt and context
+
+Use a multiline `goal` (up to 1,000 characters) with optional multiline `context` (up to 2,000 characters) for live and document jobs. Both fields are visible at review and supplied to the chosen planner. Neither is returned in pending ticket metadata. Use stdin JSON for sensitive command-line environments. The local command parser remains single-line.
+
+The browser adapter supports `refresh` and `move_text`. The latter takes `text` equal to `left`, `center`, `right`, `up` or `down` on the local confirmed practice phrase. Reload success includes `refreshed` and `verified`. The placement receipt reports alignment and confirmation, omitting the raw phrase.
+
+## Live control
 
 ```json
 {
@@ -38,9 +44,11 @@ For any other client, pass one object to `./run-agent json` through stdin. The o
 
 An empty site list permits the dedicated browser's offline practice page. With sites, the operator can also open an approved starting URL and follow eligible same-host links. The desk can bind up to six on-screen native windows selected locally. Existing window selection and enumeration are unavailable over MCP, CLI, JSON, and Atlas. No browser, test exercise, note, PDF, or Finder action is compulsory in local Live mode. The user can approve new note and PDF output without granting access to existing documents.
 
-Helium uses the existing [Antigravity ACP connection](https://antigravity.google/docs/cli/acp/) and an [embedded resource](https://agentclientprotocol.com/protocol/v1/content) with the actual `video/mp4` bytes. The tested adapter is agy 1.6.1. The integration checks embedded-context capability, the selected model, and the reported thinking level. Availability of embedded resources alone does not prove model vision. Use the opt-in blind video test to verify a particular installation. Unsupported direct media does not fall back to OCR, text-only instructions, or another model.
+Gemini Neon High and Helium XHigh use the existing [Antigravity ACP connection](https://antigravity.google/docs/cli/acp/) and an [embedded resource](https://agentclientprotocol.com/protocol/v1/content) with the actual `video/mp4` bytes. The tested adapter is agy 1.6.1. The integration checks embedded-context capability, the selected model, and the reported thinking level. Availability of embedded resources alone does not prove model vision. Use the opt-in blind video test to verify a particular installation. Unsupported direct media does not fall back to OCR, text-only instructions, or another model.
 
-The capture process and encoder operate over anonymous pipes. One silent clip contains 18 consecutive samples from the live buffer. A model request may take much longer than three seconds. Frames outside the latest window can be skipped. No persistent bidirectional video connection or frame-by-frame reasoning is implied. On a window switch the old buffer is discarded. The current state includes coarse hit targets and control roles. In Live mode it omits document contents, button labels, page titles, OCR and generated captions. Use `skydive_result` to retrieve progress, the final model response and clip metadata, not the actual video. The final summary is a model report, not independent proof of every action.
+The capture process and encoder operate over anonymous pipes. One silent clip contains 18 consecutive samples from the live buffer. A model request may take much longer than three seconds. Frames outside the latest window can be skipped. No persistent bidirectional video connection or frame-by-frame reasoning is implied. On a window switch the old buffer is discarded. The current state includes coarse hit targets and control roles. In MP4 mode it omits document contents, button labels, page titles, OCR and generated captions. Use `skydive_result` to retrieve progress, the final model response and clip metadata, not the actual video. The final summary is a model report, not independent proof of every action.
+
+In live mode Codex, Claude, Grok and Ollama decide from control names, roles, positions, availability and the current browser title. No window video, form contents or screenshots are sent to these planners. A supplied context or goal still goes to the selected service. A missing MP4 capability is never silently substituted for an approved video job. Inspect `skydive_capabilities.direct_video` and `skydive_status.live_transports`.
 
 ## Goal-driven document jobs
 
@@ -63,7 +71,7 @@ The owner reviews the immutable goal, provider, public pages and outputs once. D
 
 At most three public HTTPS pages, six mandatory phrases, 16 decisions and an eight-minute deadline between steps. Select a note, a PDF or both. Finder selection is optional. Retries count toward the limit. The agent can revisit a listed page or an artifact from this job, but cannot choose new URL destinations, executable code or paths. A page link matching an approved URL can be followed directly. The motion exercise only accepts a response supported by two labels observed in the local video. No page scripts from the network are enabled.
 
-For Helium XHigh, actual MP4 clips are attached after approval. Other providers receive locally derived observations and bounded public text. Inference latency varies. Each window switch requires a new stream with verified ownership. The dedicated browser, TextEdit and Preview are video targets during a mission. Finder selection is verified by Accessibility without viewing other Finder windows.
+For Gemini Neon High and Helium XHigh, actual MP4 clips are attached after approval. Other providers receive locally derived observations and bounded public text. Inference latency varies. Each window switch requires a new stream with verified ownership. The dedicated browser, TextEdit and Preview are video targets during a mission. Finder selection is verified by Accessibility without viewing other Finder windows.
 
 For Atlas Antigravity use `gemini-helium-xhigh` or `gemini-helium-xhigh-2`. Each opens one ACP session. Both the Helium family and the XHigh setting must be confirmed in the configuration reply. If unavailable, the request fails without a model substitution. Other planners are listed in `skydive_capabilities.mission_planners`.
 
@@ -90,7 +98,7 @@ The desktop menu can translate text into a single structured request, display a 
 |---|---|
 | Codex | Signed-in Codex CLI, ephemeral read-only run |
 | Claude personal / team | Claude CLI with tools disabled, Atlas profile directories `claude-personal` and `claude-team` |
-| Antigravity 1 / 2 | `agy acp` with the corresponding Atlas `gemini-first` or `gemini-second` profile |
+| Antigravity Neon High and Helium XHigh | `agy acp` with the corresponding Atlas `gemini-first` or `gemini-second` profile |
 | Grok | Grok CLI single-turn mode with tools, web and subagents disabled |
 | Ollama | Local HTTP on loopback port 11434. Default `qwen2.5:1.5b`. Override with `SKYDIVE_OLLAMA_MODEL` |
 
