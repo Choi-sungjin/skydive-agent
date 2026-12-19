@@ -7,7 +7,7 @@ import signal
 import subprocess
 from threading import Event
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from skydive import codex_media as media, frame_media
 from skydive.live import LiveRun
@@ -213,7 +213,77 @@ class CodexMediaTests(TestCase):
         with patch.object(media, "monotonic", side_effect=[1, 100]), \
                 self.assertRaisesRegex(ValueError, "provider_timeout"):
             self.run_script([])
-        self.child.kill.assert_called_once()
+        self.assertEqual(self.kill.call_args_list[-2:], [
+            call(self.child.pid, signal.SIGTERM), call(self.child.pid, signal.SIGKILL)])
+        self.child.wait.assert_any_call(.15)
+
+    def test_one_job_reuses_process_but_authenticates_and_isolates_each_turn(self):
+        followup = [
+            {"id": 5, "result": {"status": "unsubscribed"}},
+            dict(ACCOUNT, id=6), dict(START, id=7, result=dict(
+                THREAD, thread={"id": "next", "ephemeral": True})),
+            dict(TURN, id=8),
+            item(phase="final_answer", tid="next", text="revised"),
+            FINAL, DONE,  # Delayed notifications from the released thread must be ignored.
+            dict(DONE, params=dict(DONE["params"], threadId="next")),
+        ]
+        with media.job():
+            self.spawn.assert_not_called()
+            self.run_script([*READY, FINAL, DONE, *followup])
+            self.kill.assert_not_called()
+            result = media.ask("new task", None, 2, self.stopped)
+            self.assertEqual(result, ("revised", MODEL))
+            self.spawn.assert_called_once()
+            first, second = [m for m in self.sent() if m["method"] == "thread/start"]
+            self.assertTrue(first["params"]["ephemeral"] and second["params"]["ephemeral"])
+            self.assertEqual(second["params"]["model"], MODEL)
+            self.assertEqual([m["method"] for m in self.sent()].count("account/read"), 2)
+            self.assertEqual([m["params"]["threadId"] for m in self.sent()
+                              if m["method"] == "thread/unsubscribe"], ["thread", "next"])
+            self.assertNotIn("private prompt", str(self.sent()[-2]))
+        self.kill.assert_called_once_with(self.child.pid, signal.SIGTERM)
+        self.assertFalse(Path(self.spawn.call_args.kwargs["cwd"]).exists())
+
+    def test_reused_job_blocks_auth_model_or_thread_drift_before_next_upload(self):
+        next_thread = dict(THREAD, thread={"id": "next", "ephemeral": True}, model="gpt-changed")
+        for suffix, error in (
+            ([dict(id=6, result={"account": {"type": "apiKey"}})], "subscription_login_required"),
+            ([dict(ACCOUNT, id=6), dict(id=7, result=next_thread)], "model_not_confirmed"),
+            ([dict(ACCOUNT, id=6), dict(START, id=7)], "codex_unsafe_thread"),
+        ):
+            with self.subTest(error=error), media.job():
+                self.run_script([*READY, FINAL, DONE, *suffix])
+                with self.assertRaisesRegex(ValueError, error):
+                    media.ask("do not send", self.clip, 2, self.stopped)
+                self.assertNotIn("do not send", str(self.sent()))
+                self.assertEqual(sum(m["method"] == "turn/start" for m in self.sent()), 1)
+
+    def test_interrupt_while_uploading_media_does_not_block_on_full_stdin(self):
+        release = Event()
+        self.kill.side_effect = lambda *_: release.set()
+
+        def write(payload):
+            if b"turn/start" in payload:
+                self.stopped.set()
+                release.wait(timeout=2)
+            return len(payload)
+
+        self.child.stdin.write.side_effect = write
+        self.child.stdout = io.BytesIO(b"".join(json.dumps(m).encode()+b"\n" for m in READY))
+        with media.job():
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                media.ask("x" * 5000, self.clip, 2, self.stopped)
+            self.assertTrue(release.is_set())
+            self.kill.assert_called_once_with(self.child.pid, signal.SIGTERM)
+
+    def test_idle_frames_keep_timing_without_repeated_jpeg_work(self):
+        clip = self.clip.repeat(2, axis=0)
+        with patch.object(Image, "fromarray", wraps=Image.fromarray) as encode:
+            parts = media._inputs("test", clip, 2, self.stopped)
+        self.assertEqual(encode.call_count, len(self.clip))
+        self.assertEqual(len(parts), len(clip)+1)
+        self.assertEqual(parts[1], parts[2])
+        self.assertNotEqual(parts[2], parts[3])
 
     def test_invalid_media_never_launches_or_falls_back(self):
         for frames, rate in ((self.clip[:1], 2), (self.clip[..., :2], 2), (self.clip.astype(float), 2),

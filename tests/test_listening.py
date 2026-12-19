@@ -65,6 +65,31 @@ class GateTests(TestCase):
             for block in background + soft:
                 self.assertEqual(gate.feed(block), (None, None))
 
+    def test_endpoint_accelerates_only_confident_short_phrases(self):
+        quiet_voice = [self.harmonic(v) for v in (.0022, .003, .0027)] * 6
+        noisy = struct.pack("<f", .002) * 320
+        cases = [
+            ("short", [LOUD] * 20, 16),
+            ("soft", [QUIET] * 60 + quiet_voice, 19),
+            ("fragment", [LOUD] * 8, 25),
+            ("hesitation", [LOUD] * 20 + [QUIET] * 10 + [LOUD] * 15, 25),
+            ("long", [LOUD] * 80, 25),
+            ("noisy", [noisy] * 60 + [LOUD] * 20, 25),
+        ]
+        for kind, blocks, pause in cases:
+            with self.subTest(kind=kind):
+                gate = listening._Gate(RATE)
+                events = [gate.feed(block)[0] for block in blocks + [QUIET] * (pause - 1)]
+                self.assertEqual(list(filter(None, events)), ["speech_start"])
+                self.assertEqual(gate.feed(QUIET)[0], "phrase")
+
+    def test_short_in_word_gaps_preserve_one_utterance(self):
+        gate = listening._Gate(RATE)
+        blocks = [LOUD] * 16 + [QUIET] * 9 + [LOUD] * 15 + [QUIET] * 16
+        events = [gate.feed(block) for block in blocks]
+        self.assertEqual([event for event, _ in events if event], ["speech_start", "phrase"])
+        self.assertEqual(events[-1][1], b"".join(blocks))
+
     @skipUnless(find_spec("av"), "PyAV is needed for local recognition")
     def test_quiet_phrase_has_bounded_gain_and_still_requires_vad(self):
         import numpy as np
@@ -200,6 +225,93 @@ class ListenerTests(TestCase):
     def send(self, *events):
         for event, text in events:
             self.writer.write(json.dumps(dict(event=event, text=text)).encode() + b"\n")
+
+    def test_ready_handoff_keeps_exact_worker_and_capture(self):
+        self.send(("loaded", ""), ("ready", ""))
+        self.listener.start()
+        self.assertTrue(self.ready.wait(2))
+        followups = []
+        self.assertTrue(self.listener.handoff(lambda *event: followups.append(event)))
+        self.assertEqual(followups, [("ready", "")])
+        self.send(("speech_start", ""), ("text", "다음 요청"), ("idle", ""))
+        self.assertTrue(self.listener.closed.wait(2))
+        self.assertEqual(self.events, [("ready", "")])
+        self.assertEqual(followups, [("ready", ""), ("speech_start", ""), ("text", "다음 요청"),
+                                     ("no_speech", ""), ("closed", "")])
+        self.assertEqual(self.spawn.call_count, 2)
+        self.worker.wait.assert_called_once()
+        self.capture.wait.assert_called_once()
+
+    def test_hold_inside_callback_preserves_overlapping_and_later_utterances(self):
+        first, live = [], []
+
+        def on_initial(event, text):
+            first.append((event, text))
+            if event == "text":
+                first.append(listener.hold())
+
+        listener = listening.Listener(on_initial)
+        self.addCleanup(listener.stop)
+        listener._emit("ready")
+        listener._emit("speech_start")
+        listener._emit("speech_start")  # next phrase begins before the first is decoded
+        listener._emit("text", "첫 작업")
+        listener._emit("text", "그다음 작업")
+        listener._emit("speech_start")
+        listener._emit("no_speech")
+        listener._emit("speech_start")
+        self.assertEqual(first, [("ready", ""), ("speech_start", ""), ("speech_start", ""),
+                                 ("text", "첫 작업"), True])
+        self.assertTrue(listener.handoff(lambda *event: live.append(event)))
+        listener._emit("text", "취소")
+        self.assertEqual(live, [("ready", ""), ("speech_start", ""), ("text", "그다음 작업"),
+                                ("speech_start", ""), ("no_speech", ""), ("speech_start", ""),
+                                ("text", "취소")])
+        self.spawn.assert_not_called()
+
+    def test_no_handoff_before_ready_or_after_cancel_and_drop_held_text(self):
+        target = Mock()
+        self.assertFalse(self.listener.hold())
+        self.assertFalse(self.listener.handoff(target))
+        self.listener._emit("ready")
+        self.assertTrue(self.listener.hold())
+        self.listener._emit("text", "비공개")
+        self.listener.stop()
+        self.assertFalse(self.listener.handoff(target))
+        self.listener._emit("text", "뒤늦은 응답")
+        self.assertEqual(self.events, [("ready", "")])
+        self.assertIsNone(self.listener._held)
+        target.assert_not_called()
+
+    def test_failed_or_overflowed_handoff_cannot_replay_pending_text(self):
+        for error in ("failed", "overflow"):
+            with self.subTest(error=error):
+                old, new = Mock(), Mock()
+                listener = listening.Listener(old)
+                self.addCleanup(listener.stop)
+                listener._emit("ready")
+                self.assertTrue(listener.hold())
+                listener._emit("text", "비공개")
+                if error == "failed":
+                    listener._emit("error", "microphone_silent")
+                    old.assert_called_with("error", "microphone_silent")
+                else:
+                    for _ in range(16):
+                        listener._emit("speech_start")
+                    old.assert_called_with("error", "recognizer_busy")
+                self.assertFalse(listener.handoff(new))
+                self.assertIsNone(listener._held)
+                self.assertNotIn("비공개", str(old.call_args_list))
+                new.assert_not_called()
+
+    def test_broken_new_consumer_stops_before_receiving_held_content(self):
+        target = Mock(side_effect=RuntimeError("consumer closed"))
+        self.listener._emit("ready")
+        self.listener.hold()
+        self.listener._emit("text", "비공개")
+        self.assertFalse(self.listener.handoff(target))
+        target.assert_called_once_with("ready", "")
+        self.assertFalse(self.listener.handoff(Mock()))
 
     def test_start_repeated_results_and_silence_end(self):
         self.send(("loaded", ""), ("ready", ""), ("speech_start", ""), ("text", "첫 지시"),

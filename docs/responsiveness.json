@@ -1,0 +1,1673 @@
+{
+  "trials": [
+    {
+      "profile": "claude-personal",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 20.2,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 285,
+      "signal_ms": 0,
+      "interrupted_ms": 22,
+      "heard_ms": 3178,
+      "resumed_ms": 624,
+      "action_ms": 4244,
+      "visible_ms": 4479,
+      "complete_ms": 8703,
+      "ended_ms": 8703,
+      "preview_frames": 64,
+      "model": "claude-opus-5-5",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        75
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "codex",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 25.26,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 183,
+      "signal_ms": 0,
+      "interrupted_ms": 23,
+      "heard_ms": 8247,
+      "resumed_ms": 630,
+      "action_ms": 7652,
+      "visible_ms": 7887,
+      "complete_ms": 11162,
+      "ended_ms": 11250,
+      "preview_frames": 107,
+      "model": "gpt-6.3-astra",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        97
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "claude-team",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 17.03,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 285,
+      "signal_ms": 0,
+      "interrupted_ms": 18,
+      "heard_ms": 1656,
+      "resumed_ms": 623,
+      "action_ms": 5875,
+      "visible_ms": 6135,
+      "complete_ms": 9323,
+      "ended_ms": 9324,
+      "preview_frames": 57,
+      "model": "claude-sonnet-5-5",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        194
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "grok",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 39.13,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 294,
+      "signal_ms": 0,
+      "interrupted_ms": 27,
+      "heard_ms": 2418,
+      "resumed_ms": 999,
+      "action_ms": 27326,
+      "visible_ms": 27570,
+      "complete_ms": 30953,
+      "ended_ms": 30953,
+      "preview_frames": 186,
+      "model": "grok-4.6",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        31
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 263.75,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 287,
+      "signal_ms": 0,
+      "interrupted_ms": 4,
+      "heard_ms": 1885,
+      "resumed_ms": 199,
+      "action_ms": 93775,
+      "visible_ms": 94360,
+      "complete_ms": 256806,
+      "ended_ms": 256807,
+      "preview_frames": 1245,
+      "model": "muse-glimmer-1.5:30b",
+      "transport": "ordered-rgb",
+      "frames": [
+        2,
+        2,
+        2
+      ],
+      "fps": [
+        6,
+        6,
+        6
+      ],
+      "age_ms": [
+        181,
+        31,
+        33
+      ],
+      "steps": [
+        "note",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "surfaces": [
+        "browser",
+        "editor",
+        "preview"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": false,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": []
+    },
+    {
+      "profile": "claude-personal",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 15.2,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 585,
+      "signal_ms": 0,
+      "interrupted_ms": 26,
+      "heard_ms": 1150,
+      "resumed_ms": 1068,
+      "action_ms": 154,
+      "scrolled_ms": 497,
+      "visible_ms": 5029,
+      "complete_ms": 7865,
+      "ended_ms": 7865,
+      "preview_frames": 48,
+      "model": "claude-opus-5-5",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        27
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "codex",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 21.36,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 487,
+      "signal_ms": 0,
+      "interrupted_ms": 175,
+      "heard_ms": 4519,
+      "resumed_ms": 1129,
+      "action_ms": 193,
+      "scrolled_ms": 541,
+      "visible_ms": 8793,
+      "complete_ms": 11530,
+      "ended_ms": 11607,
+      "preview_frames": 89,
+      "model": "gpt-6.3-astra",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        24
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 39.62,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 291,
+      "signal_ms": 0,
+      "interrupted_ms": 165,
+      "heard_ms": 1666,
+      "resumed_ms": 333,
+      "action_ms": 25189,
+      "visible_ms": 25515,
+      "complete_ms": 30539,
+      "ended_ms": 30786,
+      "preview_frames": 169,
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        297
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 41.94,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 378,
+      "signal_ms": 0,
+      "interrupted_ms": 199,
+      "heard_ms": 2046,
+      "resumed_ms": 454,
+      "action_ms": 27934,
+      "visible_ms": 28178,
+      "complete_ms": 30897,
+      "ended_ms": 31088,
+      "preview_frames": 191,
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        352
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "gemini-first",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 38.64,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 283,
+      "signal_ms": 0,
+      "interrupted_ms": 204,
+      "heard_ms": 1415,
+      "resumed_ms": 220,
+      "action_ms": 28091,
+      "visible_ms": 28335,
+      "complete_ms": 30996,
+      "ended_ms": 31204,
+      "preview_frames": 187,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        287
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "gemini-second",
+      "task": "foreground_documents",
+      "source": "physical_mic",
+      "seconds": 37.73,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 293,
+      "signal_ms": 0,
+      "interrupted_ms": 164,
+      "heard_ms": 1582,
+      "resumed_ms": 359,
+      "action_ms": 26320,
+      "visible_ms": 26573,
+      "complete_ms": 29286,
+      "ended_ms": 29473,
+      "preview_frames": 178,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [
+        3
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        515
+      ],
+      "steps": [
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": []
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 132.6,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 491,
+      "signal_ms": 0,
+      "interrupted_ms": 19,
+      "heard_ms": 1232,
+      "resumed_ms": 970,
+      "action_ms": 154,
+      "scrolled_ms": 427,
+      "visible_ms": 123352,
+      "complete_ms": 126626,
+      "ended_ms": 126627,
+      "preview_frames": 723,
+      "model": "muse-glimmer-1.5:30b",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        26
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "ollama-vl",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 16.37,
+      "stt_match": false,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 492,
+      "signal_ms": 0,
+      "interrupted_ms": 17,
+      "preview_frames": 76,
+      "model": "ollama-vl",
+      "transport": "ordered-rgb",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [],
+      "error": "no_matching_voice",
+      "ok": false,
+      "surfaces": [],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [],
+      "scroll_checked": false
+    },
+    {
+      "profile": "gemini-helium-xhigh-2",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 43.66,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 284,
+      "signal_ms": 0,
+      "interrupted_ms": 168,
+      "heard_ms": 1434,
+      "resumed_ms": 1142,
+      "action_ms": 170,
+      "scrolled_ms": 435,
+      "visible_ms": 32652,
+      "complete_ms": 35284,
+      "ended_ms": 35520,
+      "preview_frames": 213,
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        141
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "gemini-helium-xhigh",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 48.32,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 486,
+      "signal_ms": 0,
+      "interrupted_ms": 172,
+      "heard_ms": 1237,
+      "resumed_ms": 988,
+      "action_ms": 152,
+      "scrolled_ms": 411,
+      "visible_ms": 37722,
+      "complete_ms": 40497,
+      "ended_ms": 40698,
+      "preview_frames": 245,
+      "model": "gemini-helium-xhigh",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        137
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "gemini-first",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 98.74,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 494,
+      "signal_ms": 0,
+      "interrupted_ms": 194,
+      "heard_ms": 1213,
+      "resumed_ms": 1118,
+      "action_ms": 152,
+      "scrolled_ms": 427,
+      "ended_ms": 91319,
+      "preview_frames": 566,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [
+        "scroll",
+        "observe"
+      ],
+      "error": "provider_timeout",
+      "ok": false,
+      "surfaces": [],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [
+        "provider_timeout"
+      ],
+      "scroll_checked": true
+    },
+    {
+      "profile": "gemini-second",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 7.93,
+      "stt_match": false,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 490,
+      "signal_ms": 0,
+      "interrupted_ms": 169,
+      "preview_frames": 19,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [],
+      "error": "phrase_mismatch",
+      "ok": false,
+      "surfaces": [],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [],
+      "scroll_checked": false
+    },
+    {
+      "profile": "grok",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 33.03,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 491,
+      "signal_ms": 0,
+      "interrupted_ms": 18,
+      "heard_ms": 2260,
+      "resumed_ms": 1042,
+      "action_ms": 188,
+      "scrolled_ms": 465,
+      "visible_ms": 23332,
+      "complete_ms": 26025,
+      "ended_ms": 26025,
+      "preview_frames": 162,
+      "model": "grok-4.6",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        25
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "claude-team",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 15.5,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 187,
+      "signal_ms": 0,
+      "interrupted_ms": 5,
+      "heard_ms": 2579,
+      "resumed_ms": 1048,
+      "action_ms": 193,
+      "scrolled_ms": 456,
+      "visible_ms": 5613,
+      "complete_ms": 8660,
+      "ended_ms": 8661,
+      "preview_frames": 56,
+      "model": "claude-sonnet-5-5",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        26
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "ollama-vl",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 104.89,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 596,
+      "signal_ms": 0,
+      "interrupted_ms": 6,
+      "heard_ms": 2538,
+      "resumed_ms": 1236,
+      "action_ms": 649,
+      "scrolled_ms": 815,
+      "ended_ms": 96984,
+      "preview_frames": 601,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "fps": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "age_ms": [
+        48,
+        26,
+        156,
+        23,
+        23,
+        23,
+        168,
+        56
+      ],
+      "steps": [
+        "scroll",
+        "scroll",
+        "observe",
+        "scroll",
+        "scroll",
+        "scroll",
+        "observe",
+        "observe",
+        "observe"
+      ],
+      "error": "invalid_delivery",
+      "ok": false,
+      "surfaces": [
+        "browser",
+        "browser",
+        "browser",
+        "browser",
+        "browser",
+        "browser",
+        "browser",
+        "browser"
+      ],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "preloaded": true,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [
+        "invalid_delivery",
+        "invalid_delivery",
+        "invalid_delivery",
+        "invalid_delivery"
+      ],
+      "scroll_checked": false
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 13.96,
+      "stt_match": false,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 484,
+      "signal_ms": 0,
+      "interrupted_ms": 5,
+      "preview_frames": 44,
+      "model": "muse-glimmer-1.5",
+      "transport": "ordered-rgb",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [],
+      "error": "phrase_mismatch",
+      "ok": false,
+      "surfaces": [],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "preloaded": false,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [],
+      "scroll_checked": false,
+      "setup": "experimental_muse_weight_preload"
+    },
+    {
+      "profile": "gemini-first",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 87.13,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 583,
+      "signal_ms": 0,
+      "interrupted_ms": 195,
+      "heard_ms": 2615,
+      "resumed_ms": 865,
+      "action_ms": 200,
+      "scrolled_ms": 342,
+      "visible_ms": 69854,
+      "complete_ms": 72719,
+      "ended_ms": 72971,
+      "preview_frames": 453,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        191
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "gemini-second",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 98.56,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 484,
+      "signal_ms": 0,
+      "interrupted_ms": 192,
+      "heard_ms": 9510,
+      "resumed_ms": 866,
+      "action_ms": 189,
+      "scrolled_ms": 327,
+      "visible_ms": 79410,
+      "complete_ms": 82176,
+      "ended_ms": 82375,
+      "preview_frames": 543,
+      "model": "gemini-4-neon-high",
+      "transport": "video/mp4",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        135
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "ollama-vl",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 27.55,
+      "stt_match": true,
+      "reply_match": false,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 584,
+      "signal_ms": 0,
+      "interrupted_ms": 89,
+      "heard_ms": 2718,
+      "resumed_ms": 1186,
+      "action_ms": 549,
+      "scrolled_ms": 699,
+      "visible_ms": 16516,
+      "complete_ms": 19573,
+      "ended_ms": 19574,
+      "preview_frames": 120,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        48
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "reveal",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": false,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": false,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "preloaded": true,
+      "app_steps": [
+        "note",
+        "finder",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 9.0,
+      "stt_match": false,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 673,
+      "signal_ms": 0,
+      "interrupted_ms": 87,
+      "preview_frames": 17,
+      "model": "muse-glimmer-1.5",
+      "transport": "ordered-rgb",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [],
+      "error": "microphone_unavailable",
+      "ok": false,
+      "surfaces": [],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "preloaded": false,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [],
+      "scroll_checked": false,
+      "setup": "experimental_muse_weight_preload"
+    },
+    {
+      "profile": "ollama-vl",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 29.99,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 293,
+      "signal_ms": 0,
+      "interrupted_ms": 46,
+      "heard_ms": 5374,
+      "resumed_ms": 1062,
+      "action_ms": 423,
+      "scrolled_ms": 573,
+      "visible_ms": 15939,
+      "complete_ms": 19154,
+      "ended_ms": 19154,
+      "preview_frames": 134,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        30
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "reveal",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "preloaded": true,
+      "app_steps": [
+        "note",
+        "finder",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 11.37,
+      "stt_match": false,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 484,
+      "signal_ms": 0,
+      "interrupted_ms": 35,
+      "preview_frames": 32,
+      "model": "muse-glimmer-1.5",
+      "transport": "ordered-rgb",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [],
+      "error": "microphone_unavailable",
+      "ok": false,
+      "surfaces": [],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "preloaded": false,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [],
+      "scroll_checked": false,
+      "setup": "experimental_muse_server_preload"
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 10.39,
+      "stt_match": false,
+      "reply_match": false,
+      "page_match": false,
+      "interrupted": true,
+      "onset_ms": 496,
+      "signal_ms": 0,
+      "interrupted_ms": 24,
+      "preview_frames": 38,
+      "model": "muse-glimmer-1.5",
+      "transport": "ordered-rgb",
+      "frames": [],
+      "fps": [],
+      "age_ms": [],
+      "steps": [],
+      "error": "phrase_mismatch",
+      "ok": false,
+      "surfaces": [],
+      "note_pdf_match": false,
+      "returned_to_page": false,
+      "windows_closed": 0,
+      "cleanup_verified": true,
+      "app_steps": [],
+      "browser_closed": true,
+      "delivery": false,
+      "retry_errors": [],
+      "scroll_checked": false
+    },
+    {
+      "profile": "muse-glimmer-1.5",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 107.33,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 191,
+      "signal_ms": 0,
+      "interrupted_ms": 20,
+      "heard_ms": 2447,
+      "resumed_ms": 921,
+      "action_ms": 192,
+      "scrolled_ms": 334,
+      "visible_ms": 96901,
+      "complete_ms": 100534,
+      "ended_ms": 100535,
+      "preview_frames": 580,
+      "model": "muse-glimmer-1.5:30b",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        25
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true,
+      "leading_silence_trim_ms": 200
+    },
+    {
+      "profile": "ollama-vl",
+      "task": "foreground_scroll_documents",
+      "source": "physical_mic",
+      "seconds": 29.51,
+      "stt_match": true,
+      "reply_match": true,
+      "page_match": true,
+      "interrupted": true,
+      "onset_ms": 369,
+      "signal_ms": 0,
+      "interrupted_ms": 51,
+      "heard_ms": 2916,
+      "resumed_ms": 1362,
+      "action_ms": 686,
+      "scrolled_ms": 841,
+      "visible_ms": 17315,
+      "complete_ms": 20206,
+      "ended_ms": 20207,
+      "preview_frames": 118,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "frames": [
+        2
+      ],
+      "fps": [
+        6
+      ],
+      "age_ms": [
+        47
+      ],
+      "steps": [
+        "scroll",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "error": null,
+      "ok": true,
+      "surfaces": [
+        "browser"
+      ],
+      "note_pdf_match": true,
+      "returned_to_page": true,
+      "windows_closed": 3,
+      "cleanup_verified": true,
+      "preloaded": true,
+      "app_steps": [
+        "note",
+        "browser",
+        "pdf",
+        "finder"
+      ],
+      "finder_target": "pdf",
+      "browser_closed": true,
+      "delivery": true,
+      "retry_errors": [],
+      "scroll_checked": true,
+      "leading_silence_trim_ms": 200
+    }
+  ],
+  "handoff": {
+    "source": "physical_mic",
+    "first_match": true,
+    "followup_match": true,
+    "same_mic_and_recognizer": true,
+    "handoff": true,
+    "cancelled_old_decision": true,
+    "closed": true,
+    "released": true,
+    "ok": true,
+    "events": [
+      "ready",
+      "speech_start",
+      "speech_start",
+      "text",
+      "speech_start",
+      "text",
+      "no_speech",
+      "closed"
+    ],
+    "heard_after_handoff_ms": 2890
+  },
+  "other_handoff_attempts": [
+    {
+      "source": "physical_mic",
+      "first_match": true,
+      "followup_match": true,
+      "same_mic_and_recognizer": true,
+      "handoff": true,
+      "cancelled_old_decision": true,
+      "closed": true,
+      "ok": false,
+      "heard_after_handoff_ms": 1882
+    },
+    {
+      "source": "physical_mic",
+      "first_match": true,
+      "followup_match": false,
+      "same_mic_and_recognizer": false,
+      "handoff": true,
+      "cancelled_old_decision": false,
+      "closed": true,
+      "released": false,
+      "ok": false,
+      "events": [
+        "ready",
+        "speech_start",
+        "text",
+        "speech_start",
+        "closed"
+      ]
+    }
+  ]
+}

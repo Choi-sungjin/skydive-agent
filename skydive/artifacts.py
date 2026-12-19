@@ -46,6 +46,7 @@ class Workspace:
         self.directory = root / secrets.token_hex(8)
         self.directory.mkdir(mode=0o700)
         self._records = {}
+        self.before_write = None
 
     @property
     def files(self):
@@ -86,6 +87,8 @@ class Workspace:
                 return dict(ok=False, app=app, error="pdf_render_failed")
         else:
             data = text.encode("utf-8")
+        if self.before_write:
+            self.before_write()
         suffix = "pdf" if kind == "pdf" else "txt"
         path = self.directory / f"Skydive-{secrets.token_hex(4)}.{suffix}"
         try:

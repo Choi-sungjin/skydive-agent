@@ -41,11 +41,14 @@ def _message(prompt, frames, fps, stopped):
         raise ValueError("invalid_video_request")
     blocks = []
     size = 0
-    for frame in frames:
+    # ScreenCaptureKit repeats an unchanged window. Reuse its JPEG only
+    # within this call, but keep one block per sample with the original FPS.
+    for index, frame in enumerate(frames):
         _check(stopped)
-        with BytesIO() as buffer:
-            Image.fromarray(frame).save(buffer, format="JPEG", quality=90, subsampling=0)
-            data = base64.b64encode(buffer.getvalue()).decode("ascii")
+        if index == 0 or not np.array_equal(frame, frames[index - 1]):
+            with BytesIO() as buffer:
+                Image.fromarray(frame).save(buffer, format="JPEG", quality=90, subsampling=0)
+                data = base64.b64encode(buffer.getbuffer()).decode("ascii")
         size += len(data)
         if size > MAX_BYTES or len(data) > 5 * 1024 * 1024:
             raise ValueError("video_too_large")
@@ -66,7 +69,7 @@ def _run(argv, env, work, data, stopped, timeout):
                     os.killpg(proc.pid, signal.SIGKILL)
 
         def watch():
-            while not done.wait(.1):
+            while not done.wait(.025):
                 if stopped is not None and stopped.is_set():
                     kill()
                     return
@@ -153,7 +156,7 @@ def ask(profile, prompt, frames, fps, stopped):
            if k == "CLAUDE_CONFIG_DIR" or not k.startswith(("ANTHROPIC_", "CLAUDE_", "AWS_"))}
     argv = list(argv)
     argv[argv.index("--output-format") + 1] = "stream-json"
-    argv.extend(["--input-format", "stream-json", "--verbose", "--restricted",
+    argv.extend(["--input-format", "stream-json", "--verbose", "--restricted", "--prompt-suggestions", "false",
                  "--permission-prompts", "none", "--disable-slash-commands", "--no-chrome",
                  "--settings", '{"disableAllHooks":true}', "--system-prompt", SYSTEM])
     try:
@@ -169,6 +172,8 @@ def ask(profile, prompt, frames, fps, stopped):
             else:
                 payload = _message(prompt, frames, fps, stopped)
             code, raw = _run(argv, env, work, payload, stopped, 80)
-            return _response(raw, code)
+            reply = _response(raw, code)
+            _check(stopped)
+            return reply
     except OSError:
         raise ValueError("provider_unavailable") from None

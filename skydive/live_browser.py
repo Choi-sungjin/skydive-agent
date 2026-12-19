@@ -550,7 +550,9 @@ class LiveBrowser(Browser):
                     return self._reply(action, "invalid_scroll")
                 self._move(agent)
                 self._page.evaluate("dy => window.scrollBy({top:dy, behavior:'instant'})", delta)
-                self._page.wait_for_timeout(170)
+                # The instant scroll updates scrollY synchronously. Yield a paint
+                # before reading the fresh control map and verified position.
+                self._page.wait_for_timeout(40)
             elif action == "back":
                 if len(self._history) < 2:
                     return self._reply(action, "no_history")

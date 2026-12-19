@@ -190,18 +190,95 @@ class ComposerTests(TestCase):
         self.desk.from_bar.assert_not_called()
         self.reply.assert_not_called()
 
-    def test_auto_voice_starts_once_and_rearms_for_live_followups(self):
+    def test_auto_voice_transfers_original_listener_to_exact_live_ticket(self):
         session=self.enable_auto()
         self.send("mic")
         listener=self.panel.recorder
+
+        def adopt(ticket, *, listen, listener):
+            self.assertTrue(listen)
+            self.assertIs(ticket, self.desk.running)
+            self.assertIsNone(self.panel.recorder)
+            listener.hold.assert_called_once()
+            self.desk.live_desk.listener = listener
+            return True
+
+        self.desk.live_desk.start.side_effect = adopt
         with patch.object(vibe.automatic,"current_window",return_value=None):
             listener.callback("text","지금 보이는 앱을 확인해 줘")
-        listener.stop.assert_called_once()
+        listener.stop.assert_not_called()
+        listener.start.assert_called_once()
+        self.listeners.assert_called_once()
         self.assertIsNone(self.panel.recorder)
-        self.assertIs(self.desk.jobs.get_nowait()[-1],session)
-        self.desk.live_desk.start.assert_called_once_with(self.desk.running,listen=True)
+        self.assertIs(self.desk.live_desk.listener,listener)
+        job = self.desk.jobs.get_nowait()
+        self.assertIs(job[-1],session)
+        self.assertIs(job[0], self.desk.running)
+        self.desk.live_desk.start.assert_called_once_with(self.desk.running,listen=True,listener=listener)
+        self.panel.speech(listener, "text", "늦은 원본 콜백")
+        self.assertTrue(self.desk.jobs.empty())
         self.assertFalse(any(p["op"]=="draft" for p in self.packets()))
         self.assertFalse(self.pending)
+
+    def test_auto_holds_before_idle_then_drops_stale_result_on_manual_switch(self):
+        self.enable_auto()
+        self.send("mic")
+        listener = self.panel.recorder
+        queued = []
+        self.panel.idle = lambda callback, *args: queued.append((callback, args))
+        listener.callback("text", "현재 창 관찰")
+        listener.hold.assert_called_once()
+        self.desk.approve.assert_not_called()
+        self.send("manual")
+        for callback, args in queued:
+            callback(*args)
+        listener.stop.assert_called_once()
+        self.desk.live_desk.start.assert_not_called()
+        self.desk.approve.assert_not_called()
+
+    def test_refused_voice_launch_stops_listener_and_keeps_draft(self):
+        session = self.enable_auto()
+        self.send("mic")
+        listener = self.panel.recorder
+        with patch.object(session, "pin", side_effect=ValueError("not available")):
+            listener.callback("text", "보존할 요청")
+        listener.stop.assert_called_once()
+        self.assertIsNone(self.panel.recorder)
+        self.assertTrue(self.desk.jobs.empty())
+        self.desk.live_desk.start.assert_not_called()
+        self.assertIn(dict(op="draft", text="보존할 요청"), self.packets())
+
+    def test_failed_warm_handoff_never_enqueues_work_or_reopens_microphone(self):
+        self.enable_auto()
+        self.send("mic")
+        listener = self.panel.recorder
+        self.desk.live_desk.start.return_value = False
+
+        def finish(ticket, receipt):
+            self.desk.inbox.complete(ticket, receipt)
+            self.desk.running = None
+
+        self.desk.finish.side_effect = finish
+        with patch.object(vibe.automatic, "current_window", return_value=None):
+            listener.callback("text", "작업 시작")
+        self.desk.finish.assert_called_once()
+        self.assertEqual(self.desk.finish.call_args.args[1]["error"], "microphone_unavailable")
+        self.assertTrue(self.desk.jobs.empty())
+        self.assertFalse(self.desk.listen_jobs)
+        self.listeners.assert_called_once()
+        listener.stop.assert_called_once()
+
+    def test_warm_listener_is_not_accepted_for_a_different_approval(self):
+        session = self.enable_auto()
+        cmd = session.prepare("현재 창 확인")
+        self.desk.inbox.receive(dict(op="submit", agent="local", command=cmd.wire()))
+        item, = self.desk.inbox.pending()
+        self.desk.current = item
+        self.ui.Bridge.approve(self.desk, listener=Mock())
+        self.ui.Bridge.approve(self.desk, automatic_session=session, exact=item, listener=Mock())
+        self.assertEqual(item.state, "pending")
+        self.assertTrue(self.desk.jobs.empty())
+        self.desk.live_desk.start.assert_not_called()
 
     def test_auto_stops_before_late_recognizer_reply(self):
         session=self.enable_auto()
@@ -358,6 +435,19 @@ class ComposerTests(TestCase):
         self.desk.from_bar.assert_not_called()
         self.listeners.assert_not_called()
         self.assertEqual(self.panel.history, [])
+
+    def test_status_exposes_preparing_ready_and_speech_without_a_transcript(self):
+        self.send("mic")
+        listener=self.panel.recorder
+        self.assertIn("준비 중",self.packets()[-1]["status"])
+        listener.callback("ready","")
+        self.assertIn("듣는 중",self.packets()[-1]["status"])
+        listener.callback("speech_start","")
+        self.assertIn("음성 인식 중",self.packets()[-1]["status"])
+        self.send("mic")
+        self.assertFalse(self.packets()[-1]["listening"])
+        self.assertEqual(self.panel.note,"")
+        self.reply.assert_not_called()
 
     def test_only_current_voice_callback_can_supply_one_unsent_draft(self):
         self.send("mic")

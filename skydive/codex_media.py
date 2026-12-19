@@ -1,7 +1,7 @@
 """Codex app-server visual input, in-memory on stdio. No temporary media files."""
 import base64
 from collections import deque
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 import io
 import json
 import os
@@ -10,14 +10,15 @@ import re
 import signal
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Thread, local
 from time import monotonic
 
 from .drivers import command, _model_id
 from .ipc import _unique_object
 
 
-def _inputs(prompt, frames, fps):
+def _inputs(prompt, frames, fps, stopped=None):
+    import numpy as np
     from PIL import Image
     if (getattr(frames, "ndim", 0) != 4 or frames.shape[3] != 3 or str(frames.dtype) != "uint8"
             or not 2 <= len(frames) <= 18 or not all(0 < n <= 2048 for n in frames.shape[1:3])
@@ -26,11 +27,14 @@ def _inputs(prompt, frames, fps):
     if type(prompt) is not str or not prompt.strip() or len(prompt) > 64000:
         raise ValueError("invalid_prompt")
     parts = [dict(type="text", text=prompt + f"\nLive video: {len(frames)} RGB frames in order at {fps:g} fps.")]
-    for frame in frames:
-        data = io.BytesIO()
-        Image.fromarray(frame).save(data, format="JPEG", quality=87)
-        parts.append(dict(type="image", url="data:image/jpeg;base64," +
-                          base64.b64encode(data.getvalue()).decode("ascii")))
+    for index, frame in enumerate(frames):
+        if stopped is not None and stopped.is_set():
+            raise ValueError("cancelled")
+        if index == 0 or not np.array_equal(frame, frames[index - 1]):
+            with io.BytesIO() as data:
+                Image.fromarray(frame).save(data, format="JPEG", quality=87)
+                url = "data:image/jpeg;base64," + base64.b64encode(data.getbuffer()).decode("ascii")
+        parts.append(dict(type="image", url=url))
     return parts
 
 
@@ -50,136 +54,249 @@ def _turn(data):
     return turn
 
 
+_worker = local()
+
+
+class _Server:
+    """Reuse only the CLI process. Never carry a model conversation into the next request."""
+
+    def __init__(self, env):
+        args = ["codex", "app-server", "--listen", "stdio://", "-c", "project_doc_max_bytes=0",
+                "-c", "features.shell_tool=false", "-c", 'web_search="disabled"', "-c", "mcp_servers={}"]
+        self.work = TemporaryDirectory()
+        self.events = Queue()
+        self.pending = deque()
+        self.seq = 0
+        self.writer = None
+        self.seen = set()
+        try:
+            self.proc = subprocess.Popen(
+                args, cwd=self.work.name, env=env, stdout=subprocess.PIPE, stdin=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, start_new_session=True)
+        except BaseException:
+            self.work.cleanup()
+            raise
+        self.reader = Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self):
+        try:
+            for line in self.proc.stdout:
+                self.events.put(json.loads(line, object_pairs_hook=_unique_object))
+        except (ValueError, OSError, RecursionError):
+            pass
+        finally:
+            self.events.put(None)
+
+    def close(self):
+        proc = self.proc
+        try:
+            if proc.poll() is None:
+                with suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGTERM)
+                try:
+                    proc.wait(.15)
+                except subprocess.TimeoutExpired:
+                    with suppress(ProcessLookupError):
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    proc.wait()
+            self.reader.join(timeout=.1)
+            if self.writer:
+                self.writer.join(timeout=.05)
+            # Avoid waiting for a Python stream lock held by a delayed worker.
+            if not self.writer or not self.writer.is_alive():
+                with suppress(OSError):
+                    proc.stdin.close()
+            if not self.reader.is_alive():
+                with suppress(OSError):
+                    proc.stdout.close()
+        finally:
+            self.work.cleanup()
+
+    def _check(self):
+        if self.stopped.is_set():
+            raise ValueError("cancelled")
+        if monotonic() >= self.deadline:
+            raise ValueError("provider_timeout")
+
+    def _send(self, **packet):
+        self._check()
+        data = json.dumps(packet, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        self._check()
+        stream = self.proc.stdin
+        if len(data) <= 4096:
+            stream.write(data)
+            stream.flush()
+            return
+        # An unresponsive app-server can block a large pipe write indefinitely.
+        ready = Queue()
+
+        def upload():
+            try:
+                stream.write(data)
+                stream.flush()
+                ready.put(True)
+            except (ValueError, OSError):
+                ready.put(False)
+
+        self.writer = Thread(target=upload, daemon=True)
+        self.writer.start()
+        while True:
+            self._check()
+            try:
+                sent = ready.get(timeout=.025)
+            except Empty:
+                continue
+            self.writer = None
+            if not sent:
+                raise ValueError("codex_unavailable")
+            return
+
+    def _receive(self):
+        while True:
+            self._check()
+            try:
+                msg = self.events.get(timeout=.025)
+            except Empty:
+                continue
+            self._check()
+            if not isinstance(msg, dict) or not isinstance(msg.get("params", {}), dict):
+                raise ValueError("codex_unavailable")
+            if "method" in msg and "id" in msg:
+                self._send(id=msg["id"], error={"code": -32601, "message": "Operation not available"})
+                raise ValueError("unexpected_provider_tool")
+            if msg.get("method") == "account/updated" and msg.get("params", {}).get("authMode") != "chatgpt":
+                raise ValueError("subscription_login_required")
+            return msg
+
+    def _request(self, method, **params):
+        self.seq += 1
+        self._send(id=self.seq, method=method, params=params)
+        while True:
+            event = self._receive()
+            if type(event.get("id")) is int and event["id"] == self.seq:
+                if "error" in event or not isinstance(event.get("result"), dict):
+                    raise ValueError("codex_" + method.split("/")[0] + "_failed")
+                return event["result"]
+            if method == "turn/start" and "method" in event:
+                # Some servers begin sending events before acknowledging the turn.
+                self.pending.append(event)
+
+    def ask(self, blocks, stopped, pinned, reusable):
+        self.stopped = stopped
+        self.deadline = monotonic() + 95
+        if self.seq == 0:
+            self._request("initialize", clientInfo={"name": "skydive_agent", "version": "1.0.0"},
+                          capabilities={"experimentalApi": True})
+            self._send(method="initialized")
+        account = self._request("account/read", refreshToken=False).get("account")
+        if not isinstance(account, dict) or account.get("type") != "chatgpt":
+            raise ValueError("subscription_login_required")
+        del account
+        thread = self._request(
+            "thread/start", cwd=self.work.name, ephemeral=True, sandbox="read-only", approvalPolicy="never",
+            dynamicTools=[], selectedCapabilityRoots=[], allowProviderModelFallback=False,
+            baseInstructions="You are a visual planner only. Never use tools or access files. Respond only to the current user prompt.",
+            config={"project_doc_max_bytes": 0, "web_search": "disabled"},
+            **({"model": pinned} if pinned else {}))
+        info = thread.get("thread")
+        sandbox = thread.get("sandbox")
+        if (not isinstance(info, dict) or not isinstance(info.get("id"), str) or not info["id"]
+                or info["id"] in self.seen or info.get("ephemeral") is not True
+                or thread.get("approvalPolicy") != "never"
+                or not isinstance(sandbox, dict) or sandbox.get("type") != "readOnly"
+                or sandbox.get("networkAccess")):
+            raise ValueError("codex_unsafe_thread")
+        tid = info["id"]
+        self.seen.add(tid)
+        model = _model_id(thread.get("model"))
+        if (thread.get("modelProvider") != "openai" or not re.match(r"^(gpt-|codex-|o[1-9])", model)
+                or (pinned and pinned != model)):
+            raise ValueError("model_not_confirmed")
+        started = _turn(self._request("turn/start", threadId=tid, model=model, input=blocks))
+        text = ""
+        while True:
+            self._check()
+            event = self.pending.popleft() if self.pending else self._receive()
+            params = event.get("params", {})
+            if params.get("threadId") != tid:
+                continue
+            method = event.get("method")
+            if method == "model/rerouted":
+                raise ValueError("model_not_confirmed")
+            if method in ("item/started", "item/completed") and params.get("turnId") == started["id"]:
+                item = params.get("item")
+                _check_item(item)
+                if (method == "item/completed" and item["type"] == "agentMessage"
+                        and item.get("phase") in (None, "final_answer")):
+                    text = item.get("text")
+            if method == "turn/completed":
+                turn = _turn(params)
+                if turn["id"] != started["id"]:
+                    continue
+                if (turn.get("status") != "completed" or turn.get("error") is not None
+                        or not isinstance(text, str) or not text.strip()):
+                    raise ValueError("codex_turn_incomplete")
+                if reusable:
+                    # Unsubscribe promptly. The unique ID prevents a late response from
+                    # satisfying the account, thread or turn request of a subsequent call.
+                    self.seq += 1
+                    self._send(id=self.seq, method="thread/unsubscribe", params={"threadId": tid})
+                self._check()
+                return text.strip(), model
+
+
+class _Job:
+    def __init__(self):
+        self.server = None
+        self.model = ""
+        self.profile = None
+
+    def close(self):
+        if self.server:
+            server, self.server = self.server, None
+            server.close()
+
+
+@contextmanager
+def job():
+    """Own one lazy local app-server for the duration of this worker's desktop job."""
+    previous = getattr(_worker, "job", None)
+    current = _worker.job = _Job()
+    try:
+        yield
+    finally:
+        _worker.job = previous
+        current.close()
+
+
 def ask(prompt, frames, fps, stopped):
-    """Submit one prompt to a disposable ChatGPT thread and accept its final answer only."""
+    """One isolated, reauthenticated thread per prompt, even inside job()."""
     if stopped.is_set():
         raise ValueError("cancelled")
-    blocks = [dict(type="text", text=prompt)] if frames is None else _inputs(prompt, frames, fps)
-    args = ["codex", "app-server", "--listen", "stdio://", "-c", "project_doc_max_bytes=0",
-            "-c", "features.shell_tool=false", "-c", 'web_search="disabled"',
-            "-c", "mcp_servers={}"]
+    blocks = [dict(type="text", text=prompt)] if frames is None else _inputs(prompt, frames, fps, stopped)
     _, env = command("codex")
     for key in ("CODEX_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL"):
         env.pop(key, None)
-    with TemporaryDirectory() as temp:
-        proc = subprocess.Popen(args, cwd=temp, env=env, stdout=subprocess.PIPE, stdin=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, start_new_session=True)
-        events = Queue()
-        pending = deque()
-        deadline = monotonic() + 95
-
-        def read():
-            try:
-                for line in proc.stdout:
-                    events.put(json.loads(line, object_pairs_hook=_unique_object))
-            except (ValueError, OSError, RecursionError):
-                pass
-            finally:
-                events.put(None)
-
-        def send(**packet):
-            if stopped.is_set():
-                raise ValueError("cancelled")
-            proc.stdin.write(json.dumps(packet, separators=(",", ":")).encode() + b"\n")
-            proc.stdin.flush()
-
-        def receive():
-            while monotonic() < deadline:
-                if stopped.is_set():
-                    raise ValueError("cancelled")
-                try:
-                    msg = events.get(timeout=.15)
-                except Empty:
-                    continue
-                if stopped.is_set():
-                    raise ValueError("cancelled")
-                if not isinstance(msg, dict) or not isinstance(msg.get("params", {}), dict):
-                    raise ValueError("codex_unavailable")
-                if "method" in msg and "id" in msg:
-                    send(id=msg["id"], error={"code": -32601, "message": "Operation not available"})
-                    raise ValueError("unexpected_provider_tool")
-                if msg.get("method") == "account/updated" and msg.get("params", {}).get("authMode") != "chatgpt":
-                    raise ValueError("subscription_login_required")
-                return msg
-            raise ValueError("provider_timeout")
-
-        def request(i, method, params):
-            send(id=i, method=method, params=params)
-            while True:
-                event = receive()
-                if type(event.get("id")) is int and event["id"] == i:
-                    if "error" in event or not isinstance(event.get("result"), dict):
-                        raise ValueError("codex_" + method.split("/")[0] + "_failed")
-                    return event["result"]
-                if method == "turn/start" and "method" in event:
-                    # Some servers begin sending item events before acknowledging the turn.
-                    pending.append(event)
-
-        worker = Thread(target=read, daemon=True)
-        worker.start()
-        try:
-            request(1, "initialize", dict(clientInfo={"name": "skydive_agent", "version": "1.0.0"},
-                                          capabilities={"experimentalApi": True}))
-            send(method="initialized")
-            account = request(2, "account/read", {"refreshToken": False}).get("account")
-            if not isinstance(account, dict) or account.get("type") != "chatgpt":
-                raise ValueError("subscription_login_required")
-            del account
-            thread = request(3, "thread/start", dict(
-                cwd=temp, ephemeral=True, sandbox="read-only", approvalPolicy="never",
-                dynamicTools=[], selectedCapabilityRoots=[], allowProviderModelFallback=False,
-                baseInstructions="You are a visual planner only. Never use tools or access files. Respond only to the current user prompt.",
-                config={"project_doc_max_bytes": 0, "web_search": "disabled"}))
-            info = thread.get("thread")
-            sandbox = thread.get("sandbox")
-            if (not isinstance(info, dict) or not isinstance(info.get("id"), str) or not info["id"]
-                    or info.get("ephemeral") is not True or thread.get("approvalPolicy") != "never"
-                    or not isinstance(sandbox, dict) or sandbox.get("type") != "readOnly"
-                    or sandbox.get("networkAccess")):
-                raise ValueError("codex_unsafe_thread")
-            tid = info["id"]
-            model = _model_id(thread.get("model"))
-            if thread.get("modelProvider") != "openai" or not re.match(r"^(gpt-|codex-|o[1-9])", model):
-                raise ValueError("model_not_confirmed")
-            started = _turn(request(4, "turn/start", dict(threadId=tid, model=model, input=blocks)))
-            text = ""
-            while True:
-                event = pending.popleft() if pending else receive()
-                params = event.get("params", {})
-                if params.get("threadId") != tid:
-                    continue
-                method = event.get("method")
-                if method == "model/rerouted":
-                    raise ValueError("model_not_confirmed")
-                if method in ("item/started", "item/completed") and params.get("turnId") == started["id"]:
-                    item = params.get("item")
-                    _check_item(item)
-                    if (method == "item/completed" and item["type"] == "agentMessage"
-                            and item.get("phase") in (None, "final_answer")):
-                        text = item.get("text")
-                if method == "turn/completed":
-                    turn = _turn(params)
-                    if turn["id"] != started["id"]:
-                        continue
-                    if (turn.get("status") != "completed" or turn.get("error") is not None
-                            or not isinstance(text, str) or not text.strip()):
-                        raise ValueError("codex_turn_incomplete")
-                    if stopped.is_set():
-                        raise ValueError("cancelled")
-                    return text.strip(), model
-        finally:
-            if proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
-                try:
-                    proc.wait(3)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
-            worker.join(timeout=1)
-            with suppress(OSError):
-                proc.stdin.close()
-            with suppress(OSError):
-                proc.stdout.close()
+    profile = tuple(env.get(k) for k in ("CODEX_HOME", "HOME", "PATH"))
+    active = getattr(_worker, "job", None)
+    current = active or _Job()
+    try:
+        if current.profile is not None and profile != current.profile:
+            raise ValueError("subscription_login_required")
+        if stopped.is_set():
+            raise ValueError("cancelled")
+        if current.server and current.server.proc.poll() is not None:
+            current.close()
+        if current.server is None:
+            current.server = _Server(env)
+            current.profile = profile
+        reply, model = current.server.ask(blocks, stopped, current.model, active is not None)
+        current.model = model
+        return reply, model
+    except BaseException:
+        current.close()
+        raise
+    finally:
+        if active is None:
+            current.close()

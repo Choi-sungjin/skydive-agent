@@ -9,7 +9,8 @@ from .hangul import compose
 
 class Turn:
     """Soft cancellation is permanent for this decision, independent of emergency stop."""
-    def __init__(self, stop, number, messages):
+    def __init__(self, stop, number, messages, generation=0):
+        self.generation = generation
         self.stop = stop
         self.obsolete = Event()
         self.revision = number
@@ -33,7 +34,7 @@ class Steering:
     def __init__(self, stop):
         self.stop = stop
         self.changed = Condition()
-        self.revision = self.pending = self.received = self.interruptions = 0
+        self.generation = self.revision = self.pending = self.received = self.interruptions = 0
         self.paused = self.closed = self.cancelled = False
         self.messages = []
         self.turn = None
@@ -47,6 +48,7 @@ class Steering:
                 self.samples += int(frame is not None)
 
     def _interrupt(self):
+        self.generation += 1
         if self.turn is not None and not self.turn.obsolete.is_set():
             self.turn.obsolete.set()
             self.interruptions += 1
@@ -102,7 +104,7 @@ class Steering:
                 self.changed.wait(.05)
             if self.closed or self.stop.is_set():
                 raise ValueError("cancelled")
-            self.turn = Turn(self.stop, self.revision, tuple(self.messages))
+            self.turn = Turn(self.stop, self.revision, tuple(self.messages), self.generation)
             return self.turn
 
     def commit(self, token):
@@ -114,10 +116,26 @@ class Steering:
             self.turn = None
             return True
 
-    def seal(self, token):
+    def current(self, token):
+        """Check again after blocking preparation, before a new OS side effect."""
+        with self.changed:
+            return (not self.closed and not token.is_set() and not self.paused and not self.pending
+                    and token.generation == self.generation and token.revision == self.revision)
+
+    def seal(self, token, *, settle_local_until=None):
         """Avoid racing a new voice onset or text update against final verification."""
         with self.changed:
-            if self.stop.is_set() or self.pending or self.paused or token.revision != self.revision:
+            if settle_local_until is not None:
+                # A completed local-only action must not start sending video
+                # just because the VAD detected noise with no new transcript.
+                while (self.pending or self.paused) and token.revision == self.revision:
+                    if self.stop.is_set() or self.closed:
+                        return False
+                    if monotonic() >= settle_local_until:
+                        raise ValueError("live_timeout")
+                    self.changed.wait(.05)
+            if (self.closed or self.stop.is_set() or self.pending or self.paused or token.revision != self.revision
+                    or (settle_local_until is None and token.generation != self.generation)):
                 return False
             self.finish()
             return True

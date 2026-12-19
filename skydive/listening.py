@@ -10,7 +10,7 @@ import select
 import stat
 import subprocess
 import sys
-from threading import Event, Lock, Thread
+from threading import Event, Lock, RLock, Thread
 
 if __name__ == "__main__":
     # Executed via python -I, independent of the caller's working directory.
@@ -35,6 +35,7 @@ class _Gate:
         self.idle = self.voiced = self.quiet = self.zeros = 0
         self.audio = None
         self.soft = False
+        self.hesitant = False
         self.window = None
         self.band_levels = deque(maxlen=3)
 
@@ -57,6 +58,14 @@ class _Gate:
         # windowed power tends to stay flat over three consecutive blocks.
         self.band_levels.append(energy)
         return len(self.band_levels) < 3 or max(self.band_levels) > 1.2 * min(self.band_levels)
+
+    def _endpoint(self):
+        # Keep the original half second for fragments, longer commands, noisy
+        # rooms and speakers who have already paused mid-sentence. A clear
+        # short command can finish after 320 ms, a softer one after 380 ms.
+        if not 15 <= self.voiced <= 75 or self.noise > .0012 or self.hesitant:
+            return 25
+        return 19 if self.soft else 16
 
     def feed(self, block):
         import numpy as np
@@ -88,6 +97,7 @@ class _Gate:
                     self.band_levels.clear()
                     self.lead.clear()
                     self.quiet = self.idle = 0
+                    self.hesitant = False
                     return "speech_start", None
             else:
                 self.noise = .97 * self.noise + .03 * rms
@@ -99,10 +109,11 @@ class _Gate:
             self.audio.extend(block)
             if rms >= max(.001 if self.soft else .0028, self.noise * 1.6):
                 self.voiced += 1
+                self.hesitant |= self.quiet >= 10  # a prior pause of at least 200 ms
                 self.quiet = 0
             else:
                 self.quiet += 1
-            if self.quiet >= 25 or len(self.audio) >= self.rate * voice.MAX_SECONDS * 4:
+            if self.quiet >= self._endpoint() or len(self.audio) >= self.rate * voice.MAX_SECONDS * 4:
                 utterance, self.audio = self.audio, None
                 voiced, self.voiced = self.voiced, 0
                 self.soft = False
@@ -213,6 +224,10 @@ class Listener:
         self._lock = Lock()
         self._children = []
         self._started = False
+        self._dispatch = RLock()
+        self._ready = False
+        self._pending = 0
+        self._held = None
 
     def start(self):
         with self._lock:
@@ -228,6 +243,41 @@ class Listener:
                 if child.poll() is None:
                     with suppress(ProcessLookupError):
                         child.kill()
+        with self._dispatch:
+            self._held = None
+            self._pending = 0
+            self._ready = False
+
+    def hold(self):
+        """Hold subsequent events during an approved switch of callback.
+
+        Safe inside the first text callback. The caller must either hand off
+        this same listener to the approved job or stop it on failure.
+        """
+        with self._dispatch:
+            if not self._ready or self._stop.is_set():
+                return False
+            if self._held is None:
+                self._held = []
+            return True
+
+    def handoff(self, callback):
+        """Synchronously attach a new consumer without reopening the mic/model.
+
+        No completed transcript is replayed. In-flight speech still has to
+        suspend the new consumer until its matching text or no_speech event.
+        """
+        with self._dispatch:
+            if not callable(callback) or not self._ready or self._stop.is_set():
+                return False
+            held, self._held = self._held or [], None
+            self.callback = callback
+            self._deliver("ready", "")
+            for _ in range(self._pending):
+                self._deliver("speech_start", "")
+            for kind, text in held:
+                self._emit(kind, text)
+            return not self._stop.is_set()
 
     def _spawn(self, argv, source, destination):
         with self._lock:
@@ -264,6 +314,33 @@ class Listener:
             self._emit(event, text)
 
     def _emit(self, event, text=""):
+        with self._dispatch:
+            if self._stop.is_set() and event != "closed":
+                return
+            if event in ("error", "closed"):
+                self._ready = False
+                self._pending = 0
+                self._held = None
+            elif event == "ready":
+                self._ready = True
+            elif self._held is not None:
+                # Never silently lose a stop command or accumulate unbounded
+                # text when the UI stalls. Fail closed on the old owner.
+                if len(self._held) >= 16:
+                    self._held = None
+                    self._ready = False
+                    self._deliver("error", "recognizer_busy")
+                    self.stop()
+                else:
+                    self._held.append((event, text))
+                return
+            elif event == "speech_start":
+                self._pending += 1
+            elif event in ("text", "no_speech"):
+                self._pending = max(0, self._pending - 1)
+            self._deliver(event, text)
+
+    def _deliver(self, event, text):
         if not self._stop.is_set() or event == "closed":
             try:
                 self.callback(event, text)

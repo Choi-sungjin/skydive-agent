@@ -58,6 +58,17 @@ class MuseTests(TestCase):
         self.assertNotIn("tools", payload)
         self.assertEqual(payload["keep_alive"],"90s")
         self.assertLessEqual(payload["options"]["num_ctx"], 8192)
+        self.assertEqual(payload["options"]["draft_num_predict"], 0)
+        self.assertEqual(payload["options"]["num_predict"], 1024)
+
+    def test_action_cap_retains_document_and_open_ended_budgets(self):
+        action = {"type": "object", "properties": {"action": {"enum": ["click"]}, "index": {"type": "integer"}}}
+        deliver = {"type": "object", "properties": {"action": {"enum": ["deliver"]}, "text": {"type": "string"}}}
+        self.assertEqual(muse._output_budget(action), 512)
+        self.assertEqual(muse._output_budget({"anyOf": [action]}), 512)
+        for schema in (None, "json", {"anyOf": [action, deliver]}, {"type": "object"}):
+            with self.subTest(schema=schema):
+                self.assertEqual(muse._output_budget(schema), 1024)
 
     def test_apple_silicon_local_mlx_build(self):
         self.post.side_effect=[dict(INFO,details=dict(format="safetensors",family="muse_glimmer",runner="mlx"),
@@ -141,6 +152,32 @@ class MuseTests(TestCase):
         self.assertIn("6 fps", message["content"])
         values = [Image.open(BytesIO(b64decode(s))).getpixel((0, 0))[0] for s in message["images"]]
         self.assertEqual(values, [40, 90, 25, 218])
+
+    @skipUnless(np is not None, "NumPy and Pillow required for RGB tests")
+    def test_native_clip_keeps_every_frame_on_the_same_short_context(self):
+        for count in (2, 6):
+            values = np.arange(count, dtype=np.uint8) * 40
+            source = np.broadcast_to(values[:, None, None, None], (count, 480, 768, 3))
+            self.post.side_effect = [INFO, response('{"action":"finish"}')]
+            muse.ask("x" * 3500, source, 6, self.stopped, schema=SCHEMA)
+            payload = self.post.call_args.args[1]
+            self.assertEqual(payload["think"], "low")
+            self.assertIs(payload["format"], SCHEMA)
+            self.assertEqual(payload["options"]["num_predict"], 512)
+            self.assertEqual(payload["options"]["num_ctx"], 8192)
+            self.assertEqual(payload["options"]["draft_num_predict"], 0)
+            images = payload["messages"][0]["images"]
+            self.assertEqual(len(images), count)
+            for expected, encoded in zip(values, images):
+                with Image.open(BytesIO(b64decode(encoded))) as image:
+                    self.assertEqual(image.size, (512, 320))
+                    self.assertEqual(image.getpixel((0, 0)), (expected,) * 3)
+
+    def test_truncated_decision_never_reaches_caller_or_triggers_a_retry(self):
+        self.post.side_effect = [INFO, dict(response('{"action":"click"}'), done_reason="length")]
+        with self.assertRaisesRegex(ValueError, "ollama_incomplete"):
+            muse.ask("one step", None, 2, self.stopped, schema=SCHEMA)
+        self.assertEqual(self.post.call_count, 2)
 
     @skipUnless(np is not None, "NumPy and Pillow required for RGB tests")
     def test_single_still_image_rejected(self):

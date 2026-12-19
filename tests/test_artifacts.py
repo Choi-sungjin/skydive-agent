@@ -39,6 +39,17 @@ class WorkspaceTests(unittest.TestCase):
             self.native.assert_called_with(action, folder=self.ws.directory.name,
                                            file=self.ws.files["note"].name, text="새 문서")
 
+    def test_pending_voice_update_can_abort_after_render_before_writing(self):
+        self.native.return_value=dict(ok=True,pdf=base64.b64encode(b"%PDF-1.4\n").decode())
+        def interrupt():
+            raise ValueError("interrupted")
+        self.ws.before_write=interrupt
+        with self.assertRaisesRegex(ValueError,"interrupted"):
+            self.ws.make_pdf("stale")
+        self.native.assert_called_once_with("render",text="stale")
+        self.assertFalse(self.ws.files)
+        self.assertFalse(list(self.ws.directory.iterdir()))
+
     def test_changed_files_and_links_are_never_reopened(self):
         for mode in ("edit", "replace", "symlink", "hardlink", "public", "missing"):
             with self.subTest(mode=mode):

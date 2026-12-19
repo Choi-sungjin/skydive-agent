@@ -59,7 +59,7 @@ class LiveDesk:
     def active(self):
         return self.controller is not None and not self.controller.closed and not self.controller.stop.is_set()
 
-    def start(self, item, *, listen=False):
+    def start(self, item, *, listen=False, listener=None):
         desk = self.owner
         self.ticket = item
         desk.engine.steering = self.controller = Steering(desk.engine.stopped)
@@ -77,7 +77,8 @@ class LiveDesk:
         desk.mic.set_tooltip_text("이 작업에서만 연속으로 듣고, 인식된 문장을 실행 모델에 즉시 전달합니다.")
         self.timer = GLib.timeout_add(120,self.paint)
         if listen:
-            self.toggle()
+            return self.toggle(listener=listener)
+        return listener is None
 
     def paint(self):
         c = self.controller
@@ -120,12 +121,13 @@ class LiveDesk:
             if result == "cancelled":
                 self.owner.stop()
 
-    def toggle(self):
+    def toggle(self, *, listener=None):
         if self.listener:
-            self.stop_audio()
-            return
+            if listener is None:
+                self.stop_audio()
+            return False
         if not self.active:
-            return
+            return False
         c = self.controller
         c.speaking()  # wait for microphone readiness before committing another step
 
@@ -143,13 +145,24 @@ class LiveDesk:
                     c.silence()
                 elif kind in ("error","closed"):
                     c.silence(reset=True)
-                GLib.idle_add(self.display,listener,kind,text,status)
+            GLib.idle_add(self.display,listener,kind,text,status)
 
-        self.listener = listener = listening.Listener(event)
+        reuse = listener is not None
+        if not reuse:
+            listener = listening.Listener(event)
+        self.listener = listener
         self.owner.mic.set_label("듣기 끄기")
         self.owner.mic.get_style_context().add_class("recording")
+        if reuse:
+            # handoff immediately delivers ready and any pending speech.
+            # Never acquire the desk lock here or silently reopen a closed mic.
+            if not listener.handoff(event) or not self.active:
+                self.stop_audio()
+                return False
+            return True
         self.voice.set_text("로컬 Whisper 준비 중…")
         listener.start()
+        return True
 
     def display(self, listener, kind, text, status):
         if self.listener is not listener:
@@ -164,6 +177,8 @@ class LiveDesk:
             self.voice.set_text("● Whisper 듣는 중  ·  인식 즉시 실행 모델에 전달")
             if kind=="text":
                 self.reply(status,text)
+        if getattr(self.owner,"bar",None):
+            self.owner.bar.sync()
         return False
 
     def stop_audio(self):

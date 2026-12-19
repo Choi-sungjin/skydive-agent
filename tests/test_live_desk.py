@@ -1,10 +1,86 @@
 """Steering through real, unmapped GTK widgets and a synthetic microphone boundary."""
 from contextlib import ExitStack
-from importlib.util import find_spec
-from threading import Event
+from importlib.util import find_spec, module_from_spec, spec_from_file_location
+from pathlib import Path
+import sys
+from threading import Event, Lock
 from time import monotonic, sleep
+from types import ModuleType, SimpleNamespace
 from unittest import SkipTest, TestCase, skipUnless
 from unittest.mock import Mock, patch
+
+
+class WarmListenerTests(TestCase):
+    """Exercise the listener ownership boundary without importing GTK or opening a device."""
+
+    def setUp(self):
+        from skydive import listening
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch("subprocess.Popen", side_effect=AssertionError("no devices or processes")))
+        self.events = []
+        gi, repo = ModuleType("gi"), ModuleType("gi.repository")
+        gi.require_version = Mock()
+        gi.repository = repo
+        repo.GdkPixbuf = repo.Gtk = Mock()
+        repo.GLib = SimpleNamespace(idle_add=lambda f, *args: self.events.append((f, args)),
+                                    timeout_add=Mock(return_value=1), source_remove=Mock())
+        stack.enter_context(patch.dict(sys.modules, {"gi": gi, "gi.repository": repo}))
+        path = Path(listening.__file__).with_name("live_desk.py")
+        spec = spec_from_file_location("skydive._warm_live_desk", path)
+        ui = module_from_spec(spec)
+        spec.loader.exec_module(ui)
+        self.desk = object.__new__(ui.LiveDesk)
+        self.desk.owner = Mock()
+        self.desk.owner.engine.stopped = Event()
+        self.desk.lock = Lock()
+        self.desk.listener = self.desk.controller = None
+        for key in ("panel", "samples", "voice", "feedback", "hold", "image"):
+            setattr(self.desk, key, Mock())
+        self.listener = listening.Listener(Mock())
+        self.listener.start = Mock(side_effect=AssertionError("listener restarted"))
+        self.addCleanup(self.listener.stop)
+        self.listener._emit("ready")
+        self.listener._emit("speech_start")
+        self.listener._emit("text", "원래 작업")
+        self.assertTrue(self.listener.hold())
+        self.new = stack.enter_context(patch.object(listening, "Listener",
+                                                     side_effect=AssertionError("unexpected new listener")))
+
+    def test_warm_handoff_replays_pending_events_before_first_step(self):
+        self.listener._emit("speech_start")
+        self.listener._emit("text", "첫 추가 지시")
+        self.listener._emit("speech_start")
+        self.assertTrue(self.desk.start(Mock(), listen=True, listener=self.listener))
+        self.assertIs(self.desk.listener, self.listener)
+        controller = self.desk.controller
+        self.assertEqual(controller.messages, ["첫 추가 지시"])
+        self.assertEqual(controller.pending, 1)
+        self.listener._emit("text", "두 번째 지시")
+        self.assertEqual(controller.received, 2)
+        self.assertEqual(controller.pending, 0)
+        self.desk.stop_audio()
+        self.listener._emit("text", "늦은 문장")
+        for callback, args in self.events:
+            callback(*args)
+        self.assertIsNone(self.desk.listener)
+        self.assertEqual(controller.messages, ["첫 추가 지시", "두 번째 지시"])
+        self.new.assert_not_called()
+
+    def test_dead_listener_does_not_grant_a_new_microphone_session(self):
+        self.listener.stop()
+        self.assertFalse(self.desk.start(Mock(), listen=True, listener=self.listener))
+        self.assertIsNone(self.desk.listener)
+        self.assertEqual(self.desk.controller.pending, 0)
+        self.new.assert_not_called()
+
+    def test_pending_stop_command_blocks_activation(self):
+        self.listener._emit("speech_start")
+        self.listener._emit("text", "중지")
+        self.assertFalse(self.desk.start(Mock(), listen=True, listener=self.listener))
+        self.assertTrue(self.desk.controller.cancelled)
+        self.assertIsNone(self.desk.listener)
+        self.new.assert_not_called()
 
 
 @skipUnless(find_spec("gi"), "GTK is optional for CLI tests")

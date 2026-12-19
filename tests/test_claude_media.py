@@ -76,6 +76,25 @@ class ClaudeMediaTests(TestCase):
             kill.assert_called_once_with(child.pid, media.signal.SIGKILL)
             child.wait.assert_called_once()
 
+    def test_active_cancellation_discards_late_output_and_signals_only_our_group(self):
+        stop, released = Event(), Event()
+
+        def communicate(data, *, timeout):
+            stop.set()
+            self.assertTrue(released.wait(1))
+            return stream(ASSISTANT, RESULT), None
+
+        with patch.object(subprocess, "Popen") as launch, patch.object(media.os, "killpg") as kill:
+            child = launch.return_value.__enter__.return_value
+            child.pid = 4321
+            child.poll.return_value = None
+            child.communicate.side_effect = communicate
+            kill.side_effect = lambda *_: released.set()
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                media._run(["claude"], {}, ".", b"test", stop, 10)
+            child.communicate.assert_called_once()
+            kill.assert_called_once_with(child.pid, media.signal.SIGKILL)
+
 
 @skipUnless(find_spec("numpy") and find_spec("PIL"), "Optional RGB transport dependencies not installed")
 class ClaudeFrameTests(TestCase):
@@ -103,6 +122,7 @@ class ClaudeFrameTests(TestCase):
             self.assertNotIn(b"/test/", data)
             self.assertNotIn(b"not-real", data)
             self.assertEqual(args[args.index("--input-format")+1], "stream-json")
+            self.assertEqual(args[args.index("--prompt-suggestions")+1], "false")
             self.assertIn("--restricted", args)
             self.assertIn("--no-session-persistence", args)
             self.assertEqual(len(data.splitlines()), 1)
@@ -130,3 +150,18 @@ class ClaudeFrameTests(TestCase):
         stop.is_set.side_effect = [False, True]
         with self.assertRaisesRegex(ValueError, "cancelled"):
             media._message("test", frames, 4, stop)
+
+    def test_identical_frames_reuse_only_local_encoding_without_shortening_video(self):
+        import numpy as np
+        from PIL import Image
+
+        frames = np.zeros((6, 32, 48, 3), dtype=np.uint8)
+        frames[3:, :, :, 0] = 255
+        with patch.object(Image, "fromarray", wraps=Image.fromarray) as encode:
+            payload = media._message("test", frames, 2, Event())
+        self.assertEqual(encode.call_count, 2)
+        parts = json.loads(payload)["message"]["content"]
+        self.assertEqual(len(parts), 7)
+        self.assertEqual(parts[:3], [parts[0]] * 3)
+        self.assertEqual(parts[3:6], [parts[3]] * 3)
+        self.assertNotEqual(parts[2], parts[3])

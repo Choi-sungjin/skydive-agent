@@ -114,6 +114,140 @@ class SteeringTests(TestCase):
         self.addCleanup(session.close)
         return session
 
+    def interrupt_and_prepare(self, model=HELIUM):
+        client = self.open(model)
+        self.assertFalse(client.prewarm_retry())
+        self.first.on_prompt = self.interrupt.set
+        with self.assertRaisesRegex(ValueError, "^interrupted$"):
+            client.ask("discard", video=VIDEO, interrupt=self.interrupt)
+        self.assertTrue(client.prewarm_retry())
+        self.assertFalse(client.prewarm_retry())
+        return client
+
+    def wait_for_setup(self, client):
+        worker = client._preparation.worker
+        worker.join(timeout=1)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(client.needs_reset)
+        self.assertFalse(self.second.started.is_set())
+        self.assertEqual(client.turns, 0)
+
+    def stall_setup(self):
+        waiting = Event()
+
+        def pause_before_reply():
+            waiting.set()
+            # Withhold the initialize response until cancellation.
+
+        self.second.stdin.flush.side_effect = pause_before_reply
+        client = self.interrupt_and_prepare()
+        self.assertTrue(waiting.wait(1))
+        return client
+
+    def test_preparation_only_performs_the_handshake_then_reuses_the_verified_model(self):
+        self.first.model = self.second.model = NEON
+        self.first.report = self.second.report = VIDEO_MODELS[NEON]
+        client = self.interrupt_and_prepare(NEON)
+        self.wait_for_setup(client)
+        self.assertEqual(self.spawn.call_args_list[0], self.spawn.call_args_list[1])
+        self.assertEqual([p["method"] for p in self.second.sent], [
+            "initialize", "session/new", "session/set_model", "session/set_config_option"])
+        self.assertEqual(self.second.sent[2]["params"]["modelId"], NEON)
+        self.assertEqual(self.second.sent[3]["params"]["value"], "high")
+        self.assertNotIn("discard", str(self.second.sent))
+        self.assertNotIn("blob", str(self.second.sent))
+        self.second.on_prompt = lambda: self.second.complete("new")
+        self.assertEqual(client.ask("updated", video=VIDEO, interrupt=Event()), "new")
+        self.assertEqual(client.turns, 1)
+        self.assertEqual(client.settings, dict(model="gemini-4-neon", thought_level="high"))
+        self.assertFalse(client.needs_reset)
+        self.assertFalse(client.prewarm_retry())
+        self.assertEqual(self.spawn.call_count, 2)
+        self.assertEqual([p["method"] for p in self.second.sent].count("session/prompt"), 1)
+
+    def test_skipped_retry_no_extra_process_and_no_new_prompt(self):
+        client = self.open()
+        self.first.on_prompt = self.interrupt.set
+        with self.assertRaisesRegex(ValueError, "interrupted"):
+            client.ask("old", interrupt=self.interrupt)
+        self.stopped.set()
+        self.assertFalse(client.prewarm_retry())
+        client.close()
+        self.assertFalse(client.prewarm_retry())
+        self.spawn.assert_called_once()
+
+    def test_stop_during_preparation_cancels_even_without_a_new_ask(self):
+        client = self.stall_setup()
+        self.stopped.set()
+        self.wait_for_setup(client)
+        self.assertTrue(self.second.done.wait(1))
+        with self.assertRaisesRegex(ValueError, "^cancelled$"):
+            client.ask("never", interrupt=Event())
+        self.second.wait.assert_called_once()
+        self.assertFalse(self.second.started.is_set())
+
+    def test_close_reaps_in_progress_setup_once(self):
+        client = self.stall_setup()
+        worker = client._preparation.worker
+        client.close()
+        client.close()
+        self.assertFalse(worker.is_alive())
+        self.second.wait.assert_called_once()
+        self.assertEqual(self.signal.call_args_list, [
+            call(self.first.pid, signal.SIGTERM), call(self.second.pid, signal.SIGTERM)])
+        self.assertFalse(self.second.started.is_set())
+
+    def test_unused_ready_process_is_reaped_without_prompt_or_cancel_rpc(self):
+        client = self.interrupt_and_prepare()
+        self.wait_for_setup(client)
+        client.close()
+        self.assertEqual(len(self.second.sent), 4)
+        self.second.wait.assert_called_once()
+        self.assertTrue(self.second.done.wait(1))
+
+    def test_reinterruption_while_waiting_for_setup_discards_the_new_process(self):
+        client = self.stall_setup()
+        new_interrupt = Event()
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            reply = worker.submit(client.ask, "outdated", video=VIDEO, interrupt=new_interrupt)
+            new_interrupt.set()
+            with self.assertRaisesRegex(ValueError, "^interrupted$"):
+                reply.result(timeout=1)
+        self.assertTrue(client.needs_reset)
+        self.assertFalse(self.second.started.is_set())
+        self.second.wait.assert_called_once()
+
+    def test_bad_prepared_model_does_not_retry_or_send_input(self):
+        self.second.report = VIDEO_MODELS[NEON]
+        client = self.interrupt_and_prepare()
+        self.wait_for_setup(client)
+        with self.assertRaisesRegex(ValueError, "^model_not_confirmed$"):
+            client.ask("never", video=VIDEO, interrupt=Event())
+        self.assertFalse(client.prewarm_retry())
+        self.assertEqual(self.spawn.call_count, 2)
+        self.assertFalse(self.second.started.is_set())
+
+    def test_missing_media_support_cannot_be_downgraded_to_text_after_preparation(self):
+        self.second.embedded = False
+        client = self.interrupt_and_prepare()
+        self.wait_for_setup(client)
+        with self.assertRaisesRegex(ValueError, "^video_transport_unavailable$"):
+            client.ask("never", interrupt=Event())
+        self.assertFalse(self.second.started.is_set())
+        self.second.wait.assert_called_once()
+
+    def test_idle_model_drift_blocks_the_next_upload(self):
+        client = self.interrupt_and_prepare()
+        self.wait_for_setup(client)
+        update = dict(sessionUpdate="config_option_update",
+                      configOptions=[dict(id="thought_level", currentValue="low")])
+        client._preparation.connection.frames.put(dict(
+            jsonrpc="2.0", method="session/update", params=dict(sessionId="synthetic", update=update)))
+        with self.assertRaisesRegex(ValueError, "^model_not_confirmed$"):
+            client.ask("never", video=VIDEO, interrupt=Event())
+        self.assertFalse(self.second.started.is_set())
+        self.second.wait.assert_called_once()
+
     def test_cancel_waiting_turn_then_reverify_same_model_and_drop_old_reader(self):
         self.first.defer_eof = True
         client = self.open()

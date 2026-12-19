@@ -1,5 +1,6 @@
 """Private local pipe to the floating AppKit composer. No remote event injection."""
 import json
+import os
 from pathlib import Path
 from queue import Queue, Full
 import re
@@ -82,8 +83,11 @@ class Vibe:
     def start(self):
         from gi.repository import GLib
         try:
+            env={"HOME":str(Path.home()),"PATH":"/usr/bin:/bin"}
+            if os.environ.get("SKYDIVE_START_HIDDEN") == "1":
+                env["SKYDIVE_START_HIDDEN"]="1"
             self.child = subprocess.Popen([PANEL],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,env={"HOME":str(Path.home()),"PATH":"/usr/bin:/bin"})
+                stderr=subprocess.DEVNULL,env=env)
         except OSError:
             return False
         for f in (self._reader,self._writer):
@@ -141,16 +145,20 @@ class Vibe:
         status=self.note or "입력 대기"
         if desk.running:
             status=desk.headline.get_text()
+            if live and isinstance(status,str):
+                status=status.split("  ·  ",1)[-1]
             if live and desk.live_desk.controller.paused:
                 status="일시정지 · 계속 또는 새 지시"
             elif live and desk.live_desk.controller.pending:
                 status="발화 감지 · 다음 동작 보류"
             elif live and desk.live_desk.controller.revision:
-                status=f"지시 {desk.live_desk.controller.revision}건 반영 · {status}"
+                status=f"변경 {desk.live_desk.controller.revision} · {status}"
+        elif (not self.recorder and self.session and self.session.loader and self.session.loader.is_alive()):
+            status=f"{badge(key)} 준비 중 · 지금 입력 가능"
         elif self.chat:
             status="답변을 작성하는 중…"
         elif self.recorder:
-            status="받아쓰기 · 다시 누르면 종료"
+            status=self.note or "마이크 준비 중…"
         elif desk.gate.snapshot() is None:
             status="중지됨 · 다시 시작"
         state=dict(choices=CHOICES,model=key,status=status[:128],answer=self.answer,
@@ -181,7 +189,7 @@ class Vibe:
             self.note="자동 모드 꺼짐"
             self.history.clear()
 
-    def automatic_send(self,value,*,speech=False):
+    def automatic_send(self,value,*,listener=None):
         desk=self.desk
         session=self.session
         if (not session or session.revoked.is_set() or session.profile!=desk.model.get_active_id()
@@ -204,13 +212,14 @@ class Vibe:
             self.note="새 요청을 확인하지 못했습니다."
             return False
         desk.local_names[number]="사용자"
-        if speech:
+        if listener is not None:
             desk.listen_jobs.add(number)
         # Direct claim of the exact local object. A remote queued ticket cannot
         # acquire the auto grant, even if its agent label happens to be 'local'.
-        desk.approve(automatic_session=session,exact=item)
+        desk.approve(automatic_session=session,exact=item,listener=listener)
         if desk.running is not item:
             desk.inbox.reject(item)
+            desk.listen_jobs.discard(number)
             self.note="작업이 시작되지 않았습니다."
             return False
         return True
@@ -235,6 +244,7 @@ class Vibe:
                   and data["model"]==desk.model.get_active_id() and data["model"] in automatic.AVAILABLE
                   and automatic.HOST.is_file()):
                 self.session=automatic.DesktopSession(data["model"])
+                self.session.preload()
                 self.note="자동 모드 · 지시 시 현재 창 사용"
                 self.history.clear()
                 self.answer=""
@@ -348,6 +358,10 @@ class Vibe:
             return
         self.note=""
         def callback(kind,text):
+            # Freeze delivery before the GTK hop. The input process continues
+            # recognizing follow-ups until the exact approved job takes over.
+            if kind=="text" and not listener.hold():
+                return
             self.idle(self.speech,listener,kind,text)
         self.recorder=listener=listening.Listener(callback)
         listener.start()
@@ -356,13 +370,21 @@ class Vibe:
         if listener is not self.recorder or self.closing:
             return False
         if kind=="text":
-            self.mute()
-            if self.session and re.sub(r"[\s.!?,。]+", "", text.casefold()) in ("중지","취소","그만","멈춰","stop","cancel"):
-                self.disable_auto()
-                self.note="자동 모드를 껐습니다."
-            elif not self.session or not self.automatic_send(compose(text.strip()),speech=True):
-                self.post("draft",text=text)
-                self.note="받아쓰기 완료 · Enter로 보내기"
+            self.recorder=None
+            try:
+                if self.session and re.sub(r"[\s.!?,。]+", "", text.casefold()) in ("중지","취소","그만","멈춰","stop","cancel"):
+                    self.disable_auto()
+                    self.note="자동 모드를 껐습니다."
+                elif not self.session or not self.automatic_send(compose(text.strip()),listener=listener):
+                    self.post("draft",text=text)
+                    self.note="받아쓰기 완료 · Enter로 보내기"
+            finally:
+                if self.desk.live_desk.listener is not listener:
+                    listener.stop()
+        elif kind=="ready" or kind=="no_speech":
+            self.note="듣는 중 · 다시 누르면 종료"
+        elif kind=="speech_start":
+            self.note="음성 인식 중…"
         elif kind in ("error","closed"):
             if kind=="error":
                 from .live_desk import ERRORS
@@ -375,6 +397,8 @@ class Vibe:
         if self.recorder:
             self.recorder.stop()
             self.recorder=None
+            if self.note in ("음성 인식 중…","듣는 중 · 다시 누르면 종료"):
+                self.note=""
         if self.desk.live_desk.listener:
             self.desk.live_desk.stop_audio()
 

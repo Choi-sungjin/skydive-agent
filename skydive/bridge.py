@@ -135,6 +135,7 @@ OUTPUTS = {"move_text":"문구 이동", "refresh":"새로고침", "note": "텍�
 VIDEO_NOTICE = ("목표와 작업 결과, 실제 창 화면이 담긴 MP4 영상이 Google Gemini에 전송됩니다. "
                 "개인정보와 비밀 정보를 가리고 시작하세요. 모델 사용량이 차감될 수 있습니다.")
 TRANSPORT_NAMES = {
+    "local_command": "Mac에서 바로 실행 · 화면 전송 없음",
     "video/mp4": "MP4 영상",
     frame_media.TRANSPORT: "시간순 영상 프레임",
     "controls": "버튼·입력란 정보",
@@ -171,7 +172,8 @@ def summary(result):
         media = TRANSPORT_NAMES.get(mode, "화면 전달 방식 미확인")
         if mode in ("video/mp4", frame_media.TRANSPORT, "local_analysis"):
             media += f"  ·  영상 {result.get('video_clips', 0)}개"
-        lines = [_driver(planner, result.get("model")), f"{len(steps)}단계  ·  {media}"]
+        driver = "로컬 명령" if mode=="local_command" else _driver(planner, result.get("model"))
+        lines = [driver, f"{len(steps)}단계  ·  {media}"]
         if result.get("refreshed"):
             lines.append("새로고침 검증 완료")
         if (position := result.get("placement")) and position.get("confirmed"):
@@ -204,6 +206,9 @@ def summary(result):
                 "untrusted_application": "설치한 앱의 서명을 확인하지 못했습니다.",
                 "url_not_approved": "로그인이나 쿼리가 없는 공개 HTTPS 웹페이지만 열 수 있습니다.",
                 "invalid_auto_grant": "선택한 모델에서 자동 모드를 다시 켜세요.",
+                "invalid_delivery": "모델이 제안한 문서 작업의 순서를 확인할 수 없습니다.",
+                "scroll_limit": "페이지 끝에 도달했거나 화면이 이동하지 않았습니다.",
+                "source_changed": "원래 페이지가 바뀌어 남은 문서 작업을 중단했습니다.",
                 "planner_blocked": "모델이 진행하지 못했습니다. ‘대상 다시 선택’에서 창이나 주소를 확인하세요.",
                 "window_unavailable": "창이 닫히거나 최소화되었습니다. 다시 연 뒤 대상을 선택하세요.",
                 "browser_not_visible": "브라우저가 보이지 않습니다. 창이나 주소를 다시 확인하세요.",
@@ -1542,7 +1547,12 @@ class Bridge(Gtk.Application):
             self.refresh()
             self.feedback.set_text("요청을 거절했습니다.")
 
-    def approve(self, *_, automatic_session=None, exact=None):
+    def approve(self, *_, automatic_session=None, exact=None, listener=None):
+        # A warm microphone can only accompany this exact local voice ticket.
+        # Manual approval and IPC submissions never supply a listener object.
+        if listener is not None and (automatic_session is None or not exact or exact.action != "live"
+                                     or exact.number not in self.listen_jobs):
+            return
         if automatic_session is not None:
             if (not self.bar or self.bar.session is not automatic_session or not isinstance(automatic_session,DesktopSession)
                     or automatic_session.revoked.is_set() or not exact or exact.number not in self.local_names
@@ -1584,7 +1594,11 @@ class Bridge(Gtk.Application):
         else:
             self.headline.set_text(f"{badge(self.agent(item))}  ·  {NAMES.get(item.action, item.action)} 진행 중")
         if command.action == "live":
-            self.live_desk.start(item,listen=item.number in self.listen_jobs)
+            attached = self.live_desk.start(item, listen=item.number in self.listen_jobs, listener=listener)
+            if listener is not None and not attached:
+                self.finish(item, dict(ok=False, app="workspace", action="live",
+                                       planner=command.planner, error="microphone_unavailable"))
+                return
             self.audience.set_text("현재 창  ·  자동 제어  ·  추가 지시를 같은 모델에 전달합니다." if automatic_session else
                                    "추가 지시는 현재 모델과 승인 범위에만 적용됩니다. 듣기를 켜면 발화가 자동 전달됩니다.")
         self.refresh()
@@ -1603,7 +1617,11 @@ class Bridge(Gtk.Application):
         planner = progress.get("planner") or item.command.planner
         step, limit = progress.get("step", 0), progress.get("limit") or getattr(item.command, "limit", LIMIT)
         phase = PHASES.get(progress.get("phase"), "진행 중")
+        if progress.get("phase")=="acting":
+            phase = TASKS.get(progress.get("action"),phase)
         self.headline.set_text(f"{AGENTS.get(planner, planner)}  ·  {phase}")
+        if self.bar:
+            self.bar.sync()
         driver = _driver(planner, progress.get("model"))
         self.feedback.set_text(f"#{item.number}  {self.agent(item)} 요청  ·  {driver}")
         self.meter.set_fraction(min(1, max(0, step / limit)))

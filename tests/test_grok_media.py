@@ -1,11 +1,14 @@
 """Synthetic RGB frames and an offline Grok CLI stand-in. No provider calls."""
 import json
+import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Event
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from skydive import grok_media
 
@@ -27,6 +30,7 @@ class ResponseTests(TestCase):
         self.assertEqual(grok_media._reply(result()), ("reply", "grok-4.6"))
         for bad in (b"plain output", b"[]", result(is_error=True), result(text=""),
                     result(stopReason="max_tokens"), result(modelUsage=None),
+                    result(model="grok-other"), result(toolCalls=[{}]), result(permission_denials=[{}]),
                     result(modelUsage={"other": {}}), result(modelUsage={}),
                     result(modelUsage={"grok-4.6": {}, "other": {}})):
             with self.assertRaises(ValueError):
@@ -39,6 +43,39 @@ class ResponseTests(TestCase):
             with self.assertRaisesRegex(ValueError, "^cancelled$"):
                 grok_media.ask("test", None, 2, stop)
             command.assert_not_called()
+
+    def test_back_pressure_waits_for_write_readiness_and_keeps_partial_bytes(self):
+        proc = Mock()
+        proc.poll.return_value = None
+        with patch.object(grok_media.selectors, "DefaultSelector") as factory, \
+                patch.object(os, "open", return_value=99), patch.object(os, "close") as close, \
+                patch.object(os, "write", side_effect=[2, BlockingIOError(), 3]) as write:
+            self.assertTrue(grok_media._send(proc, "fake", b"abcde", Event(), grok_media.monotonic() + 2))
+            selector = factory.return_value.__enter__.return_value
+            selector.register.assert_called_once_with(99, grok_media.selectors.EVENT_WRITE)
+            selector.select.assert_called_once()
+            self.assertEqual(bytes(write.call_args.args[1]), b"cde")
+            close.assert_called_once_with(99)
+
+    def test_interrupted_inference_signals_group_without_waiting_for_full_timeout(self):
+        stop = Event()
+
+        def pending(*, timeout):
+            self.assertLess(timeout, .1)
+            stop.set()
+            raise subprocess.TimeoutExpired("fixture", timeout)
+
+        with patch.object(grok_media, "_send", return_value=True), \
+                patch.object(subprocess, "Popen") as launch, patch.object(os, "killpg") as kill:
+            child = launch.return_value.__enter__.return_value
+            child.pid = 4321
+            child.communicate.side_effect = pending
+            child.poll.return_value = None
+            child.wait.side_effect = [subprocess.TimeoutExpired("fixture", .15), 0]
+            with self.assertRaisesRegex(ValueError, "cancelled"):
+                grok_media.ask("test", None, 2, stop, initial=True)
+            child.wait.assert_any_call(.15)
+            self.assertEqual(kill.call_args_list, [call(4321, signal.SIGTERM), call(4321, signal.SIGKILL)])
 
 
 # Run only this Python code as a sibling subprocess to exercise FIFO framing and
@@ -75,6 +112,20 @@ print(json.dumps(dict(type="result", text="ok", stopReason="end_turn",
 
 @skipUnless(np is not None, "install numpy and Pillow for RGB transport tests")
 class FrameTests(TestCase):
+    def test_repeated_frames_and_cancellation_during_encoding(self):
+        frames = np.zeros((6, 32, 32, 3), np.uint8)
+        frames[2:4] = 128
+        with patch.object(Image, "fromarray", wraps=Image.fromarray) as encode:
+            parts = grok_media._inputs("test", frames, 2, Event())
+        self.assertEqual(encode.call_count, 3)
+        self.assertEqual(len(parts), 7)
+        self.assertEqual(parts[1], parts[5])
+        self.assertNotEqual(parts[1], parts[3])
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        with self.assertRaisesRegex(ValueError, "cancelled"):
+            grok_media._inputs("test", frames, 2, stop)
+
     def test_six_hd_frames_over_private_pipe(self):
         frames = np.random.default_rng(17).integers(0, 256, size=(6, 480, 768, 3), dtype=np.uint8)
         for i, frame in enumerate(frames):

@@ -7,12 +7,51 @@ from queue import Empty, Queue
 import signal
 import subprocess
 import sys
-from threading import Thread
+from threading import Event, Thread
 from time import monotonic
 
 HELIUM = "gemini-helium-xhigh"
 NEON = "gemini-4-neon-high"
 VIDEO_MODELS = {HELIUM: ("gemini-helium", "xhigh"), NEON: ("gemini-4-neon", "high")}
+
+
+class _Preparation:
+    """A fresh connection only. The worker has no prompt, video or history."""
+
+    def __init__(self, profile, cwd, env, model, stopped):
+        self.stopped = stopped
+        self.abort = Event()
+        self.connection = None
+        self.error = None
+        self.worker = Thread(target=self._connect, args=(profile, cwd, env, model),
+                             name="Skydive ACP preparation", daemon=True)
+        self.worker.start()
+
+    def is_set(self):
+        return self.abort.is_set() or self.stopped.is_set()
+
+    def _connect(self, profile, cwd, env, model):
+        try:
+            self.connection = Session(profile, cwd, env, model, self)
+            if not self.connection.embedded:
+                self.error = "video_transport_unavailable"
+        except ValueError as exc:
+            self.error = str(exc)
+        except (OSError, RuntimeError, TypeError, AttributeError):
+            self.error = "provider_unavailable"
+        finally:
+            if self.error or self.is_set():
+                self._discard()
+
+    def _discard(self):
+        if self.connection is not None:
+            self.connection._shutdown(fast=True)
+            self.connection = None
+
+    def close(self):
+        self.abort.set()
+        self.worker.join()
+        self._discard()
 
 
 class Session:
@@ -22,6 +61,7 @@ class Session:
     needs_reset = False
     _interrupt = None
     _closed = False
+    _preparation = None
 
     def __init__(self, profile, cwd, env=None, model=None, stopped=None):
         self.stopped = stopped
@@ -31,7 +71,76 @@ class Session:
         self.child = None
         self._profile = str(profile)
         self._env = env
+        if isinstance(stopped, _Preparation):
+            # Use cancellable writes and the shorter wait interval throughout setup.
+            self._interrupt = stopped.abort
         self._start()
+
+    def prewarm_retry(self):
+        """Overlap a planned retry's handshake with transcription. Never start a turn."""
+        if (self._closed or not self.needs_reset or self.child is not None
+                or self._preparation is not None or self._interrupt is not None
+                or self.stopped is None or self.stopped.is_set() or self.model not in VIDEO_MODELS):
+            return False
+        self._preparation = _Preparation(self._profile, self.cwd, self._env, self.model, self.stopped)
+        return True
+
+    def _resume(self):
+        prepared = self._preparation
+        if prepared is None:
+            self._start()
+            return
+        while prepared.worker.is_alive():
+            self._check_cancelled()
+            prepared.worker.join(timeout=.025)
+        self._check_cancelled()
+        fresh = prepared.connection
+        if prepared.error or fresh is None or fresh.model != self.model:
+            self.close()
+            raise ValueError(prepared.error or "model_not_confirmed")
+        try:
+            fresh._check_idle()
+        except ValueError:
+            self.close()
+            raise
+        # Only transfer this connection's transport. Preserve the original stop
+        # token, completed turn count and the new turn's interruption token.
+        self.seq, self.sid, self.settings = fresh.seq, fresh.sid, fresh.settings
+        self.embedded, self.frames, self.reader = fresh.embedded, fresh.frames, fresh.reader
+        self.child, fresh.child = fresh.child, None
+        self._writer = self._preparation = prepared.connection = None
+        self.needs_reset = False
+
+    def _check_idle(self):
+        # Account for notifications that arrived while speech was still being
+        # transcribed, before handing any user content to the new process.
+        if self.child.poll() is not None:
+            raise ValueError("acp_closed")
+        for _ in range(256):
+            try:
+                msg = self.frames.get_nowait()
+            except Empty:
+                self._verify()
+                return
+            if msg is None:
+                raise ValueError("acp_closed")
+            if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+                raise ValueError("acp_error")
+            if "id" in msg:
+                raise ValueError("unexpected_provider_tool")
+            if msg.get("method") != "session/update":
+                continue
+            params = msg.get("params")
+            if not isinstance(params, dict) or params.get("sessionId") != self.sid:
+                continue
+            change = params.get("update")
+            self._options(change)
+            self._verify()
+            if change.get("sessionUpdate") in ("tool_call", "tool_call_update"):
+                raise ValueError("unexpected_provider_tool")
+            if change.get("sessionUpdate") in ("agent_message_chunk", "agent_thought_chunk"):
+                raise ValueError("acp_error")
+        raise ValueError("acp_error")
 
     def _start(self):
         self._check_cancelled()
@@ -206,7 +315,7 @@ class Session:
         try:
             self._check_cancelled()
             if self.needs_reset:
-                self._start()
+                self._resume()
             return self._ask(prompt, video)
         except ValueError as exc:
             if str(exc) in ("interrupted", "cancelled", "provider_timeout", "unexpected_provider_tool"):
@@ -248,6 +357,9 @@ class Session:
         self._shutdown()
 
     def _shutdown(self, *, fast=False, notify=False):
+        if self._preparation is not None:
+            self._preparation.close()
+            self._preparation = None
         child, self.child = self.child, None
         if child is None:
             return

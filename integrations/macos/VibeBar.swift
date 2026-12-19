@@ -296,6 +296,11 @@ private final class ConsentPage: NSView {
         paragraph("\(model) 자동 모드를 켤까요?", amber, 17)
         paragraph("요청할 때마다 다른 앱의 현재 활성 창 화면과 지시가 선택한 모델에 전송됩니다. 개인정보와 기밀이 유출될 수 있으니 민감한 창은 닫아 주세요.")
         paragraph("별도 확인 없이 공개 웹사이트로 이동하고 계산기 등 앱을 열거나 새 문서를 만듭니다. 직접 이름을 말한 앱의 창도 공유될 수 있습니다. 모델 사용량이 차감될 수 있습니다.")
+        if model == "Muse" {
+            paragraph("로컬 영상 모델의 연결을 확인합니다. 화면을 분석할 때는 큰 메모리가 필요합니다.", quiet, 12)
+        } else if model == "Qwen VL" {
+            paragraph("작업 시작을 앞당기기 위해 로컬 모델을 미리 불러옵니다. 메모리 사용량이 늘어납니다.", quiet, 12)
+        }
         paragraph("마이크를 켜면 이 Mac에서 인식한 문장이 새 요청이나 추가 지시로 즉시 전송됩니다.", amber)
         paragraph("이 세션의 선택한 모델에만 적용됩니다. 모델 변경, 중지 또는 종료 시 해제됩니다.", quiet, 12)
         let back = Chip("자동 모드 취소  Esc", target, cancel)
@@ -442,7 +447,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         dismiss.menu = menu
         refresh()
         layout(center: true)
-        panel.orderFrontRegardless()
+        if ProcessInfo.processInfo.environment["SKYDIVE_START_HIDDEN"] != "1" {
+            panel.orderFrontRegardless()
+        }
         emit("ready")
         listen()
     }
@@ -636,6 +643,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         voice.toolTip = (enabled ? (state.listening ? "듣기 중지" : "마이크 켜기") +
             " · 자동 모드에서 음성은 즉시 전송됩니다" : micAction) + "  ⌘D  " + state.voice
         voice.setAccessibilityLabel(voice.toolTip ?? "음성 입력")
+        voice.setAccessibilityValue(state.listening ? state.voice + " · " + state.status : "꺼짐")
     }
 
     private func refresh() {
@@ -646,10 +654,18 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             answer.scrollToBeginningOfDocument(nil)
         }
         let active = state.running || state.live
-        input.hint = state.listening ? (state.automaticOn ? "듣는 중 · 즉시 전송" :
-            active ? "추가 지시 듣는 중…" : "받아쓰는 중…") :
-            active ? "추가 지시를 입력하세요" : state.automaticOn ? "자동으로 작업 요청" : "컴퓨터 제어"
-        let description = state.listening ? "듣는 중  ·  " + state.voice : state.status
+        let description = state.listening ? state.voice + " · " + state.status : state.status
+        if active && surface.compact {
+            let phase = state.status.hasPrefix("발화 감지") ? "발화 감지 · 동작 보류" : state.status
+            input.hint = state.modelName + " · " + phase
+        } else if active {
+            input.hint = state.listening ? "말하거나 추가 지시를 입력하세요" : "추가 지시를 입력하세요"
+        } else if state.listening {
+            input.hint = state.status
+        } else {
+            input.hint = state.automaticOn ? "자동으로 작업 요청" : "컴퓨터 제어"
+        }
+        input.setAccessibilityHelp(description)
         status.stringValue = description.isEmpty ? "입력 대기" : description
         status.textColor = state.listening ? coral : state.armed ? mint : quiet
         status.toolTip = status.stringValue

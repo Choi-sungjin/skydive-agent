@@ -148,6 +148,19 @@ class VoiceTests(TestCase):
 
 
 class CacheTests(TestCase):
+    def test_only_opted_in_stream_preloads_local_vad_and_keeps_cpu_precision(self):
+        base = Path("/mock/models--Systran--faster-whisper-base/snapshots/sample")
+        whisper, vad = Mock(), Mock()
+        with patch.dict("sys.modules", {"faster_whisper": whisper, "faster_whisper.vad": vad}), \
+                patch.object(voice, "_model", return_value=base):
+            self.assertIs(voice._load_whisper(), whisper.WhisperModel.return_value)
+            vad.get_vad_model.assert_not_called()
+            self.assertIs(voice._load_whisper(streaming=True), whisper.WhisperModel.return_value)
+            vad.get_vad_model.assert_called_once_with()
+            whisper.WhisperModel.assert_called_with(str(base), local_files_only=True, device="cpu",
+                                                     compute_type="int8", cpu_threads=4)
+            whisper.WhisperModel.return_value.transcribe.assert_not_called()
+
     def test_only_complete_local_model_is_selected(self):
         with TemporaryDirectory() as tmp, patch.dict(os.environ, HF_HUB_CACHE=tmp), \
                 patch("skydive.voice.find_spec", return_value=object()):

@@ -207,7 +207,13 @@ def _load_whisper(*, streaming=False):
     path = _model(streaming=streaming)
     if not path:
         raise ValueError("on_device_unavailable")
-    return WhisperModel(str(path), local_files_only=True, device="cpu", compute_type="int8", cpu_threads=4)
+    model = WhisperModel(str(path), local_files_only=True, device="cpu", compute_type="int8", cpu_threads=4)
+    if streaming:
+        # Initialize the bundled, cached Silero VAD during opt-in setup, before
+        # announcing readiness. No decoding or microphone access occurs here.
+        from faster_whisper.vad import get_vad_model
+        get_vad_model()
+    return model
 
 
 def _transcribe_pcm(rate, pcm, *, model=None):

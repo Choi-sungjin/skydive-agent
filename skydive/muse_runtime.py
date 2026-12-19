@@ -5,10 +5,11 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 import subprocess
 from threading import Event, Lock
-from time import monotonic
+from time import monotonic, sleep
 
 from .ipc import _unique_object
 
@@ -19,6 +20,7 @@ _START_TIMEOUT = 65
 _lock = Lock()
 _closing = Event()
 _owned = None
+_origin = None
 
 
 def _port():
@@ -73,7 +75,10 @@ def _launch():
             raise ValueError("ollama_unavailable")
         env = dict(HOME=str(Path.home()), PATH="/usr/bin:/bin",
                    OLLAMA_HOST="127.0.0.1:11443", OLLAMA_NO_CLOUD="1", OLLAMA_NOPRUNE="1",
-                   OLLAMA_NUM_PARALLEL="1", OLLAMA_MAX_LOADED_MODELS="1", OLLAMA_CONTEXT_LENGTH="8192")
+                   OLLAMA_NUM_PARALLEL="1", OLLAMA_MAX_LOADED_MODELS="1", OLLAMA_CONTEXT_LENGTH="8192",
+                   # Keep the active MLX prefix in memory, not private window
+                   # embeddings on disk. Only our isolated child sees this policy.
+                   OLLAMA_KV_CACHE_POLICY="lean", OLLAMA_KV_CACHE_DISK_SIZE="0")
         return subprocess.Popen([str(BINARY), "serve"], cwd=BINARY.parent, env=env,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True)
@@ -81,20 +86,53 @@ def _launch():
         raise ValueError("ollama_unavailable") from None
 
 
-def _release():
-    global _owned
-    child, _owned = _owned, None
-    if child is None or child.poll() is not None:
-        return
+def _signal_group(child, sig):
+    # start_new_session=True fixes the original SID and PGID to the child PID.
+    # Never redirect the signal to a group obtained from the OS.
+    pgid = child.pid
+    if type(pgid) is not int or pgid <= 1 or pgid == os.getpgrp():
+        return False
     try:
-        child.terminate()
         try:
-            child.wait(timeout=2)
-        except subprocess.TimeoutExpired:
-            child.kill()
-            child.wait(timeout=1)
+            if os.getpgid(pgid) != pgid or os.getsid(pgid) != pgid or child.returncode is not None:
+                return False
+        except ProcessLookupError:
+            # The server may have exited first. Its runner still belongs to
+            # the original group, even if it was reparented to launchd.
+            pass
+        os.killpg(pgid, sig)
+        return True
+    except OSError:
+        return False
+
+
+def _release():
+    global _owned, _origin
+    child, origin = _owned, _origin
+    _owned = _origin = None
+    if child is None or origin != (os.getpid(), child.pid):
+        return
+    # Don't poll/wait on the leader between signals: keeping the child
+    # unreaped reserves its PID while we give the entire group time to exit.
+    if _signal_group(child, signal.SIGTERM):
+        for _ in range(10):
+            if not _signal_group(child, 0):
+                break
+            sleep(.05)
+        else:
+            _signal_group(child, signal.SIGKILL)
+    try:
+        child.wait(timeout=1)
     except (OSError, subprocess.TimeoutExpired):
         pass
+
+
+def _exited():
+    if _owned is not None and _owned.poll() is not None:
+        # Retire the original group immediately after the first observed exit.
+        _release()
+        return True
+    return False
 
 
 def _check(stopped, deadline):
@@ -106,7 +144,7 @@ def _check(stopped, deadline):
 
 def ensure(stopped=None) -> int:
     """Return the selected port. The standard server is never probed or launched."""
-    global _owned
+    global _owned, _origin
     if _port() == DEFAULT:
         return DEFAULT
     deadline = monotonic() + _START_TIMEOUT
@@ -115,13 +153,12 @@ def ensure(stopped=None) -> int:
     started = False
     try:
         _check(stopped, deadline)
-        if _owned is not None and _owned.poll() is not None:
-            _owned = None
+        _exited()
         while True:
             try:
                 ready = _ready()
             except ValueError:
-                if not started or _owned is None or _owned.poll() is not None:
+                if not started or _owned is None or _exited():
                     raise
                 ready = False
             _check(stopped, deadline)
@@ -129,9 +166,9 @@ def ensure(stopped=None) -> int:
                 return ISOLATED
             if _owned is None:
                 _owned = _launch()
+                _origin = (os.getpid(), _owned.pid)
                 started = True
-            elif _owned.poll() is not None:
-                _owned = None
+            elif _exited():
                 raise ValueError("ollama_unavailable")
             _closing.wait(.1)
             _check(stopped, deadline)
@@ -144,7 +181,7 @@ def ensure(stopped=None) -> int:
 
 
 def shutdown():
-    """Stop our own serve child, never a PID discovered by port or process name."""
+    """Stop only the private group we spawned, never a discovered service."""
     _closing.set()
     try:
         with _lock:

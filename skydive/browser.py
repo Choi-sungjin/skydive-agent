@@ -659,7 +659,7 @@ class Browser:
         x, y = self._page.evaluate(_POINTER, [badge(agent), color(agent)])
         if control is not None:
             x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-        self._page.mouse.move(x, y, steps=18)
+        self._page.mouse.move(x, y, steps=18 if control is not None else 5)
         # Manual mouse movements must not drag the agent's badge around.
         self._page.evaluate("window[Symbol.for('skydive.pointer')].tracking = false")
 
