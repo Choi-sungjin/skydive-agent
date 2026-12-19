@@ -25,7 +25,8 @@ AGENTS = {
     "gemini-first": "Gemini Neon High 1",
     "gemini-second": "Gemini Neon High 2",
     "grok": "Grok",
-    "ollama": "Ollama",
+    "ollama": "Ollama · Qwen 2.5",
+    "ollama-vl": "Ollama · Qwen3-VL",
 }
 OPTIONS = """You translate a user request into one local desktop plan. Never use tools, read files, or perform actions yourself.
 Output ONLY a single JSON object. No markdown. Examples of the exact schema:
@@ -162,7 +163,11 @@ def query(name, prompt, *, stopped=None, schema=None):
     _report.model = ""
     if stopped is not None and stopped.is_set():
         raise ValueError("cancelled")
-    if name == "ollama":
+    if name == "ollama-vl":
+        from . import ollama_media
+        from threading import Event
+        raw, _report.model = ollama_media.ask(ollama_media.MODEL, prompt, None, 2, stopped or Event(), schema=schema)
+    elif name == "ollama":
         body = dict(model=os.getenv("SKYDIVE_OLLAMA_MODEL", "qwen2.5:1.5b"), prompt=prompt,
                     format=schema or "json", stream=False, options={"temperature": 0, "num_predict": 600 if schema else 220})
         request = Request("http://127.0.0.1:11434/api/generate", data=json.dumps(body).encode(),

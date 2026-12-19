@@ -1,0 +1,510 @@
+{
+  "test": "tests/live_voice_apps.py",
+  "date_local": "2026-12-20",
+  "source": "https://www.python.org/about/",
+  "speech": {
+    "synthesis": "macOS Yuna",
+    "recognition": "offline Whisper",
+    "microphone": false
+  },
+  "criteria": [
+    "observed title or h1 matched the note, ignoring case and whitespace",
+    "browser revisited after TextEdit",
+    "Preview opened the generated PDF",
+    "PDFKit verified the PDF text against the note",
+    "Finder selected the generated PDF"
+  ],
+  "runs": [
+    {
+      "profile": "codex",
+      "ok": true,
+      "title_match": true,
+      "exact_title": true,
+      "files_checked": true,
+      "selected_pdf": true,
+      "browser_revisited": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "seconds": 68,
+      "model": "gpt-6.3-astra",
+      "transport": "ordered-rgb",
+      "turns": 6,
+      "video_clips": 4,
+      "error": null,
+      "steps": [
+        {
+          "action": "open",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "note",
+          "app": "note",
+          "ok": true
+        },
+        {
+          "action": "switch",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "pdf",
+          "app": "pdf",
+          "ok": true
+        },
+        {
+          "action": "reveal",
+          "app": "finder",
+          "ok": true
+        },
+        {
+          "action": "finish",
+          "app": "workspace",
+          "ok": true
+        }
+      ],
+      "pdf_contains_note": true,
+      "pdf_pages": 1
+    },
+    {
+      "profile": "claude-personal",
+      "ok": true,
+      "title_match": true,
+      "exact_title": true,
+      "files_checked": true,
+      "selected_pdf": true,
+      "browser_revisited": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "seconds": 57.9,
+      "model": "claude-opus-5-5",
+      "transport": "ordered-rgb",
+      "turns": 6,
+      "video_clips": 4,
+      "error": null,
+      "steps": [
+        {
+          "action": "open",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "note",
+          "app": "note",
+          "ok": true
+        },
+        {
+          "action": "switch",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "pdf",
+          "app": "pdf",
+          "ok": true
+        },
+        {
+          "action": "reveal",
+          "app": "finder",
+          "ok": true
+        },
+        {
+          "action": "finish",
+          "app": "workspace",
+          "ok": true
+        }
+      ],
+      "pdf_contains_note": true,
+      "pdf_pages": 1
+    },
+    {
+      "profile": "claude-team",
+      "ok": true,
+      "title_match": true,
+      "exact_title": true,
+      "files_checked": true,
+      "selected_pdf": true,
+      "browser_revisited": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "seconds": 57.1,
+      "model": "claude-sonnet-5-5",
+      "transport": "ordered-rgb",
+      "turns": 6,
+      "video_clips": 4,
+      "error": null,
+      "steps": [
+        {
+          "action": "open",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "note",
+          "app": "note",
+          "ok": true
+        },
+        {
+          "action": "switch",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "pdf",
+          "app": "pdf",
+          "ok": true
+        },
+        {
+          "action": "reveal",
+          "app": "finder",
+          "ok": true
+        },
+        {
+          "action": "finish",
+          "app": "workspace",
+          "ok": true
+        }
+      ],
+      "pdf_contains_note": true,
+      "pdf_pages": 1
+    },
+    {
+      "profile": "grok",
+      "ok": true,
+      "title_match": true,
+      "exact_title": true,
+      "files_checked": true,
+      "selected_pdf": true,
+      "browser_revisited": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "seconds": 125.5,
+      "model": "grok-4.6",
+      "transport": "ordered-rgb",
+      "turns": 6,
+      "video_clips": 4,
+      "error": null,
+      "steps": [
+        {
+          "action": "open",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "note",
+          "app": "note",
+          "ok": true
+        },
+        {
+          "action": "switch",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "pdf",
+          "app": "pdf",
+          "ok": true
+        },
+        {
+          "action": "reveal",
+          "app": "finder",
+          "ok": true
+        },
+        {
+          "action": "finish",
+          "app": "workspace",
+          "ok": true
+        }
+      ],
+      "pdf_contains_note": true,
+      "pdf_pages": 1
+    },
+    {
+      "profile": "ollama-vl",
+      "ok": true,
+      "title_match": true,
+      "exact_title": false,
+      "files_checked": true,
+      "selected_pdf": true,
+      "browser_revisited": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "seconds": 110.6,
+      "model": "qwen3-vl:2b-instruct",
+      "transport": "ordered-rgb",
+      "turns": 7,
+      "video_clips": 4,
+      "error": null,
+      "steps": [
+        {
+          "action": "open",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "note",
+          "app": "note",
+          "ok": true
+        },
+        {
+          "action": "switch",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "pdf",
+          "app": "pdf",
+          "ok": true
+        },
+        {
+          "action": "reveal",
+          "app": "finder",
+          "ok": true
+        },
+        {
+          "action": "finish",
+          "app": "workspace",
+          "ok": true
+        }
+      ],
+      "pdf_contains_note": true,
+      "pdf_pages": 1
+    },
+    {
+      "profile": "ollama",
+      "ok": true,
+      "title_match": true,
+      "exact_title": true,
+      "files_checked": true,
+      "pdf_contains_note": true,
+      "selected_pdf": true,
+      "browser_revisited": true,
+      "surfaces": [
+        "browser",
+        "editor",
+        "browser",
+        "preview"
+      ],
+      "seconds": 18.8,
+      "model": "qwen2.5:1.5b",
+      "transport": "controls",
+      "turns": 7,
+      "video_clips": 0,
+      "error": null,
+      "steps": [
+        {
+          "action": "open",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "note",
+          "app": "note",
+          "ok": true
+        },
+        {
+          "action": "switch",
+          "app": "browser",
+          "ok": true
+        },
+        {
+          "action": "pdf",
+          "app": "pdf",
+          "ok": true
+        },
+        {
+          "action": "reveal",
+          "app": "finder",
+          "ok": true
+        },
+        {
+          "action": "finish",
+          "app": "workspace",
+          "ok": true
+        }
+      ],
+      "pdf_pages": 1
+    }
+  ],
+  "development_attempts": [
+    {
+      "profile": "codex",
+      "seconds": 40.1,
+      "actions": [
+        "open",
+        "note",
+        "observe",
+        "observe",
+        "observe"
+      ],
+      "outcome": "artifact_changed"
+    },
+    {
+      "profile": "claude-personal",
+      "seconds": 46.4,
+      "actions": [
+        "open",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "outcome": "completed_before_stricter_pdf_check"
+    },
+    {
+      "profile": "claude-team",
+      "seconds": 51.5,
+      "actions": [
+        "open",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "outcome": "completed_before_stricter_pdf_check"
+    },
+    {
+      "profile": "grok",
+      "seconds": 201.2,
+      "actions": [
+        "open",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "outcome": "completed_before_stricter_pdf_check"
+    },
+    {
+      "profile": "ollama-vl",
+      "seconds": 223.6,
+      "actions": [
+        "open",
+        "note",
+        "open",
+        "open",
+        "open",
+        "open",
+        "click",
+        "observe",
+        "observe",
+        "observe"
+      ],
+      "outcome": "outside_public_fixture"
+    },
+    {
+      "profile": "ollama",
+      "seconds": 31,
+      "actions": [
+        "open",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll"
+      ],
+      "outcome": "step_limit"
+    },
+    {
+      "profile": "ollama-vl",
+      "seconds": 141.8,
+      "actions": [
+        "open",
+        "note",
+        "observe",
+        "switch",
+        "click",
+        "observe",
+        "observe",
+        "observe"
+      ],
+      "outcome": "outside_public_fixture"
+    },
+    {
+      "profile": "ollama",
+      "seconds": 34.3,
+      "actions": [
+        "open",
+        "note",
+        "switch",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll",
+        "scroll"
+      ],
+      "outcome": "step_limit"
+    },
+    {
+      "profile": "ollama",
+      "seconds": 56.9,
+      "actions": [
+        "open",
+        "note",
+        "switch",
+        "pdf",
+        "reveal",
+        "finish"
+      ],
+      "outcome": "pdf_text_incomplete"
+    }
+  ],
+  "desktop_test": {
+    "test": "tests/live_voice_desk.py",
+    "profile": "claude-personal",
+    "model": "claude-opus-5-5",
+    "surfaces": [
+      "browser",
+      "editor",
+      "browser",
+      "preview"
+    ],
+    "seconds": 61.6,
+    "steps": [
+      "open",
+      "note",
+      "switch",
+      "pdf",
+      "reveal",
+      "finish"
+    ],
+    "verified": [
+      "finder",
+      "note",
+      "pdf"
+    ]
+  }
+}

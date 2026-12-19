@@ -1,0 +1,130 @@
+{
+  "test": "tests/live_frame_profiles.py --live <profile> --reverse",
+  "fps": 2,
+  "width": 768,
+  "height": 480,
+  "frames": 6,
+  "synthetic": true,
+  "results": [
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "reversed": false,
+      "verified": true,
+      "seconds": 3.4,
+      "synthetic_codes": [
+        468,
+        611,
+        786
+      ]
+    },
+    {
+      "profile": "claude-personal",
+      "model": "claude-opus-5-5",
+      "reversed": true,
+      "verified": true,
+      "seconds": 2.4,
+      "synthetic_codes": [
+        786,
+        611,
+        468
+      ]
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "reversed": false,
+      "verified": true,
+      "seconds": 3.2,
+      "synthetic_codes": [
+        977,
+        872,
+        374
+      ]
+    },
+    {
+      "profile": "claude-team",
+      "model": "claude-sonnet-5-5",
+      "reversed": true,
+      "verified": true,
+      "seconds": 3.4,
+      "synthetic_codes": [
+        374,
+        872,
+        977
+      ]
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "reversed": false,
+      "verified": true,
+      "seconds": 13,
+      "synthetic_codes": [
+        656,
+        970,
+        443
+      ]
+    },
+    {
+      "profile": "grok",
+      "model": "grok-4.6",
+      "reversed": true,
+      "verified": true,
+      "seconds": 10.4,
+      "synthetic_codes": [
+        443,
+        970,
+        656
+      ]
+    },
+    {
+      "profile": "codex",
+      "model": "gpt-6.3-astra",
+      "reversed": false,
+      "verified": true,
+      "seconds": 9.1,
+      "synthetic_codes": [
+        514,
+        364,
+        682
+      ]
+    },
+    {
+      "profile": "codex",
+      "model": "gpt-6.3-astra",
+      "reversed": true,
+      "verified": true,
+      "seconds": 6.9,
+      "synthetic_codes": [
+        682,
+        364,
+        514
+      ]
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "reversed": false,
+      "verified": true,
+      "seconds": 34.8,
+      "synthetic_codes": [
+        936,
+        654,
+        342
+      ]
+    },
+    {
+      "profile": "ollama-vl",
+      "model": "qwen3-vl:2b-instruct",
+      "reversed": true,
+      "verified": true,
+      "seconds": 36.3,
+      "synthetic_codes": [
+        342,
+        654,
+        936
+      ]
+    }
+  ]
+}

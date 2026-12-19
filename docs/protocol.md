@@ -8,8 +8,8 @@ Run `./run-agent config` in this checkout and merge its output into your MCP cli
 
 | Tool | Arguments | Purpose |
 |---|---|---|
-| `skydive_live` | `goal`, optional `context`, `planner`, `sites`, `browser`, `documents`, `limit`, `agent` | Request direct video or control-metadata operation with explicit local approval |
-| `skydive_mission` | `goal`, `planner`, optional `context`, `sources`, `outputs`, `required`, `motion_test`, `agent` | Propose a multi-app job and get a ticket |
+| `skydive_live` | `goal`, optional `context`, `frames`, `planner`, `sites`, `browser`, `documents`, `limit`, `agent` | Request direct video or control-metadata operation with explicit local approval |
+| `skydive_mission` | `goal`, `planner`, optional `context`, `frames`, `sources`, `outputs`, `required`, `motion_test`, `agent` | Propose a multi-app job and get a ticket |
 | `skydive_capabilities` | none | All known app and action combinations, including optional features |
 | `skydive_status` | none | Desk connection, armed state, adapters, pending and running counts |
 | `skydive_preview` | `app`, `action`, optional `text`, `index`, `snapshot` | Describe a request without submitting |
@@ -48,7 +48,15 @@ Gemini Neon High and Helium XHigh use the existing [Antigravity ACP connection](
 
 The capture process and encoder operate over anonymous pipes. One silent clip contains 18 consecutive samples from the live buffer. A model request may take much longer than three seconds. Frames outside the latest window can be skipped. No persistent bidirectional video connection or frame-by-frame reasoning is implied. On a window switch the old buffer is discarded. The current state includes coarse hit targets and control roles. In MP4 mode it omits document contents, button labels, page titles, OCR and generated captions. Use `skydive_result` to retrieve progress, the final model response and clip metadata, not the actual video. The final summary is a model report, not independent proof of every action.
 
-In live mode Codex, Claude, Grok and Ollama decide from control names, roles, positions, availability and the current browser title. No window video, form contents or screenshots are sent to these planners. A supplied context or goal still goes to the selected service. A missing MP4 capability is never silently substituted for an approved video job. Inspect `skydive_capabilities.direct_video` and `skydive_status.live_transports`.
+For `codex`, `claude-personal`, `claude-team` and `grok`, set `"frames":true` on either multi-step tool. In the local dialog it starts checked, while external requests must opt in. The separate `ollama-vl` profile requires frames and defaults to true. The text-only `ollama` profile and Gemini reject `frames:true`. Inspect `skydive_capabilities.direct_frames` and `skydive_status.frame_planners` for eligible profiles. The existing `live_transports` field reports defaults for external clients.
+
+```json
+{"name":"skydive_live","arguments":{"goal":"Read the visible heading and write a note.","planner":"codex","frames":true,"documents":true,"sites":["https://www.python.org/about/"]}}
+```
+
+The `ordered-rgb` receipt denotes six consecutive RGB samples at 2 fps, 768×480, encoded as ordered JPEG blocks in one turn. The size in the receipt refers to decoded RGB bytes. Each visual turn uses the same selected model and includes no site text, control labels, OCR or local captions. The current goal, scope, geometry and bounded history of the model's own actions or observations are included. Startup and post-Finder turns without an active window use text. Frame failure never switches to control metadata. A local Ollama document-enabled live job may spend an extra text turn organizing the goal, with the same model choosing actions after observing the current window.
+
+In controls-only mode Codex, Claude, Grok and Ollama receive control names, roles, positions, availability and the current browser title. A supplied context or goal still goes to the selected service.
 
 ## Goal-driven document jobs
 
@@ -71,7 +79,7 @@ The owner reviews the immutable goal, provider, public pages and outputs once. D
 
 At most three public HTTPS pages, six mandatory phrases, 16 decisions and an eight-minute deadline between steps. Select a note, a PDF or both. Finder selection is optional. Retries count toward the limit. The agent can revisit a listed page or an artifact from this job, but cannot choose new URL destinations, executable code or paths. A page link matching an approved URL can be followed directly. The motion exercise only accepts a response supported by two labels observed in the local video. No page scripts from the network are enabled.
 
-For Gemini Neon High and Helium XHigh, actual MP4 clips are attached after approval. Other providers receive locally derived observations and bounded public text. Inference latency varies. Each window switch requires a new stream with verified ownership. The dedicated browser, TextEdit and Preview are video targets during a mission. Finder selection is verified by Accessibility without viewing other Finder windows.
+For Gemini Neon High and Helium XHigh, actual MP4 clips are attached after approval. Other planners use the same ordered-frame option as Live or receive locally derived observations and bounded public text. Inference latency varies. Each window switch requires a new stream with verified ownership. The dedicated browser, TextEdit and Preview are video targets during a mission. Finder selection is verified by Accessibility without viewing other Finder windows.
 
 For Atlas Antigravity use `gemini-helium-xhigh` or `gemini-helium-xhigh-2`. Each opens one ACP session. Both the Helium family and the XHigh setting must be confirmed in the configuration reply. If unavailable, the request fails without a model substitution. Other planners are listed in `skydive_capabilities.mission_planners`.
 
@@ -100,6 +108,7 @@ The desktop menu can translate text into a single structured request, display a 
 | Claude personal / team | Claude CLI with tools disabled, Atlas profile directories `claude-personal` and `claude-team` |
 | Antigravity Neon High and Helium XHigh | `agy acp` with the corresponding Atlas `gemini-first` or `gemini-second` profile |
 | Grok | Grok CLI single-turn mode with tools, web and subagents disabled |
+| Ollama VL | Loopback-only Ollama chat with the local `qwen3-vl:2b-instruct` vision model |
 | Ollama | Local HTTP on loopback port 11434. Default `qwen2.5:1.5b`. Override with `SKYDIVE_OLLAMA_MODEL` |
 
 Existing account sessions and service limits apply. The controller does not distribute credentials, install accounts, or enable paid API rows. Other providers can use MCP or JSON without modifying this list.

@@ -17,7 +17,9 @@ from skydive.safety import Gate
 GOAL = "연습 창에서 문구를 옮기고\n처리 결과를 알려 주세요."
 CONTEXT = "대상은 현재 창입니다.\n오른쪽으로 이동합니다."
 WINDOW = dict(pid=90, window=12, bundle="org.example.Mock", name="Mock")
-CONTROL_ONLY = ("codex", "claude-personal", "claude-team", "grok", "ollama")
+OPTIONAL_FRAMES = ("codex", "claude-personal", "claude-team", "grok")
+CONTROL_DEFAULTS = (*OPTIONAL_FRAMES, "ollama")
+FRAME_PROFILES = (*OPTIONAL_FRAMES, "ollama-vl")
 VIDEO = {
     HELIUM: ("gemini-first", HELIUM, "gemini-helium", "xhigh"),
     HELIUM + "-2": ("gemini-second", HELIUM, "gemini-helium", "xhigh"),
@@ -55,10 +57,12 @@ class OperatorScopeTests(TestCase):
         self.assertEqual(scope.planner, HELIUM)
         info = agent.call("skydive_capabilities", {})
         self.assertEqual(set(info["direct_video"]), set(VIDEO))
-        self.assertEqual(set(info["live_planners"]), set(VIDEO).union(CONTROL_ONLY))
+        self.assertEqual(set(info["direct_frames"]), set(FRAME_PROFILES))
+        self.assertEqual(set(info["live_planners"]), set(VIDEO).union(CONTROL_DEFAULTS, FRAME_PROFILES))
         for planner in info["live_planners"]:
             scope = live_scope.live_goal(dict(goal=GOAL, planner=planner))
             self.assertEqual("MP4" in scope.describe(), planner in VIDEO)
+            self.assertEqual(scope.frames, planner == "ollama-vl")
 
     def test_malformed_context_private_targets_and_extra_fields_never_queue(self):
         bad = [dict(context=x) for x in (None, " ", "\x00", "a" * 2001, "\u202eabc", ["text"])]
@@ -129,7 +133,7 @@ class ModelSelectionTests(TestCase):
         state = dict(verified=[], outputs=["note"], sources={}, read_sources={}, created=[],
                      allowed=["note"], motion="off", error=None, last_action=None)
         with patch("skydive.drivers.query") as send:
-            for profile in CONTROL_ONLY:
+            for profile in (*CONTROL_DEFAULTS, "ollama-vl"):
                 with self.subTest(profile=profile), Planner(profile, Event()) as p:
                     with self.assertRaisesRegex(ValueError, "^video_transport_unavailable$"):
                         p.decide(state, video=b"synthetic")
@@ -149,6 +153,8 @@ class ControlFlowTests(TestCase):
         self.stub("skydive.drivers.last_model", return_value="fixture-model")
         self.session = self.stub("skydive.decisions.Session")
         self.video = self.stub("skydive.live.DirectVideo.read", side_effect=AssertionError("unexpected video"))
+        self.frame_request = self.stub("skydive.frame_media.ask", side_effect=AssertionError("unexpected frames"))
+        self.frame_check = self.stub("skydive.frame_media.ready", side_effect=AssertionError("unexpected probe"))
         self.native = self.stub("skydive.engine.native", return_value={"accessibility": True})
         self.controls = self.stub("skydive.live.native_action")
         self.picker = self.stub("skydive.live.local_windows", return_value=[WINDOW])
@@ -198,11 +204,13 @@ class ControlFlowTests(TestCase):
         self.session.assert_not_called()
         self.preflight.assert_not_called()
         self.video.assert_not_called()
+        self.frame_request.assert_not_called()
+        self.frame_check.assert_not_called()
         self.browser.process_id.assert_not_called()
         return result
 
     def test_every_metadata_driver_requires_confirmation_before_placement_and_refresh(self):
-        for profile in CONTROL_ONLY:
+        for profile in CONTROL_DEFAULTS:
             with self.subTest(profile=profile):
                 self.placement.update(confirmed=False, has_text=False, horizontal="left")
                 self.browser.active = False
@@ -210,7 +218,7 @@ class ControlFlowTests(TestCase):
                 result = self.execute([
                     OPEN, {"action": "type", "index": 1, "text": "sample"},
                     {"action": "click", "index": 2}, {"action": "move_text", "direction": "right"},
-                    {"action": "refresh"}, DONE], planner=profile)
+                    {"action": "refresh"}, DONE], planner=profile, frames=False)
                 self.assertTrue(result["ok"], result)
                 self.assertEqual(result["model"], "fixture-model")
                 self.assertEqual(result["transport"], "controls")

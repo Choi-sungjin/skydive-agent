@@ -9,12 +9,12 @@ import gi
 
 from .agent import fields
 from .commands import APPS, NAMES, parse, plan
-from .drivers import AGENTS, ask
+from .drivers import AGENTS, _model_id, ask
 from .engine import Engine, ROOT
 from .goals import LIMIT, PLANNERS, mission
 from .hangul import compose
 from .composer import Composer, HangulEntry
-from . import voice
+from . import frame_media, voice
 from .identity import badge
 from .inbox import Inbox
 from .ipc import Server
@@ -122,6 +122,28 @@ TASKS = {"refresh":"새로고침", "move_text":"문구 이동", "switch": "창 �
 OUTPUTS = {"move_text":"문구 이동", "refresh":"새로고침", "note": "텍스트", "pdf": "PDF", "finder": "Finder에서 선택", "motion": "영상 실습"}
 VIDEO_NOTICE = ("목표와 작업 결과, 실제 창 화면이 담긴 MP4 영상이 Google Gemini에 전송됩니다. "
                 "개인정보와 비밀 정보를 가리고 시작하세요. 모델 사용량이 차감될 수 있습니다.")
+TRANSPORT_NAMES = {
+    "video/mp4": "MP4 영상",
+    frame_media.TRANSPORT: "시간순 영상 프레임",
+    "controls": "버튼·입력란 정보",
+    "local_analysis": "기기 내 영상 분석",
+}
+
+
+def _transport(command):
+    if command.planner in VIDEO_PROFILES:
+        return "video/mp4"
+    if command.frames:
+        return frame_media.TRANSPORT
+    return "controls" if command.action == "live" else "local_analysis"
+
+
+def _driver(planner, model):
+    # Some failed preflights return only a profile name, not a model receipt.
+    reported = _model_id(model)
+    if reported == planner and planner not in VIDEO_PROFILES:
+        reported = ""
+    return f"{AGENTS.get(planner, planner)}  ·  {reported or '모델 ID 미제공'}"
 
 
 def operation(app, action):
@@ -133,9 +155,11 @@ def summary(result):
     if result.get("action") in ("mission", "live") or result.get("app") == "workspace":
         planner = result.get("planner", "")
         steps = result.get("steps", [])
-        lines = [f"{AGENTS.get(planner, planner)}  ·  {result.get('model') or '모델 ID 미제공'}",
-                 f"{len(steps)}단계  ·  " + ("버튼·입력란 정보" if result.get("transport")=="controls"
-                     else f"영상 {result.get('video_clips', 0)}개 분석")]
+        mode = result.get("transport")
+        media = TRANSPORT_NAMES.get(mode, "화면 전달 방식 미확인")
+        if mode in ("video/mp4", frame_media.TRANSPORT, "local_analysis"):
+            media += f"  ·  영상 {result.get('video_clips', 0)}개"
+        lines = [_driver(planner, result.get("model")), f"{len(steps)}단계  ·  {media}"]
         if result.get("refreshed"):
             lines.append("새로고침 검증 완료")
         if (position := result.get("placement")) and position.get("confirmed"):
@@ -150,6 +174,13 @@ def summary(result):
                 "accessibility_required": "Mac의 손쉬운 사용 권한을 확인하세요.",
                 "screen_recording_permission_required": "Mac의 화면 기록 권한을 확인하세요.",
                 "video_transport_unavailable": "현재 모델 연결에서 MP4 전송을 지원하지 않습니다.",
+                "artifact_changed": "생성한 파일이 바뀌어 중단했습니다. 자동 실행 중에는 문서를 직접 편집하지 마세요.",
+                "ollama_model_missing": "Ollama에 qwen3-vl:2b-instruct 모델이 필요합니다.",
+                "ollama_vision_model_required": "설치한 Qwen3-VL 모델의 영상 입력 지원을 확인하세요.",
+                "ollama_unavailable": "이 Mac에서 Ollama를 시작해 주세요.",
+                "frame_dependencies_required": "영상 프레임 처리에 필요한 NumPy와 Pillow를 설치하세요.",
+                "unsupported_media_format": "모델 연결이 영상 프레임 입력을 처리하지 못했습니다.",
+                "subscription_login_required": "선택한 모델의 구독 계정 로그인을 확인하세요.",
                 "ffmpeg_required": "FFmpeg를 설치한 뒤 다시 실행하세요.",
                 "selected_window_changed": "선택한 창이 전환되었거나 닫혔습니다. 다시 선택해 주세요.",
                 "protected_window": "보호된 창에서 영상 및 제어를 중지했습니다.",
@@ -217,6 +248,9 @@ class ScopeDialog(Gtk.Dialog):
         self.field("계획 모델", self.planner, 1)
         self.goal = Composer(text=goal, placeholder_text="예시 페이지의 핵심 내용을 한국어로 정리해 줘")
         self.field("목표", editor_box(self.goal, 54), 2)
+        self.frames = Gtk.CheckButton(label="영상 프레임 직접 전달")
+        self.mode = label("", "live")
+        self.field("화면 전달", row((self.frames, False), (self.mode, True)), 9)
         self.context = context
         if context:
             hint = label(f"입력한 컨텍스트 {len(context):,}자 포함 · 승인 화면에서 전체 내용을 확인하세요.", "live")
@@ -228,6 +262,37 @@ class ScopeDialog(Gtk.Dialog):
         self.info = label("목록에 추가한 뒤 메인 창에서 범위를 승인하면 시작합니다.", "live")
         self.info.set_max_width_chars(54)
         self.grid.attach(self.info, 0, 12, 2, 1)
+        self.planner.connect("changed", self.select_transport)
+        self.frames.connect("toggled", self.disclosure)
+        self.select_transport()
+
+    def select_transport(self, *_):
+        planner = self.planner.get_active_id()
+        available = planner in frame_media.PROFILES
+        self.frames.set_sensitive(available and planner != frame_media.LOCAL)
+        self.frames.set_active(available)
+        self.disclosure()
+
+    def disclosure(self, *_):
+        planner = self.planner.get_active_id()
+        if not self.frames.get_sensitive() and self.frames.get_active() != (planner == frame_media.LOCAL):
+            self.frames.set_active(planner == frame_media.LOCAL)
+            return
+        if planner in VIDEO_PROFILES:
+            mode, notice = "video/mp4", VIDEO_NOTICE
+        elif self.frames.get_active():
+            mode, notice = frame_media.TRANSPORT, frame_media.notice(planner)
+        elif self.fallback == "controls":
+            mode = self.fallback
+            notice = ("모델에 목표·컨텍스트, 선택한 창과 버튼 이름, 입력란 위치 및 상태를 전달합니다. "
+                      "창 영상은 전송하지 않습니다. 모델 사용량이 차감될 수 있습니다.")
+        else:
+            mode = self.fallback
+            notice = ("창 영상은 이 기기에서 처리합니다. 목표·컨텍스트, 공개 페이지 내용, 영상 분석 결과, "
+                      "생성 문서가 선택한 모델에 전달됩니다. 모델 사용량이 차감될 수 있습니다.")
+        self.mode.set_text(TRANSPORT_NAMES[mode])
+        prefix = f"승인 후 최대 {LIMIT}회 동작을 결정합니다. " if self.fallback == "local_analysis" else ""
+        self.notice.set_text(prefix + notice)
 
     def field(self, title, widget, line):
         self.grid.attach(label(title, "muted"), 0, line, 1, 1)
@@ -242,6 +307,8 @@ class ScopeDialog(Gtk.Dialog):
 
 
 class MissionDialog(ScopeDialog):
+    fallback = "local_analysis"
+
     def __init__(self, parent, planner, goal, context=""):
         super().__init__(parent, planner, goal, "문서 작업", PLANNERS, context)
         self.sources = []
@@ -258,14 +325,6 @@ class MissionDialog(ScopeDialog):
         self.field("결과물", row(*[(box, False) for box in self.outputs.values()]), 7)
         self.motion = Gtk.CheckButton(label="전용 브라우저에서 A·B 숫자를 영상으로 읽고 입력")
         self.field("영상 실습", self.motion, 8)
-        self.planner.connect("changed", self.disclosure)
-        self.disclosure()
-
-    def disclosure(self, *_):
-        text = (VIDEO_NOTICE if self.planner.get_active_id() in VIDEO_PROFILES else
-                "창 영상은 이 기기에서 처리합니다. 목표와 공개 페이지 내용, 영상 분석 결과, 생성 문서가 "
-                "선택한 모델에 전달됩니다. 모델 사용량이 차감될 수 있습니다.")
-        self.notice.set_text(f"승인 후 최대 {LIMIT}회 동작을 결정합니다. " + text)
 
     def proposal(self):
         if self.required._marked:
@@ -274,12 +333,14 @@ class MissionDialog(ScopeDialog):
         words = [word.strip() for word in self.required.committed().split(",")]
         outputs = [key for key, box in self.outputs.items() if box.get_active()]
         return mission(dict(goal=self.goal.committed().strip(), context=self.context, planner=self.planner.get_active_id(),
-                            sources=list(filter(None, sources)), outputs=outputs,
+                            sources=list(filter(None, sources)), outputs=outputs, frames=self.frames.get_active(),
                             required=list(filter(None, words)), motion_test=self.motion.get_active()))
 
 
 class LiveDialog(ScopeDialog):
     """The window picker is available only in this local, explicit review flow."""
+
+    fallback = "controls"
 
     def __init__(self, parent, planner, goal, context=""):
         super().__init__(parent, planner, goal, "라이브 제어", LIVE_PLANNERS, context)
@@ -306,16 +367,8 @@ class LiveDialog(ScopeDialog):
         self.limit.set_numeric(True)
         self.limit.set_value(18)
         self.field("단계 제한", row((self.limit, False), (label("3~32단계  ·  한도에 도달하면 멈춥니다.", "muted"), True)), 7)
-        self.planner.connect("changed", self.disclosure)
-        self.disclosure()
         self.closed = False
         self.connect("destroy", self.closed_dialog)
-
-    def disclosure(self, *_):
-        direct = self.planner.get_active_id() in VIDEO_PROFILES
-        self.notice.set_text(VIDEO_NOTICE if direct else
-            "모델에 목표·컨텍스트, 선택한 창과 버튼 이름, 입력란 위치 및 상태가 전달됩니다. "
-            "MP4 전송은 지원하지 않습니다. 모델 사용량이 차감될 수 있습니다.")
 
     def closed_dialog(self, *_):
         self.closed = True
@@ -384,6 +437,7 @@ class LiveDialog(ScopeDialog):
         sites = [s.strip() for s in self.sites.get_text().split(",") if s.strip()]
         return live_goal(dict(goal=self.goal.committed().strip(), context=self.context, planner=self.planner.get_active_id(),
                               browser=self.browser.get_active(), sites=sites if self.browser.get_active() else [],
+                              frames=self.frames.get_active(),
                               documents=self.documents.get_active(), limit=self.limit.get_value_as_int(),
                               windows=[item for box, item in self.window_checks if box.get_active()]))
 
@@ -471,6 +525,7 @@ class Bridge(Gtk.Application):
         self.folder = None
         self.dialog = None
         self.shortcut = None
+        self.stop_key = self.summon_key = False
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -488,12 +543,36 @@ class Bridge(Gtk.Application):
             self.add_action(action)
             self.set_accels_for_action("app." + keyname, [shortcut])
 
+    def receive(self, request):
+        # Local launcher only. Never inject text, read drafts or grant approval.
+        if request == {"op":"show"}:
+            GLib.idle_add(self.present_prompt)
+            return {"ok": True}
+        return self.inbox.receive(request)
+
+    def present_prompt(self):
+        if self.server is None:
+            return False
+        window = self.dialog or self.window
+        window.show()
+        window.deiconify()
+        window.present()
+        if window.get_window():
+            window.get_window().raise_()
+            window.get_window().focus(Gdk.CURRENT_TIME)
+        field = self.dialog.goal if self.dialog else self.entry
+        if field.get_sensitive():
+            field.grab_focus()
+            field.scroll_mark_onscreen(field.get_buffer().get_insert())
+        return False
+
     def do_activate(self):
         if self.window:
-            self.window.present()
+            self.present_prompt()
             return
         self.window = Gtk.ApplicationWindow(application=self, title="Skydive Agent")
         self.window.set_default_size(794, 740)
+        self.window.set_position(Gtk.WindowPosition.CENTER)
         self.window.set_keep_above(True)
         bar = Gtk.HeaderBar(title="Skydive Agent", show_close_button=True)
         self.compact_button = button("작게", self.toggle_compact, "subtle")
@@ -537,7 +616,7 @@ class Bridge(Gtk.Application):
         self.down.set_tooltip_text("선택한 줄 아래로 · ⌥↓")
         self.mic = button("음성 입력", self.listen, "main")
         self.mic.set_tooltip_text("선택한 입력란에 최대 20초 받아쓰기 · 한 번 더 누르면 마칩니다.")
-        top(row((label("프롬프트","field"),False),(self.counter,True),
+        top(row((label("명령 입력 · 프롬프트","field"),False),(self.counter,True),
                 (label("줄바꿈  ⇧ Enter     줄 이동", "small"),False),
                 (self.up,False),(self.down,False),(self.mic,False)))
         top(self.prompt_frame)
@@ -609,7 +688,7 @@ class Bridge(Gtk.Application):
                              "‘문서 작업’으로 공개 자료에서 메모나 PDF를 만들 수 있습니다.")
         self.window.show_all()
         try:
-            self.server = Server(self.inbox.receive).start()
+            self.server = Server(self.receive).start()
         except OSError:
             self.headline.set_text("다른 창 또는 런타임 권한을 확인하세요.")
             self.halt.set_sensitive(False)
@@ -623,6 +702,8 @@ class Bridge(Gtk.Application):
         self.refresh()
         self.entry.grab_focus()
         self.focus_editor(self.entry)
+        if self.window.get_visible():
+            GLib.idle_add(self.present_prompt)
 
     def count_text(self, *_):
         self.counter.set_text(f"{len(self.entry.get_text()):,} / 1,000")
@@ -743,7 +824,7 @@ class Bridge(Gtk.Application):
         Thread(target=play,daemon=True).start()
 
     def start_shortcut(self):
-        # Register one specific hotkey without listening to other keyboard events.
+        # Register specific hotkeys without listening to other keyboard events.
         binary = ROOT / ".build/stop-hotkey"
         if not binary.is_file():
             return
@@ -757,7 +838,7 @@ class Bridge(Gtk.Application):
         def read():
             for line in proc.stdout:
                 GLib.idle_add(self.shortcut_event, proc, line.strip())
-            GLib.idle_add(self.shortcut_event, proc, "unavailable")
+            GLib.idle_add(self.shortcut_event, proc, "disconnected")
 
         Thread(target=read, name="Skydive stop shortcut", daemon=True).start()
 
@@ -766,12 +847,19 @@ class Bridge(Gtk.Application):
             return False
         if event == "stop":
             self.stop()
-        elif event == "ready":
-            self.halt.set_tooltip_text("다른 앱에서도 Ctrl+Shift+F12로 작업 중지")
-            self.window.get_titlebar().set_subtitle("전역 중지  Ctrl+Shift+F12")
-        elif event == "unavailable":
-            self.window.get_titlebar().set_subtitle("이 창에서 Esc로 중지")
-            self.halt.set_tooltip_text("전역 단축키를 사용할 수 없습니다.")
+        elif event == "summon":
+            return self.present_prompt()
+        elif event in ("ready", "unavailable"):
+            self.stop_key = event == "ready"
+        elif event in ("summon_ready", "summon_unavailable"):
+            self.summon_key = event == "summon_ready"
+        elif event == "disconnected":
+            self.stop_key = self.summon_key = False
+        hint = "중지 ⌃⇧F12" if self.stop_key else "중지 Esc"
+        if self.summon_key:
+            hint = "명령 ⌃⇧Space  ·  " + hint
+        self.window.get_titlebar().set_subtitle(hint)
+        self.halt.set_tooltip_text("다른 앱에서도 Ctrl+Shift+F12로 작업 중지" if self.stop_key else "이 창에서 Esc로 중지")
         return False
 
     def close_shortcut(self):
@@ -846,6 +934,10 @@ class Bridge(Gtk.Application):
             notice = "기기 내 명령어  ·  라이브와 문서는 별도 검토 후 실행합니다."
         elif key in VIDEO_PROFILES:
             notice = "라이브에서 승인한 창의 MP4 영상이 Gemini로 전달됩니다. 일반 요청은 텍스트만 보냅니다."
+        elif key == frame_media.LOCAL:
+            notice = "라이브와 문서 작업에서 승인한 창의 영상 프레임을 이 Mac의 Qwen3-VL에 전달합니다."
+        elif key in frame_media.PROFILES:
+            notice = "라이브와 문서 작업에서 영상 프레임 직접 전달을 선택할 수 있습니다. 일반 요청은 텍스트만 보냅니다."
         else:
             notice = "라이브는 버튼·입력란 정보를 사용합니다. 모델 요청에 프롬프트와 컨텍스트가 포함됩니다."
         self.privacy.set_text(notice)
@@ -1045,11 +1137,13 @@ class Bridge(Gtk.Application):
             self.rendered = True
             self.current = item
             scope = cmd and cmd.app == "workspace"
-            video = scope and cmd.planner in VIDEO_PROFILES
+            mode = _transport(cmd) if scope else None
             self.scope.set_min_content_height(164 if scope else 80)
-            self.apply.set_label("영상 전송 승인하고 실행" if video else "범위 승인하고 실행" if scope else "확인하고 실행")
+            approval = {"video/mp4": "영상 전송 승인하고 실행",
+                        frame_media.TRANSPORT: "프레임 전달 승인하고 실행"}
+            self.apply.set_label(approval.get(mode, "범위 승인하고 실행" if scope else "확인하고 실행"))
             style = self.audience.get_style_context()
-            if video:
+            if mode in approval:
                 style.add_class("disclosure")
             else:
                 style.remove_class("disclosure")
@@ -1064,8 +1158,12 @@ class Bridge(Gtk.Application):
                             "이 창에서 요청" if item.number in self.local_names else "외부 에이전트에 결과 전달")
                 if scope:
                     audience += f"  ·  {AGENTS[cmd.planner]}  ·  최대 {getattr(cmd, 'limit', LIMIT)}단계\n"
-                    audience += ("실제 창 화면을 MP4 영상으로 모델에 전송합니다. 사용량이 차감될 수 있습니다."
-                                 if video else "승인 후 자동으로 실행하며 모델 사용량이 차감될 수 있습니다.")
+                    if mode == "video/mp4":
+                        audience += "실제 창 화면을 MP4 영상으로 모델에 전송합니다. 사용량이 차감될 수 있습니다."
+                    elif mode == frame_media.TRANSPORT:
+                        audience += frame_media.notice(cmd.planner)
+                    else:
+                        audience += TRANSPORT_NAMES[mode] + "  ·  승인 후 자동으로 실행하며 모델 사용량이 차감될 수 있습니다."
                 else:
                     audience += "  ·  화면 정보가 포함될 수 있습니다."
             self.preview.set_text(message)
@@ -1095,8 +1193,9 @@ class Bridge(Gtk.Application):
             self.model.set_active_id(command.planner)
             if self.video_stop:
                 self.toggle_video()
-            self.video_label.set_text("창 영상 전송 승인됨" if command.planner in VIDEO_PROFILES else
-                                      "컨트롤 정보 사용" if command.action == "live" else "기기 내 영상 분석")
+            transport = TRANSPORT_NAMES[_transport(command)]
+            self.video_label.set_text(transport + "  ·  승인됨")
+            self.privacy.set_text(f"승인한 화면 전달 방식  ·  {transport}")
             self.headline.set_text(f"{AGENTS[command.planner]}  ·  {TASKS.get(command.action, '자율 작업')} 중")
             self.feedback.set_text(f"#{item.number}  {self.agent(item)} 요청  ·  실행 모델 {AGENTS[command.planner]}")
             self.meter.set_fraction(0)
@@ -1119,18 +1218,21 @@ class Bridge(Gtk.Application):
         step, limit = progress.get("step", 0), progress.get("limit") or getattr(item.command, "limit", LIMIT)
         phase = PHASES.get(progress.get("phase"), "진행 중")
         self.headline.set_text(f"{AGENTS.get(planner, planner)}  ·  {phase}")
-        self.feedback.set_text(f"#{item.number}  {self.agent(item)} 요청  ·  실행 모델 {AGENTS.get(planner, planner)}")
+        driver = _driver(planner, progress.get("model"))
+        self.feedback.set_text(f"#{item.number}  {self.agent(item)} 요청  ·  {driver}")
         self.meter.set_fraction(min(1, max(0, step / limit)))
         active = progress.get("app")
         if item.command.action == "live":
             names = {f"w{n}": window.name for n,window in enumerate(item.command.windows,1)}
             names.update(note="TextEdit", pdf="미리보기", browser="전용 브라우저")
             active = names.get(active, active)
-            if progress.get("clips"):
-                self.video_label.set_text(f"Gemini · MP4 6 fps · {str(active or '창 전환')[:16]}")
+        mode = progress.get("transport") or _transport(item.command)
+        transport = TRANSPORT_NAMES.get(mode, "화면 전달 방식 미확인")
+        self.privacy.set_text(f"실행  ·  {driver}  /  {transport}")
+        self.video_label.set_text(f"{AGENTS.get(planner, planner)}  ·  {transport}")
         activity = operation(active, progress.get("action"))
-        lines = [f"{step} / {limit}단계  ·  {activity or phase}"]
-        if "frames" in progress or "clips" in progress:
+        lines = [f"{step} / {limit}단계  ·  {activity or phase}", transport]
+        if mode != "controls" and ("frames" in progress or "clips" in progress):
             lines.append(f"영상 {progress.get('clips', 0)}개  ·  {progress.get('frames', 0)}프레임")
         if progress.get("verified"):
             lines.append("검증 완료  ·  " + ", ".join(OUTPUTS.get(k, k) for k in progress["verified"]))
@@ -1162,12 +1264,13 @@ class Bridge(Gtk.Application):
         self.meter.hide()
         if item.app == "workspace":
             self.video_label.set_text("창 영상 꺼짐  ·  기기 내 분석")
+            self.model_changed()
         if self.gate.allows(item.epoch):
             self.headline.set_text("입력 대기")
             actor = self.agent(item)
             if cmd and cmd.app == "workspace":
                 planner = result.get("planner") or cmd.planner
-                actor = f"{actor} 요청  ·  실행 모델 {AGENTS.get(planner, planner)}"
+                actor = f"{actor} 요청  ·  {_driver(planner, result.get('model'))}"
                 paths = [Path(p) for p in result.get("artifacts", {}).values()]
                 if paths and all(len(p.parts) == 2 and not p.is_absolute()
                                  and p.parent == paths[0].parent and ".." not in p.parts for p in paths):

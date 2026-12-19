@@ -12,6 +12,8 @@ def badge(name):
         raw = raw.split(".", 2)[2]
     value = raw.lower()
     secondary = any(part in value for part in ("team", "팀", "second")) or value.endswith("2")
+    if "ollama-vl" in value or "qwen3-vl" in value:
+        return "Qwen VL"
     if "claude" in value or "anthropic" in value:
         return "Claude 2" if secondary else "Claude 1"
     if "helium" in value:

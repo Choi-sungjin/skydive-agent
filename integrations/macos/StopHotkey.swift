@@ -1,9 +1,10 @@
-// Optional parent-owned stop shortcut. Subscribe only to this registration's
-// Carbon hot-key event. No raw keyboard events or accessibility permissions.
+// Only our two Carbon registrations. No raw keyboard events or accessibility permissions.
 import AppKit
 import Carbon
 
-private let shortcut = EventHotKeyID(signature: 0x534B5944, id: 1) // SKYD
+private let stopKey = EventHotKeyID(signature: 0x534B5944, id: 1) // SKYD
+private let summonKey = EventHotKeyID(signature: stopKey.signature, id: 2)
+private let parentPID = getppid()
 
 private func emit(_ line: String) {
     print(line)
@@ -12,7 +13,16 @@ private func emit(_ line: String) {
 
 private func unavailable() -> Never {
     emit("unavailable")
+    emit("summon_unavailable")
     exit(1)
+}
+
+private func register(_ code: Int, _ key: EventHotKeyID, on target: EventTargetRef) -> EventHotKeyRef? {
+    var registration: EventHotKeyRef?
+    guard RegisterEventHotKey(UInt32(code), UInt32(controlKey | shiftKey), key,
+                              target, OptionBits(kEventHotKeyExclusive), &registration) == noErr
+    else { return nil }
+    return registration
 }
 
 private func pressed(_ next: EventHandlerCallRef?, _ event: EventRef?,
@@ -22,9 +32,21 @@ private func pressed(_ next: EventHandlerCallRef?, _ event: EventRef?,
           GetEventParameter(event, EventParamName(kEventParamDirectObject),
                             EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size,
                             nil, &received) == noErr,
-          received.signature == shortcut.signature, received.id == shortcut.id
+          received.signature == stopKey.signature
     else { return OSStatus(eventNotHandledErr) }
-    emit("stop")
+    switch received.id {
+    case stopKey.id:
+        emit("stop")
+    case summonKey.id:
+        if parentPID > 1, getppid() == parentPID,
+           let parent = NSRunningApplication(processIdentifier: parentPID), !parent.isTerminated {
+            if parent.isHidden { _ = parent.unhide() }
+            _ = parent.activate(options: [])
+        }
+        emit("summon")
+    default:
+        return OSStatus(eventNotHandledErr)
+    }
     return noErr
 }
 
@@ -37,23 +59,28 @@ NSApplication.shared.setActivationPolicy(.prohibited)
 private var kind = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
                                  eventKind: UInt32(kEventHotKeyPressed))
 private var handler: EventHandlerRef?
-private var registration: EventHotKeyRef?
 guard let target = GetApplicationEventTarget(),
       InstallEventHandler(target, pressed, 1, &kind, nil, &handler) == noErr,
-      let handler,
-      RegisterEventHotKey(UInt32(kVK_F12), UInt32(controlKey | shiftKey), shortcut,
-                          target, OptionBits(kEventHotKeyExclusive), &registration) == noErr,
-      let registration else { unavailable() }
+      let handler else { unavailable() }
+
+private let stop = register(kVK_F12, stopKey, on: target)
+private let summon = register(kVK_Space, summonKey, on: target)
+emit(stop == nil ? "unavailable" : "ready")
+emit(summon == nil ? "summon_unavailable" : "summon_ready")
+guard stop != nil || summon != nil else {
+    RemoveEventHandler(handler)
+    exit(1)
+}
 
 FileHandle.standardInput.readabilityHandler = { pipe in
     if pipe.availableData.isEmpty {
         pipe.readabilityHandler = nil
         DispatchQueue.main.async {
-            UnregisterEventHotKey(registration)
+            if let stop { UnregisterEventHotKey(stop) }
+            if let summon { UnregisterEventHotKey(summon) }
             RemoveEventHandler(handler)
             exit(0)
         }
     }
 }
-emit("ready")
 NSApplication.shared.run()

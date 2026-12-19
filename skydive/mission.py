@@ -11,6 +11,7 @@ from .decisions import Planner
 from .direct import DirectVideo
 from .drivers import DIRECT
 from .goals import LIMIT
+from . import frame_media
 from .perception import Vision
 
 APP = {"read":"browser", "workbench":"browser", "enter":"browser", "verify":"browser",
@@ -45,12 +46,16 @@ class Run:
         self.progress = progress
         self.agent = scope.planner
         self.stopped = engine.stopped
-        self.direct = self.agent in DIRECT
-        self.vision = DirectVideo(self.stopped) if self.direct else Vision(self.stopped)
+        self.direct = scope.frames or self.agent in DIRECT
+        self.transport = frame_media.TRANSPORT if scope.frames else "video/mp4" if self.direct else "local_analysis"
+        self.vision = (DirectVideo(self.stopped, sequence=True) if scope.frames else
+                       DirectVideo(self.stopped) if self.direct else Vision(self.stopped))
+        self.memory = []
         self.clip = None
         self.browser = Browser()
         self.workspace = None
         self.planner = Planner(scope.planner, self.stopped)
+        self.planner.frames = scope.frames
         self.steps = []
         self.sources = {}
         self.records = {}
@@ -79,7 +84,8 @@ class Run:
     def report(self, phase, action="", app=""):
         self.progress(dict(planner=self.scope.planner, step=self.step, limit=LIMIT, phase=phase,
                            action=action, app=app or self.active or "workspace", clips=self.vision.clips,
-                           frames=self.vision.clips * (18 if self.direct else 12), verified=sorted(self.verified)))
+                           frames=self.vision.clips * (6 if self.scope.frames else 18 if self.direct else 12),
+                           transport=self.transport, model=self.planner.model, verified=sorted(self.verified)))
 
     def allowed(self):
         allowed = ["blocked"]
@@ -115,11 +121,16 @@ class Run:
         return allowed
 
     def state(self):
-        return dict(goal=self.scope.goal, context=self.scope.context, viewport=self.viewport if self.active == "browser" else None, pdf_pages=self.pages, one_page=self.scope.one_page, sources={i:u for i,u in enumerate(self.scope.sources, 1)},
+        state = dict(goal=self.scope.goal, context=self.scope.context, viewport=self.viewport if self.active == "browser" else None, pdf_pages=self.pages, one_page=self.scope.one_page, sources={i:u for i,u in enumerate(self.scope.sources, 1)},
                     required_phrases=self.scope.required, outputs=self.scope.outputs, motion=self.exercise,
                     read_sources=self.sources, created=list(self.records), verified=sorted(self.verified),
                     last_action=self.steps[-1] if self.steps else None, latest_video=self.screen,
                     error=self.last_error, allowed=self.allowed(), remaining=LIMIT-self.step+1)
+
+        if self.scope.frames:
+            state.update(history=self.steps[-10:], observations=self.memory[-6:],
+                         drafts={k:v[:1200] for k,v in self.records.items()})
+        return state
 
     def verified_artifact(self, kind, receipt, *, reveal=False):
         actual = self.workspace.files.get(kind)
@@ -155,6 +166,8 @@ class Run:
             try:
                 if self.direct:
                     self.clip = self.vision.read(app, fresh=True, **selector)
+                    if self.clip is None:
+                        raise JobError("incomplete_video")
                     self.screen = dict(self.vision.metadata)
                 else:
                     self.screen = self.vision.observe(app, exercise=exercise, **selector)
@@ -223,7 +236,7 @@ class Run:
                 raise JobError("observe_again_missing_temporal_evidence")
             if self.attempts >= 3:
                 raise JobError("exercise_attempt_limit")
-            self.motion_evidence = ([{"via":"video/mp4","answer":value}] if self.direct else list(sequence))
+            self.motion_evidence = ([{"via":self.transport,"answer":value}] if self.direct else list(sequence))
             self.attempts += 1
         page = check(self.browser.perform("inspect", agent=self.agent))
         label = {"enter":"Entry", "verify":"Verify", "reset":"Reset"}[name]
@@ -337,7 +350,7 @@ class Run:
         paths = self.workspace.files if self.workspace else {}
         result = dict(ok=error is None, app="workspace", action="mission", planner=self.scope.planner,
                       pdf_pages=self.pages, model=self.planner.model, settings=self.planner.settings, turns=self.planner.turns,
-                      routes=self.routes, transport="video/mp4" if self.direct else "local_analysis",
+                      routes=self.routes, transport=self.transport,
                       motion_evidence=self.motion_evidence, steps=self.steps, verified=sorted(self.verified), video_clips=self.vision.clips,
                       video=self.video_events, summary=self.explanation,
                       artifacts={kind:f"{p.parent.name}/{p.name}" for kind,p in paths.items() if kind in self.verified})
@@ -354,7 +367,7 @@ class Run:
                 self.guard()
                 self.workspace = Workspace()
                 cleanup.enter_context(self.planner)
-                if self.direct and not self.planner.session.embedded:
+                if self.agent in DIRECT and not self.planner.session.embedded:
                     return self.receipt("video_transport_unavailable")
                 for n in range(1, LIMIT+1):
                     self.step = n
@@ -371,6 +384,12 @@ class Run:
                                 self.clip = None
                         else:
                             decision = self.planner.decide(self.state())
+                        if self.scope.frames and type(decision) is dict and "remember" in decision:
+                            memory = decision.pop("remember")
+                            if type(memory) is not str or len(memory) > 800:
+                                raise JobError("invalid_observation")
+                            if self.active and memory.strip():
+                                self.memory.append(memory)
                         if type(decision) is dict and decision.get("action") in self.allowed():
                             action = decision["action"]
                             app = APP.get(action, app)
@@ -379,10 +398,14 @@ class Run:
                         self.last_error = None
                     except (JobError, ValueError) as exc:
                         self.last_error = str(exc) if re.fullmatch("[a-z_]{1,60}", str(exc)) else "invalid_response"
+                    if self.scope.frames and self.last_error and self.active and self.clip is None:
+                        # A rejected visual decision must not retry in text-only mode.
+                        if self.active != "finder" and self.last_error not in frame_media.TERMINAL:
+                            self.watch()
                     self.steps.append(dict(action=action, app=self.active or app, ok=not self.last_error,
                                            **({"error":self.last_error} if self.last_error else {})))
                     self.report("retry" if self.last_error else "verified", action)
-                    if self.last_error in ("cancelled", "planner_blocked", "exercise_attempt_limit", "model_not_confirmed",
+                    if (self.scope.frames and self.last_error in frame_media.TERMINAL) or self.last_error in ("cancelled", "planner_blocked", "exercise_attempt_limit", "model_not_confirmed",
                                            "provider_timeout", "quota", "auth", "unexpected_provider_tool",
                                            "screen_recording_permission_required", "mission_timeout"):
                         return self.receipt(self.last_error)

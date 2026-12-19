@@ -47,6 +47,34 @@ class FrontTests(TestCase):
             if not ctx.iteration(False):
                 sleep(.001)
 
+    def test_independent_shortcuts_and_strict_local_reopen(self):
+        app = self.app
+        proc = app.shortcut = object()
+        try:
+            app.entry.set_text("명령 초안")
+            with patch.object(app, "present_prompt", return_value=False) as summon:
+                app.shortcut_event(proc,"unavailable")
+                app.shortcut_event(proc,"summon_ready")
+                bar = app.window.get_titlebar()
+                self.assertIn("Space",bar.get_subtitle())
+                self.assertNotIn("F12",bar.get_subtitle())
+                app.shortcut_event(object(),"summon")
+                with self.assertRaises(ValueError):
+                    app.receive({"op":"show","text":"새 내용"})
+                summon.assert_not_called()
+                app.shortcut_event(proc,"summon")
+                self.assertEqual(summon.call_count,1)
+                app.shortcut_event(proc,"ready")
+                self.assertIn("F12",bar.get_subtitle())
+                self.assertEqual(app.receive({"op":"show"}), {"ok":True})
+                self.until(lambda: summon.call_count == 2)
+                app.shortcut_event(proc,"disconnected")
+                self.assertNotIn("Space",bar.get_subtitle())
+                self.assertEqual(app.entry.committed(),"명령 초안")
+                self.assertFalse(app.inbox.pending())
+        finally:
+            app.shortcut = None
+
     def test_multiline_context_stays_separate_in_all_modes(self):
         a = self.app
         a.model.set_active_id("codex")

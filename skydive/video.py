@@ -14,12 +14,12 @@ _model = None
 _inference = Lock()
 
 
-def availability(*, hd=False):
+def availability(*, hd=False, sequence=False):
     if not STREAM.is_file():
         return dict(ok=False, error="build_native_first")
     try:
         p = subprocess.run([STREAM, "--status"], capture_output=True, timeout=5,
-                           env=dict(os.environ, SKYDIVE_LIVE_HD=str(int(hd))))
+                           env=dict(os.environ, SKYDIVE_LIVE_HD=str(int(hd)), SKYDIVE_LIVE_SEQUENCE=str(int(sequence))))
         return json.loads(p.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return dict(ok=False, error="stream_unavailable")
@@ -28,10 +28,13 @@ def availability(*, hd=False):
 class WindowVideo:
     """One producer with a bounded three-second history, even if inference lags."""
 
-    def __init__(self, app, *, browser_pid=None, document=None, hd=False, window=None):
+    def __init__(self, app, *, browser_pid=None, document=None, hd=False, window=None, sequence=False):
         self.app = app
         self.hd = hd
+        self.sequence = sequence
         self.width, self.height, self.fps = (1024, 640, 6) if hd else (W, H, FPS)
+        if sequence:
+            self.width, self.height, self.fps = 768, 480, 2
         self.frames = self.fps * 3
         self.size = self.width * self.height * 4
         if window is not None:
@@ -53,7 +56,7 @@ class WindowVideo:
         self.reader = None
 
     def start(self, cancelled):
-        info = availability(hd=self.hd)
+        info = availability(sequence=True) if self.sequence else availability(hd=self.hd)
         if not info.get("ok") or not info.get("permission"):
             raise RuntimeError(info.get("error") or "screen_permission_required")
         if (info["width"], info["height"], info["fps"], info["format"]) != (self.width, self.height, self.fps, "BGRA"):
@@ -61,7 +64,7 @@ class WindowVideo:
         if cancelled.is_set():
             raise RuntimeError("cancelled")
         self.proc = subprocess.Popen([STREAM, *self.selector], stdout=subprocess.PIPE,
-                                     env=dict(os.environ, SKYDIVE_LIVE_HD=str(int(self.hd))),
+                                     env=dict(os.environ, SKYDIVE_LIVE_HD=str(int(self.hd)), SKYDIVE_LIVE_SEQUENCE=str(int(self.sequence))),
                                      stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
         self.reader = Thread(target=self._read, daemon=True)
         self.reader.start()

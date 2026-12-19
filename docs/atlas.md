@@ -6,7 +6,7 @@ Atlas의 **시뮬레이션** 역할은 선택한 Cargo 예제를 실행합니다
 
 `workspace_live` 노드로 문서 형식을 지정하지 않고 목표를 요청할 수 있습니다. [예제](../examples/workspace_live.rs)의 JSON을 검토하세요. `sites`는 전용 브라우저의 시작 주소이며 `documents`는 새 파일 작성 허용 여부입니다.
 
-기존 Mac 창의 접근 권한은 로컬 창에서만 직접 선택합니다. Atlas 요청은 기존 창을 열람하거나 허용 목록에 등록할 수 없습니다. **영상 전송 승인하고 실행**을 누르면 실제 창 영상이 Google Gemini에 전송됩니다. Neon High와 Helium XHigh의 문서 작업도 같은 원칙을 따릅니다. 다른 모델의 라이브 모드에는 버튼·입력란 정보가 전달됩니다. 목표와 별도로 `context`를 지정할 수 있습니다.
+기존 Mac 창의 접근 권한은 로컬 창에서만 직접 선택합니다. Atlas 요청은 기존 창을 열람하거나 허용 목록에 등록할 수 없습니다. **영상 전송 승인하고 실행**을 누르면 실제 창 영상이 Google Gemini에 전송됩니다. Neon High와 Helium XHigh의 문서 작업도 같은 원칙을 따릅니다. Codex·Claude·Grok은 `workspace_live`와 `workspace_mission` 예제 JSON에 `"planner":"codex","frames":true`처럼 설정해야 연속 프레임을 받을 수 있습니다. `claude-personal`, `claude-team`, `grok`도 같은 방식입니다. 로컬 Qwen3-VL은 `"planner":"ollama-vl"`을 사용하세요. 승인 전에는 화면을 전송하지 않습니다. 기존 `ollama`는 텍스트 전용입니다. 목표와 별도로 `context`를 지정할 수 있습니다.
 
 ## 여러 앱을 거치는 자율 작업
 

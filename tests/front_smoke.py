@@ -19,6 +19,26 @@ def scenario(app):
     app.up.clicked()
     yield
     assert app.entry.committed() == "시험\n한글"
+    from skydive.ipc import request
+    app.context.grab_focus()
+    app.window.hide()
+    yield
+    assert not app.entry.get_mapped()
+    assert request({"op":"show", "text":"ignore"}).get("ok") is False
+    assert request({"op":"show"}) == {"ok":True}
+    yield
+    assert app.entry.get_mapped() and app.window.get_focus() == app.entry
+    assert app.entry.committed() == "시험\n한글"
+    app.new_live.clicked()
+    yield
+    app.dialog.goal.set_text("보존할 목표")
+    app.dialog.hide()
+    app.shortcut_event(app.shortcut, "summon")
+    yield
+    assert app.dialog.goal.get_mapped() and app.dialog.get_focus() == app.dialog.goal
+    assert app.dialog.goal.committed() == "보존할 목표"
+    from skydive.bridge import Gtk
+    app.dialog.response(Gtk.ResponseType.CANCEL)
     app.floating = None
     app.float_button.clicked()
     yield
@@ -49,7 +69,7 @@ def scenario(app):
         yield
     assert app.window.get_position() != start
     assert not app.inbox.pending()
-    print("PASS · input order · Korean · moving lines · pop-out · compact mode · refresh · moving window")
+    print("PASS · prompt recall · dialog recall · input order · Korean · moving lines · pop-out · compact mode · refresh · moving window")
 
 
 def main():

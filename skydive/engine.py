@@ -98,7 +98,13 @@ class Engine:
             progress = progress or (lambda _: None)
             progress(dict(step=0, phase="preparing", app="workspace", action=cmd.action,
                           planner=cmd.planner, clips=0, frames=0, verified=[]))
-            if cmd.action == "live" and cmd.planner not in DIRECT:
+            if cmd.frames:
+                from .frame_media import ready
+                failure = ready(cmd.planner)
+                if not failure and (cmd.action == "mission" or cmd.windows or cmd.documents):
+                    if not native(Plan("editor","status")).get("accessibility"):
+                        failure = "accessibility_required"
+            elif cmd.action == "live" and cmd.planner not in DIRECT:
                 failure = None
                 if (cmd.windows or cmd.documents) and not native(Plan("editor","status")).get("accessibility"):
                     failure = "accessibility_required"

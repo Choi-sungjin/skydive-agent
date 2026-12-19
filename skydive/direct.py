@@ -47,7 +47,8 @@ def encode(pixels, width, height, fps):
 
 class DirectVideo:
     """A single rolling window. Never mix frames across targets or persist input bytes."""
-    def __init__(self, stopped):
+    def __init__(self, stopped, *, sequence=False):
+        self.sequence = sequence
         self.stopped = stopped
         self.stream = None
         self.target = None
@@ -67,7 +68,8 @@ class DirectVideo:
         target = (app, pid, document, window)
         if target != self.target or self.stream.done.is_set():
             self.close()
-            self.stream = WindowVideo(app, browser_pid=pid, document=document, hd=True, window=window)
+            options = {"sequence":True} if self.sequence else {"hd":True}
+            self.stream = WindowVideo(app, browser_pid=pid, document=document, window=window, **options)
             self.stream.start(self.stopped)
             self.target = target
         stream = self.stream
@@ -76,12 +78,17 @@ class DirectVideo:
         self.captured = monotonic()
         if self.stopped.is_set() or stream.done.is_set():
             raise RuntimeError("stream_stopped")
-        data = encode(pixels, stream.width, stream.height, stream.fps)
+        if self.sequence:
+            if pixels.shape != (stream.frames, stream.height, stream.width, 3):
+                raise RuntimeError("incomplete_video")
+            data = pixels
+        else:
+            data = encode(pixels, stream.width, stream.height, stream.fps)
         if self.stopped.is_set() or stream.done.is_set():
             raise RuntimeError("stream_stopped")
         self.clips += 1
         self.frames += stream.frames
         self.metadata = dict(app=app, frames=stream.frames, fps=stream.fps,
-                             first_frame=end-stream.frames+1, last_frame=end, mime="video/mp4",
-                             bytes=len(data), width=stream.width, height=stream.height)
+                             first_frame=end-stream.frames+1, last_frame=end, mime="image/jpeg" if self.sequence else "video/mp4",
+                             bytes=data.nbytes if self.sequence else len(data), width=stream.width, height=stream.height)
         return data

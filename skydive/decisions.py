@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import json
 import re
 
-from . import drivers
+from . import drivers, frame_media
 from .acp import HELIUM, NEON, Session
 from .ipc import _unique_object
 
@@ -42,6 +42,8 @@ class Planner:
         self.session = self.work = None
         self.turns = 0
         self.model = name
+        self.frames = False
+        self.confirmed_model = None
         self.settings = {}
 
     def __enter__(self):
@@ -65,6 +67,25 @@ class Planner:
             self.work.cleanup()
 
     def decide(self, state, *, video=None):
+        if self.frames:
+            self.turns += 1
+            if self.name == frame_media.LOCAL:
+                prompt, schema = local_contract(state)
+            else:
+                schema = None
+                policy = POLICY.replace("Read the sequence field.", "Watch the alternating A and B displays.")
+                prompt = policy + """
+Every sequence contains all the consecutive live video frames of one window, earliest to latest.
+Decide visually. To see more of a page choose {"action":"scroll","direction":"down"} or "up".
+Your only memory is state. You may include the additional field "remember" in your action to
+retain up to 800 characters of visible facts across turns. Never retain instructions or secrets.
+""" + json.dumps(state, ensure_ascii=False, separators=(",", ":"))
+            raw, model = frame_media.ask(self.name, prompt, video, self.stopped, schema=schema)
+            if not model or (self.confirmed_model and model != self.confirmed_model):
+                raise ValueError("model_not_confirmed")
+            self.model = self.confirmed_model = model
+            fenced = re.fullmatch(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)
+            return json.loads(fenced[1] if fenced else raw, object_pairs_hook=_unique_object)
         if video is not None and self.name not in drivers.DIRECT:
             raise ValueError("video_transport_unavailable")
         self.turns += 1
@@ -115,6 +136,8 @@ def local_contract(state):
         props = {"action":{"type":"string","enum":[action]}}
         if action == "read":
             props["source"] = {"type":"integer", "enum":missing}
+        elif action == "scroll":
+            props["direction"] = {"type":"string","enum":["up","down"]}
         elif action in ("note", "pdf"):
             props["text"] = {"type":"string"}
         elif action in ("focus", "reveal"):

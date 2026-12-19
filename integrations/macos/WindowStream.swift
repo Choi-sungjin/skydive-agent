@@ -2,9 +2,10 @@
 import Foundation
 
 private let highDefinition = ProcessInfo.processInfo.environment["SKYDIVE_LIVE_HD"] == "1"
-private let width = highDefinition ? 1024 : 384
-private let height = highDefinition ? 640 : 256
-private let fps = highDefinition ? 6 : 4
+private let sequence = ProcessInfo.processInfo.environment["SKYDIVE_LIVE_SEQUENCE"] == "1"
+private let width = sequence ? 768 : highDefinition ? 1024 : 384
+private let height = sequence ? 480 : highDefinition ? 640 : 256
+private let fps = sequence ? 2 : highDefinition ? 6 : 4
 private let probe = Array(CommandLine.arguments.dropFirst()) == ["--status"]
 
 private func report(_ error: String? = nil) -> Never {

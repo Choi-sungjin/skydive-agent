@@ -51,6 +51,13 @@ class Workspace:
     def files(self):
         return {kind: record[0] for kind, record in self._records.items()}
 
+    def original_text(self, kind):
+        # The caller checks that the document still matches this record. Never
+        # reopen a path for a second read after ownership was verified.
+        if kind not in self._records:
+            raise ValueError("artifact_missing")
+        return self._records[kind][3]
+
     def write_note(self, text):
         return self._create("note", text)
 
