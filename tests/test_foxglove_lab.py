@@ -79,12 +79,48 @@ class IsolationTests(TestCase):
         button = dict(index=1, actions=["click"], label="Play")
         with patch.object(lab, "native_action") as click:
             with self.assertRaises(ValueError):
-                self.owner._press({}, "Sign in")
+                self.owner._press({}, "Sign in", agent="claude-team")
             with self.assertRaises(RuntimeError):
-                self.owner._press({"elements": [button, button]}, "Play")
+                self.owner._press({"elements": [button, button]}, "Play", agent="claude-team")
             with self.assertRaises(RuntimeError):
-                self.owner._press({"elements": [dict(button, label="Play other")]}, "Play")
+                self.owner._press({"elements": [dict(button, label="Play other")]}, "Play", agent="claude-team")
             click.assert_not_called()
+
+    def test_agent_follows_startup_and_playback_buttons_without_reusing_an_old_profile(self):
+        # No desktop or model calls. Keep the exact profile until the pointer renderer.
+        views = iter([["Maybe later"], ["Topics", "Play"], ["Play"], ["Seek forward"], ["Play"]])
+
+        def control(action, window, **params):
+            if action == "inspect":
+                buttons = [
+                    dict(label=label, index=i, actions=["click"])
+                    for i, label in enumerate(next(views), 1)
+                ]
+                return dict(ok=True, elements=buttons, snapshot="test")
+            return dict(ok=True)
+
+        player = lab.FoxgloveLab()
+        with (
+            patch.object(lab, "installed", return_value=True),
+            patch.object(lab, "write_mcap", return_value={}),
+            patch.object(lab.subprocess, "Popen", return_value=self.owner.process),
+            patch.object(lab, "_trajectory_clock", return_value=1),
+            patch.object(lab, "sleep"),
+            patch.object(player, "window", return_value=Mock(pid=11223)),
+            patch.object(lab, "native_action", side_effect=control) as invoke,
+        ):
+            try:
+                player.start(agent="gemini-helium-xhigh-2")
+                player.action("forward", agent="claude-team")
+            finally:
+                self.owner.process.poll.return_value = 0
+                player.close()
+        calls = [(item.args[0], item.kwargs["agent"]) for item in invoke.call_args_list]
+        self.assertEqual(
+            calls,
+            [(op, "gemini-helium-xhigh-2") for op in ("inspect", "click", "inspect", "click", "inspect")]
+            + [(op, "claude-team") for op in ("inspect", "click", "inspect")],
+        )
 
     def test_play_requires_a_changing_clock_and_real_pause_button(self):
         view = {"elements": [dict(label="Pause")]}

@@ -148,7 +148,7 @@ private final class AgentCursor {
     private let panel: CursorPanel
     let pointer: Pointer?
 
-    init?(target: CGPoint) {
+    init?(target: CGPoint, maxDuration: TimeInterval = 0.60) {
         guard target.x.isFinite, target.y.isFinite else { return nil }
         NSApplication.shared.setActivationPolicy(.accessory)
         guard let top = NSScreen.screens.first?.frame.maxY else { return nil }
@@ -188,7 +188,7 @@ private final class AgentCursor {
         window.display()
         let begin = ProcessInfo.processInfo.systemUptime
         if !reduceMotion {
-            let duration = min(0.60, 0.29 + hypot(end.x - start.x, end.y - start.y) / 1250)
+            let duration = min(maxDuration, 0.29 + hypot(end.x - start.x, end.y - start.y) / 1250)
             while ProcessInfo.processInfo.systemUptime - begin < duration {
                 move(min(1, (ProcessInfo.processInfo.systemUptime - begin) / duration))
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.0 / 60))
@@ -262,7 +262,7 @@ private struct Control {
 private final class Inspection {
     let bound: BoundWindow
     var controls: [Control] = []
-    var scrollAreas: [(AXUIElement, CGFloat)] = []
+    var scrollAreas: [(AXUIElement, CGRect)] = []
     var identity: [[String]]
     var remaining = 600
     let deadline = ProcessInfo.processInfo.systemUptime + 3
@@ -316,7 +316,7 @@ private final class Inspection {
         }
         if role == kAXScrollAreaRole, let box = LivePolicy.bounds(node) {
             let clipped = box.intersection(bound.bounds)
-            if !clipped.isEmpty { scrollAreas.append((node, clipped.width * clipped.height)) }
+            if !clipped.isEmpty { scrollAreas.append((node, clipped)) }
         }
         var values: CFArray?
         guard AXUIElementCopyAttributeValues(node, kAXChildrenAttribute as CFString, 0, 128, &values) == .success,
@@ -341,10 +341,12 @@ private final class Inspection {
         return matches[0]
     }
 
-    func scroll(_ direction: String) throws {
+    func scroll(_ direction: String) throws -> CGPoint {
         let method = direction == "up" ? "AXScrollUpByPage" : "AXScrollDownByPage"
         guard bound.active() else { throw LiveFailure("focus_failed") }
-        for (area, _) in scrollAreas.sorted(by: { $0.1 > $1.1 }) {
+        let largestFirst = scrollAreas.sorted { $0.1.width * $0.1.height > $1.1.width * $1.1.height }
+        for (area, bounds) in largestFirst {
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
             if let raw = LivePolicy.value(area, kAXVerticalScrollBarAttribute),
                CFGetTypeID(raw) == AXUIElementGetTypeID() {
                 let bar = raw as! AXUIElement
@@ -355,11 +357,11 @@ private final class Inspection {
                 let after = max(0, min(1, before + (direction == "up" ? -0.25 : 0.25)))
                 guard after != before else { throw LiveFailure("scroll_limit") }
                 if AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, after as CFNumber) == .success {
-                    return
+                    return center
                 }
             }
             if actions(area).contains(method), AXUIElementPerformAction(area, method as CFString) == .success {
-                return
+                return center
             }
         }
         // Some Chromium/Safari windows expose neither a settable AX scrollbar
@@ -399,6 +401,7 @@ private final class Inspection {
         else { throw LiveFailure("scroll_unavailable") }
         event.setIntegerValueField(.eventTargetUnixProcessID, value:Int64(current.id.pid))
         event.post(tap:.cgSessionEventTap)
+        return point
     }
 }
 
@@ -446,12 +449,19 @@ private func perform(_ report: inout Report) throws {
     }
     var view = try Inspection(bound)
     if ["click", "type", "scroll"].contains(request.action) {
+        var scrollCursor: AgentCursor?
         if let direction = request.direction {
-            try view.scroll(direction)
+            // Show the actor after dispatch. The overlay cannot delay the wheel
+            // event or participate in its foreground-window hit test.
+            let point = try view.scroll(direction)
+            if bound.active() {
+                scrollCursor = AgentCursor(target: point, maxDuration: 0.14)
+            }
         } else {
             try apply(request, view, &report)
         }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+        if let cursor = scrollCursor { report.pointer = cursor.pointer }
         // The action might dismiss the target. Do not retry a completed action.
         guard let updated = try? Inspection(LivePolicy.bind(id)) else { return }
         view = updated

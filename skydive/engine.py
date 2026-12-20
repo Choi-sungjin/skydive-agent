@@ -135,7 +135,7 @@ class Engine:
             if self.browser is None:
                 self.browser = Browser()
             reply = self.browser.perform(cmd.action, text=cmd.text, index=cmd.index or None,
-                                         snapshot=cmd.snapshot, agent=agent.replace(" ", "-"))
+                                         snapshot=cmd.snapshot, agent=badge(agent))
         elif cmd.action == "calculate":
             reply = self.calculate(cmd.text)
         elif cmd.action == "new":

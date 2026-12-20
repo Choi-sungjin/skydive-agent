@@ -237,10 +237,14 @@ class InteractiveTests(TestCase):
         window=automatic.current_window()
         self.assertIsNotNone(window)
         self.assertEqual(window.pid,browser.process_id())
-        for direction in ("down","up"):
+        for direction, profile, label in (
+            ("down", "gemini-helium-xhigh-2", "Gemini"),
+            ("up", "claude-team", "Claude"),
+        ):
             self.assertEqual(automatic.current_window(),window)
-            event=live_scope.native_action("scroll",window,direction=direction)
+            event = live_scope.native_action("scroll", window, direction=direction, agent=profile)
             self.assertTrue(event.get("ok"),event.get("error"))
+            self.assertEqual(event.get("pointer", {}).get("agent"), label)
             browser._page.wait_for_timeout(300)
             pos=browser._page.evaluate("window.scrollY")
             if direction=="down":

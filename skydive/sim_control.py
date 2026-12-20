@@ -349,7 +349,7 @@ class Lab:
                 self.fox.close()
             run.before_effect()
             self.fox = FoxgloveLab()
-            receipt = self.fox.start(samples=samples, before_effect=run.before_effect)
+            receipt = self.fox.start(samples=samples, before_effect=run.before_effect, agent=run.agent)
             if not receipt.get("ok"):
                 raise ValueError("foxglove_unavailable")
             self.fox_window = self.fox.window()
@@ -969,7 +969,7 @@ class Lab:
             if self.fox.window() != self.fox_window:
                 raise ValueError("selected_window_changed")
             run.before_effect()
-            receipt = self.fox.action(op[4:])
+            receipt = self.fox.action(op[4:], agent=run.agent)
             if not receipt.get("ok"):
                 raise ValueError("foxglove_unverified")
             if op == "log_play":

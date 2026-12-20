@@ -14,14 +14,14 @@ from skydive.agent import TOOLS
 
 class OperatorTests(TestCase):
     def test_badges(self):
-        for name, expected in (("claude-personal", "Claude 1"), ("Claude 팀", "Claude 2"),
-                               ("gemini-second", "Gemini 2"), ("Antigravity 1", "Gemini 1"),
-                               ("atlas.skydive_task_3", "Atlas 3"),
-                               ("atlas.skydive_task_1.gemini-second", "Gemini 2"), ("Codex-2026", "Codex"),
+        for name, expected in (("claude-personal", "Claude"), ("Claude 팀", "Claude"),
+                               ("gemini-second", "Gemini"), ("Antigravity 1", "Gemini"),
+                               ("atlas.skydive_task_3", "Atlas"),
+                               ("atlas.skydive_task_1.gemini-second", "Gemini"), ("Codex-2026", "Codex"),
                                ("UnknownProviderWithLongName", "UnknownP")):
             self.assertEqual(badge(name), expected)
             self.assertLessEqual(len(badge(name)), 8)
-        self.assertNotEqual(color("Claude 1"), color("Claude 2"))
+        self.assertEqual(color("Claude 1"), color("Claude 2"))
 
     def test_provider_output_is_untrusted(self):
         with patch("skydive.drivers.run_cli") as model:

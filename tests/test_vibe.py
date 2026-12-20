@@ -291,6 +291,27 @@ class ComposerTests(TestCase):
         self.assertFalse(self.ui.Bridge.receive(self.desk,{"op":"show"})["ok"])
         self.assertEqual(self.packets(),[])
 
+    def test_account_only_change_clears_session_but_cannot_steal_the_mic(self):
+        self.send("select",model="gemini-first")
+        with patch.object(vibe.automatic,"HOST") as host:
+            host.is_file.return_value=True
+            self.send("auto",model="gemini-first")
+        session=self.panel.session
+        self.panel.history.append(("first draft","first reply"))
+        self.panel.answer="sensitive answer"
+        self.send("mic")
+        self.send("select",model="gemini-second")
+        self.assertIs(self.panel.session,session)
+        self.assertEqual(self.panel.profile,"gemini-first")
+        self.send("mic")
+        self.send("select",model="gemini-second")
+        self.assertEqual(self.panel.profile,"gemini-second")
+        self.assertTrue(session.revoked.is_set())
+        self.assertFalse(self.panel.session)
+        self.assertFalse(self.panel.history)
+        self.assertFalse(self.panel.answer)
+        self.assertIs(self.desk.jobs.get_nowait(),session)
+
     def test_auto_approval_is_bound_to_selected_profile(self):
         self.send("auto",model="grok")
         self.assertIsNone(self.panel.session)

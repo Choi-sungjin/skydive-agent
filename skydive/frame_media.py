@@ -4,10 +4,12 @@ A model that accepts multiple image blocks receives every sample in order.
 There is no still-image capture path or text-only fallback on a visual turn.
 """
 
+from .profiles import CATALOG, CLAUDE, CODEX
+
 LOCAL = "ollama-vl"
 MUSE = "muse-glimmer-1.5"
 LOCALS = (LOCAL, MUSE)
-PROFILES = ("codex", "claude-personal", "claude-team", "grok", *LOCALS)
+PROFILES = (*CODEX, *CLAUDE, "grok", *LOCALS)
 TRANSPORT = "ordered-rgb"
 TERMINAL = frozenset(("artifact_changed", "unsupported_frame_profile", "unsupported_media_format",
                       "video_transport_unavailable", "invalid_frames", "incomplete_video", "cancelled",
@@ -21,8 +23,7 @@ TERMINAL = frozenset(("artifact_changed", "unsupported_frame_profile", "unsuppor
 def notice(planner):
     if planner in LOCALS:
         return "선택한 창의 연속 영상 프레임을 이 Mac에서 실행되는 모델에 전달합니다. 민감한 화면은 제외하세요."
-    vendor = {"codex":"OpenAI", "claude-personal":"Anthropic", "claude-team":"Anthropic",
-              "grok":"xAI"}[planner]
+    vendor = {"Codex":"OpenAI", "Claude":"Anthropic", "Grok":"xAI"}[CATALOG[planner].agent]
     return (f"목표·컨텍스트와 선택한 창의 실제 영상 프레임이 {vendor}에 시간순으로 전송됩니다. "
             "개인정보는 가리세요. 모델 사용량이 차감될 수 있습니다.")
 
@@ -70,9 +71,12 @@ def ask(name, prompt, frames, stopped, *, fps=2, schema=None, feed=None):
     if name == LOCAL:
         from . import ollama_media
         return ollama_media.ask(ollama_media.MODEL, prompt, frames, fps, stopped, schema=schema)
-    if name == "codex":
+    if name in CODEX:
         from . import codex_media
-        return codex_media.ask(prompt, frames, fps, stopped, **({"feed": feed} if feed is not None else {}))
+        options = {"feed": feed} if feed is not None else {}
+        if name != "codex":
+            options["profile_id"] = name
+        return codex_media.ask(prompt, frames, fps, stopped, **options)
     if name.startswith("claude-"):
         from . import claude_media
         return claude_media.ask(name, prompt, frames, fps, stopped)

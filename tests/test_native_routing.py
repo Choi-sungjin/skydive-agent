@@ -67,7 +67,7 @@ class NativeRoutingTests(TestCase):
             app = self.apps[key] = Mock(root_pid=win.pid, actions=("play", "pause", "reset"))
             app.start.return_value = app.focus.return_value = dict(ok=True)
             app.window.return_value = win
-            app.action.side_effect = lambda name: dict(
+            app.action.side_effect = lambda name, *, agent=None: dict(
                 ok=True, action=name, progress_verified=True, trajectory_visible=True
             )
         self.apps["gazebo"].samples = [
@@ -172,6 +172,8 @@ class NativeRoutingTests(TestCase):
             ["foxglove.play", "mujoco.reset", "gazebo.pause"],
         )
         self.focus.assert_called_once_with("focus", self.apps["foxglove"].window.return_value, agent="grok")
+        self.assertEqual(self.apps["foxglove"].start.call_args.kwargs["agent"], self.owner.profile)
+        self.apps["foxglove"].action.assert_called_once_with("play", agent=self.owner.profile)
 
     def test_unavailable_app_does_not_substitute_lab_or_other_window(self):
         self.apps["mujoco"].start.side_effect = ValueError("mujoco_unavailable")
@@ -408,7 +410,7 @@ class NativeRoutingTests(TestCase):
 
     def check_stalled_spoken_playback(self, phrase, *, binding):
         fox = self.apps["foxglove"]
-        fox.action.side_effect = lambda name: dict(
+        fox.action.side_effect = lambda name, *, agent: dict(
             ok=True, action=name, progress_verified=False, trajectory_visible=True
         )
 
@@ -426,7 +428,7 @@ class NativeRoutingTests(TestCase):
         self.assertEqual(result["steps"][-1]["origin"], "voice_binding" if binding else "direct_speech")
         self.assertFalse(result["verified"] or result["native"]["verified_moves"])
         self.ask.assert_called_once()
-        fox.action.assert_called_once_with("play")
+        fox.action.assert_called_once_with("play", agent=self.owner.profile)
 
     def test_unconfirmed_direct_playback_never_retries_the_same_transcript(self):
         self.check_stalled_spoken_playback("폭스글러브 재생", binding=False)

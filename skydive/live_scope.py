@@ -36,7 +36,7 @@ def window_info(row):
     return Window(**row)
 
 
-def native_action(action, window=None, *, agent="Helium", **params):
+def native_action(action, window=None, *, agent="Skydive", **params):
     data = dict(action=action, **params)
     if window:
         data.update(window.binding())

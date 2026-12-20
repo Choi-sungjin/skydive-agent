@@ -1,35 +1,43 @@
-"""Tiny cursor badges. Keep the original handle in the request and receipt."""
+"""Representative names for on-screen pointers. Profile IDs stay in requests and receipts."""
 import re
 
-PALETTE = {"Helium": "#245aca", "Helium 2": "#663bbb", "Codex": "#14675f", "Claude 1": "#ad4928", "Claude 2": "#903678",
-           "Gemini 1": "#245aca", "Gemini 2": "#663bbb", "Grok": "#334155",
-           "Muse":"#704192", "Ollama": "#276335", "로컬": "#116675"}
+from .profiles import CATALOG
+
+PALETTE = {"Gemini": "#245aca", "Codex": "#14675f", "Claude": "#ad4928",
+           "Grok": "#334155", "Muse": "#704192", "Qwen": "#276335",
+           "Ollama": "#276335", "로컬": "#116675"}
+ALIASES = {
+    "Gemini": ("gemini", "antigravity", "helium", "neon", "제미나이", "헬륨"),
+    "Claude": ("claude", "anthropic", "opus", "sonnet", "클로드"),
+    "Codex": ("codex", "코덱스"),
+    "Grok": ("grok", "그록"),
+    "Muse": ("muse", "glimmer", "뮤즈"),
+    "Qwen": ("qwen", "ollama-vl"),
+    "Ollama": ("ollama",),
+    "GPT": ("chatgpt", "openai", "gpt-"),
+    "Hermes": ("hermes",),
+    "Cursor": ("cursor",),
+    "로컬": ("로컬", "local"),
+    "Atlas": ("atlas",),
+}
 
 
 def badge(name):
     raw = name.strip()
     if raw.startswith("atlas.skydive_task_") and raw.count(".") >= 2:
         raw = raw.split(".", 2)[2]
-    value = raw.lower()
-    secondary = any(part in value for part in ("team", "팀", "second")) or value.endswith("2")
-    if "muse-glimmer" in value:
-        return "Muse"
-    if "ollama-vl" in value or "qwen3-vl" in value:
-        return "Qwen VL"
-    if "claude" in value or "anthropic" in value:
-        return "Claude 2" if secondary else "Claude 1"
-    if "helium" in value:
-        return "Helium 2" if secondary else "Helium"
-    if "gemini" in value or "antigravity" in value:
-        return "Gemini 2" if secondary else "Gemini 1"
-    for key, tag in (("codex", "Codex"), ("chatgpt", "GPT"), ("openai", "GPT"),
-                     ("grok", "Grok"), ("ollama", "Ollama"), ("hermes", "Hermes"),
-                     ("cursor", "Cursor"), ("로컬", "로컬"), ("local", "로컬")):
-        if key in value:
-            return tag
-    if value.startswith("atlas"):
-        num = re.search(r"task[_-]?(\d{1,2})$", value)
-        return "Atlas " + num[1] if num else "Atlas"
+    value = raw.casefold()
+    if value in CATALOG:
+        return CATALOG[value].agent
+    if value.startswith("ollama") and "qwen" in value:
+        return "Qwen"
+    for row in CATALOG.values():
+        if row.model_id and row.model_id == value:
+            return row.agent
+    # Legacy display labels and short Atlas sender tags may lack a route ID.
+    for agent, names in ALIASES.items():
+        if any(value.startswith(token) for token in names):
+            return agent
     return (re.split(r"[ ._-]", raw)[0] or "Agent")[:8]
 
 

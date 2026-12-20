@@ -7,6 +7,7 @@ from threading import Event
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 
+from skydive.profiles import CLAUDE, CODEX
 from skydive import agent, drivers, engine, frame_media, goals, live_scope, video
 from skydive.inbox import Inbox
 from skydive.safety import Gate
@@ -19,7 +20,7 @@ except ImportError:
 
 GOAL = "선택한 범위 안에서만 작업해 주세요."
 CONTEXT = "승인 창에서만 확인할 맥락"
-OPTIONAL = ("codex", "claude-personal", "claude-team", "grok")
+OPTIONAL = (*CODEX, *CLAUDE, "grok")
 LOCAL_VISUAL = ("ollama-vl", "muse-glimmer-1.5")
 VISUAL = (*OPTIONAL, *LOCAL_VISUAL)
 WINDOW = dict(pid=222, window=444, bundle="org.example.Demo", name="Demo")
@@ -239,7 +240,7 @@ class DispatchTests(Offline):
             with self.subTest(profile=profile), self.assertRaisesRegex(ValueError, "video_transport_unavailable"):
                 frame_media.ask(profile, GOAL, self.rgb, self.stopped)
         self.assertEqual({name: stub.call_count for name, stub in self.send.items()},
-                         {"codex": 1, "claude": 2, "grok": 1, "ollama": 1, "muse": 1})
+                         {"codex": len(CODEX), "claude": len(CLAUDE), "grok": 1, "ollama": 1, "muse": 1})
 
     def run_browser(self, responder):
         self.stub("skydive.frame_media.ready", return_value=None)

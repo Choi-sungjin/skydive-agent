@@ -37,6 +37,7 @@ dialog, dialog.background, .review-surface, .review-content, .review-rows, .revi
 .review-surface checkbutton, .review-surface spinbutton, .review-surface spinbutton entry { color:#ecf5f5; }
 .review-surface spinbutton entry { background-color: #1b2a33; }
 .review-surface button { padding:4px 10px; }
+.profile-picker button { padding:4px 8px; }
 .review-surface .selection-list, .review-surface .selection-list viewport {background-color:#182631;}
 .review-surface .heading { font-size:17px; }
 window, headerbar { background: #11181e; color: #eaf3f5; box-shadow: none; }
@@ -335,11 +336,10 @@ class ScopeDialog(Gtk.Dialog):
         footer.set_border_width(12)
         body.pack_start(footer,False,False,0)
         self.grid.attach(label(title + "  ·  목표와 허용 범위", "heading"), 0, 0, 2, 1)
-        self.planner = Gtk.ComboBoxText()
-        for key in options:
-            self.planner.append(key, AGENTS[key])
-        self.planner.set_active_id(planner if planner in options else options[0])
-        self.field("계획 모델", self.planner, 1)
+        from .profile_picker import ProfilePicker
+        self.planner = ProfilePicker(options, planner)
+        self.planner.set_hexpand(True)
+        self.grid.attach(self.planner, 0, 1, 2, 1)
         self.goal = Composer(text=goal, placeholder_text="예시 페이지의 핵심 내용을 한국어로 정리해 줘")
         self.field("목표", editor_box(self.goal, 54), 2)
         self.frames = Gtk.CheckButton(label="영상 프레임 직접 전달")
@@ -954,14 +954,12 @@ class Bridge(Gtk.Application):
         self.new_live.set_tooltip_text("모델을 고르고 창과 브라우저의 제어 범위를 승인합니다.")
         self.new_mission = button("문서 작업", self.create_mission)
         self.speaker = label("", "operator")
-        self.model = Gtk.ComboBoxText()
-        for key, name in AGENTS.items():
-            self.model.append(key, name)
-        self.model.set_active_id(initial_profile() if self.native_input else "local")
-        if not self.model.get_active_id():
-            self.model.set_active_id("local")
+        from .profile_picker import ProfilePicker
+        self.model = ProfilePicker(AGENTS, initial_profile() if self.native_input else "local")
         self.model.connect("changed", self.model_changed)
         self.prepare = button("명령 확인", self.prepare_input)
+        for action in (self.prepare, self.new_live, self.new_mission, self.halt):
+            action.set_valign(Gtk.Align.END)
         top(row((self.model,True),(self.prepare,False),(self.new_live,False),
                 (self.new_mission,False),(self.halt,False)))
         top(row((self.headline,True),(self.speaker,False)))
@@ -1390,6 +1388,8 @@ class Bridge(Gtk.Application):
         else:
             notice = "라이브는 버튼·입력란 정보를 사용합니다. 모델 요청에 프롬프트와 컨텍스트가 포함됩니다."
         self.privacy.set_text(notice)
+        if self.bar:
+            self.bar.sync()  # Immediately revoke the old model/account grant.
 
     def toggle_video(self, *_):
         if self.video_stop:
@@ -1696,7 +1696,9 @@ class Bridge(Gtk.Application):
         self.refresh()
         if command.action == "live":
             self.entry.grab_focus()
-        job=(item,command,self.agent(item))
+        # Human-readable labels contain localized separators. Keep the
+        # validated sender ID on the execution path and in the pointer adapter.
+        job=(item,command,item.agent)
         self.jobs.put((*job,automatic_session) if automatic_session is not None else job)
 
     def progress(self, item, progress):

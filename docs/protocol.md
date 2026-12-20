@@ -104,19 +104,21 @@ A snapshot identifier is a short-lived **control list revision**. It contains no
 
 Requests start at `pending`, then move to `running` after approval. Terminal states are `success`, `failed`, `cancelled`, `expired` and `rejected`. An approved mission can contain several actions. A maximum of 32 live requests share one execution thread. Pending requests expire after five minutes. Receipts remain in memory up to 15 minutes with a maximum of 128 total records. Stopping invalidates all live requests. Closing the desk drops all history.
 
-Input is one printable line of at most 1,000 characters. Labels are short display hints. When omitted, MCP uses the client name. The pointer shortens names to at most eight characters. The original caller label remains visible in the queue. General agent tickets are accessible to holders of the corresponding request ID. Atlas example receipts are shared intentionally through the local `results` node, up to eight recent entries.
+Input is one printable line of at most 1,000 characters. Labels are short display hints. When omitted, MCP uses the client name. The pointer shows a representative agent name, such as Gemini for both Helium and Neon on either account. Unrecognized labels use a short prefix. The original caller label remains visible in the queue. General agent tickets are accessible to holders of the corresponding request ID. Atlas example receipts are shared intentionally through the local `results` node, up to eight recent entries.
 
 ## Optional planners
 
 The desktop menu can translate text into a single structured request, display a text answer or run a separately approved multi-app mission. A Mic click uses local Korean speech recognition and produces editable text. Sending that text to a planner is a separate action. Local commands use the deterministic parser and have no inference cost.
 
+The top bar, review window and manual dialogs share one catalogue. Use `skydive_capabilities.profiles` to discover the allowed combinations. Each item has an opaque `id` for the existing `planner` field and display strings `agent`, `model`, `account` and `name`. These are configured routes. Provider login and model availability are checked when used. No account email, login token or filesystem location is returned. See [all routes](profile-selection.md).
+
 | Selector | Interface |
 |---|---|
-| Codex | Signed-in Codex CLI, ephemeral read-only run |
-| Claude personal / team | Claude CLI with tools disabled, Atlas profile directories `claude-personal` and `claude-team` |
-| Antigravity Neon High and Helium XHigh | `agy acp` with the corresponding Atlas `gemini-first` or `gemini-second` profile |
+| Codex | Signed-in Codex CLI with the default model or a specific supported model ID. Ephemeral read-only runs. |
+| Claude | Personal and team logins each support their default model or an explicit Opus/Sonnet selection. Atlas slots `claude-personal` and `claude-team` remain unchanged. |
+| Gemini | `agy acp` with the corresponding Atlas `gemini-first` or `gemini-second` profile |
 | Grok | Grok CLI single-turn mode with tools, web and subagents disabled |
-| Ollama VL | Loopback-only Ollama chat with the local `qwen3-vl:2b-instruct` vision model |
-| Muse Glimmer 1.5 | `muse-glimmer-1.5` via local Ollama `muse-glimmer-1.5:30b`. Supports GGUF or Apple MLX with verified vision capability. |
+| Qwen | Loopback-only Ollama chat with the local `qwen3-vl:2b-instruct` vision model |
+| Muse | `muse-glimmer-1.5` via local Ollama `muse-glimmer-1.5:30b`. Supports GGUF or Apple MLX with verified vision capability. |
 
 Existing account sessions and service limits apply. The controller does not distribute credentials, install accounts, or enable paid API rows. Other providers can use MCP or JSON without modifying this list.

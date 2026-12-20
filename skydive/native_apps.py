@@ -184,7 +184,7 @@ class RealApps:
                 if key == "foxglove":
                     samples = self._telemetry(check, keys, read_only=read_only)
                     check()
-                    checked(app.start(samples=samples, before_effect=check))
+                    checked(app.start(samples=samples, before_effect=check, agent=agent))
                 else:
                     checked(app.start(before_effect=check))
                 check()
@@ -194,7 +194,7 @@ class RealApps:
                 app.close()
                 raise
 
-    def reload_recording(self, engine, guard):
+    def reload_recording(self, engine, guard, *, agent):
         """Switch to a new measured trace only on explicit request, preserving the old player on failure."""
         if self.closed or engine not in ("gazebo", "mujoco") or engine not in self.apps:
             raise ValueError("action_outside_scope")
@@ -209,7 +209,7 @@ class RealApps:
         try:
             samples = self._telemetry(guard, (engine,))
             guard()
-            receipt = checked(new.start(samples=samples, before_effect=guard))
+            receipt = checked(new.start(samples=samples, before_effect=guard, agent=agent))
             current = new.window()
             guard()
             if current.pid == self.bindings["foxglove"].pid:
@@ -281,7 +281,10 @@ class RealApps:
                     raise ValueError("refresh_unverified")
         else:
             guard()
-            result = checked(self.apps[key].action(op))
+            if key == "foxglove":
+                result = checked(self.apps[key].action(op, agent=agent))
+            else:
+                result = checked(self.apps[key].action(op))
             if result.get("action") != op:
                 raise ValueError("native_unverified")
             if (
@@ -635,7 +638,7 @@ class NativeOperator:
     def start_feeds(self, run):
         if not self.feeds.sources:
             raise ValueError("missing_window")
-        if self.continuous and run.agent != "codex" and not self.scope_started:
+        if self.continuous and run.agent not in frame_media.CODEX and not self.scope_started:
             self.feeds.enable_timeline(5 if run.agent in frame_media.LOCALS else 8)
         self.scope_started = True
         self.feeds.start_preview()
@@ -756,7 +759,7 @@ class NativeOperator:
             run.guard()
             if self.feeds is not feeds or tuple(feeds.sources.items()) != scope:
                 raise ValueError("selected_window_changed")
-            if run.agent == "codex":
+            if run.agent in frame_media.CODEX:
                 packet = feeds.incremental(token)
                 if packet is not None:
                     self.dispatch_guard(token)
@@ -799,12 +802,13 @@ class NativeOperator:
                 return session.alternate(question, media, stop)
             return session.ask(question, video=media, interrupt=stop)
 
-        if run.agent == "codex":
+        if run.agent in frame_media.CODEX:
             from . import codex_media
 
             self.dispatch_guard(token)
             raw, model = codex_media.ask(
-                prompt, clip, meta["fps"], token, feed=refresh
+                prompt, clip, meta["fps"], token, feed=refresh,
+                **({"profile_id": run.agent} if run.agent != "codex" else {}),
             )
             self.acks += codex_media.steer_count()
         elif run.agent in frame_media.LOCALS and set(schema["properties"]) == {"command"}:
@@ -1352,7 +1356,7 @@ class NativeOperator:
             source = action.removeprefix("foxglove.from_")
             if source not in self.recordings:
                 raise ValueError("action_outside_scope")
-            response = self.apps.reload_recording(source, run.before_effect)
+            response = self.apps.reload_recording(source, run.before_effect, agent=run.agent)
             self._replace_feeds(run)
             self.scope = ()
             self.sync(run)

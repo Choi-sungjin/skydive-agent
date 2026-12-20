@@ -7,6 +7,7 @@ from threading import Event
 from unittest import TestCase
 from unittest.mock import call, patch
 
+from skydive.profiles import CLAUDE, CODEX
 from skydive import agent, drivers, engine, live, live_scope
 from skydive.acp import HELIUM, NEON
 from skydive.decisions import Planner
@@ -17,7 +18,7 @@ from skydive.safety import Gate
 GOAL = "연습 창에서 문구를 옮기고\n처리 결과를 알려 주세요."
 CONTEXT = "대상은 현재 창입니다.\n오른쪽으로 이동합니다."
 WINDOW = dict(pid=90, window=12, bundle="org.example.Mock", name="Mock")
-CONTROL_DEFAULTS = ("codex", "claude-personal", "claude-team", "grok")
+CONTROL_DEFAULTS = (*CODEX, *CLAUDE, "grok")
 LOCAL_FRAMES = ("ollama-vl", "muse-glimmer-1.5")
 FRAME_PROFILES = (*CONTROL_DEFAULTS, *LOCAL_FRAMES)
 VIDEO = {

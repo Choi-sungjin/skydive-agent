@@ -475,7 +475,7 @@ class LiveRun:
                 from .muse_media import plan
                 return plan(request, media, info["fps"], stop, schema=schema, detail=True)
             opts = {"fps": info["fps"]} if media is not None else {}
-            if self.agent == "codex" and live:
+            if self.agent in frame_media.CODEX and live:
                 opts["feed"] = steer
             result = frame_media.ask(self.agent, request, media, stop, schema=schema, **opts)
             if not result[1] or (self.model_id and self.model_id != result[1]):
@@ -484,7 +484,7 @@ class LiveRun:
 
         if not live:
             return invoke((clip, meta), token, False)
-        if self.agent == "codex":
+        if self.agent in frame_media.CODEX:
             from . import codex_media
             result = invoke((clip, meta), token, False)
             self.video_acks += codex_media.steer_count()
@@ -983,7 +983,7 @@ If it conflicts with the user or evidence, select a better action. Return only J
                 def start_planner():
                     nonlocal started
                     if not started:
-                        if self.scope.frames and self.agent == "codex":
+                        if self.scope.frames and self.agent in frame_media.CODEX:
                             from . import codex_media
                             cleanup.enter_context(codex_media.job())
                         cleanup.enter_context(self.planner)

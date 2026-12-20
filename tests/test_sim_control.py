@@ -241,7 +241,8 @@ class LabTests(TestCase):
         self.run.turn = self.control.begin(float("inf"))
         self.assertTrue(self.control.commit(self.run.turn))
 
-        def start(samples, before_effect):
+        def start(samples, before_effect, agent):
+            self.assertEqual(agent, self.run.agent)
             self.control.speaking()
             before_effect()
             self.fail("old startup survived speech")
@@ -259,7 +260,9 @@ class LabTests(TestCase):
         samples = [dict(t=0.0, x=1.0, z=2.0), dict(t=0.1, x=2.0, z=1.0)]
         self.viewer.command.return_value = samples
         self.lab.perform(self.run, "foxglove")
-        self.fox.start.assert_called_once_with(samples=samples, before_effect=self.run.before_effect)
+        self.fox.start.assert_called_once_with(
+            samples=samples, before_effect=self.run.before_effect, agent=self.run.agent
+        )
         self.assertEqual(self.run.active, "foxglove")
         self.fox.action.return_value = dict(ok=True, progress_verified=False, trajectory_visible=True)
         with self.assertRaisesRegex(ValueError, "foxglove_clock_stalled"):
@@ -275,7 +278,7 @@ class LabTests(TestCase):
         self.fox.window.return_value = None
         with self.assertRaisesRegex(ValueError, "selected_window_changed"):
             self.lab.perform(self.run, "log_pause")
-        self.assertEqual(self.fox.action.call_args_list, [call("play"), call("play")])
+        self.assertEqual(self.fox.action.call_args_list, [call("play", agent=self.run.agent)] * 2)
 
     def test_all_windows_closed_even_on_one_failure(self):
         self.show()

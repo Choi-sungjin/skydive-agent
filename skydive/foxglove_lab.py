@@ -203,25 +203,25 @@ class FoxgloveLab:
         self._window = candidates[0]
         return self._window
 
-    def _view(self):
-        result = native_action("inspect", self.window(), agent="Skydive")
+    def _view(self, agent):
+        result = native_action("inspect", self.window(), agent=agent)
         if not result.get("ok"):
             raise RuntimeError("foxglove_inspection_failed")
         return result
 
-    def _press(self, view, label):
+    def _press(self, view, label, *, agent):
         if label not in (*LABELS.values(), "Maybe later"):
             raise ValueError("unknown_foxglove_action")
         choices = [e for e in view["elements"] if e["label"] == label and e["actions"] == ["click"]]
         if len(choices) != 1:
             raise RuntimeError("foxglove_control_unavailable")
         result = native_action(
-            "click", self.window(), index=choices[0]["index"], snapshot=view["snapshot"], agent="Skydive"
+            "click", self.window(), index=choices[0]["index"], snapshot=view["snapshot"], agent=agent
         )
         if not result.get("ok"):
             raise RuntimeError("foxglove_control_failed")
 
-    def start(self, samples=None, timeout=22, *, before_effect=None):
+    def start(self, samples=None, timeout=22, *, before_effect=None, agent="Skydive"):
         def check():
             if before_effect:
                 before_effect()
@@ -276,15 +276,15 @@ class FoxgloveLab:
             while monotonic() < deadline and self.process.poll() is None:
                 check()
                 try:
-                    view = self._view()
+                    view = self._view(agent)
                     labels = {item["label"] for item in view["elements"]}
                     if "Maybe later" in labels:
                         check()
-                        self._press(view, "Maybe later")
+                        self._press(view, "Maybe later", agent=agent)
                     elif "Play" in labels and "Topics" in labels:
                         check()
-                        self._press(view, "Topics")
-                        return dict(self.status(), action="start")
+                        self._press(view, "Topics", agent=agent)
+                        return dict(self.status(agent=agent), action="start")
                 except RuntimeError:
                     pass
                 sleep(0.25)
@@ -293,8 +293,8 @@ class FoxgloveLab:
             self.close()
             raise
 
-    def status(self):
-        labels = {e["label"] for e in self._view()["elements"]}
+    def status(self, *, agent="Skydive"):
+        labels = {e["label"] for e in self._view(agent)["elements"]}
         if len(labels & {"Play", "Pause"}) != 1:
             raise RuntimeError("foxglove_playback_unconfirmed")
         playing = "Pause" in labels
@@ -318,17 +318,17 @@ class FoxgloveLab:
             **self.recording,
         )
 
-    def action(self, action):
+    def action(self, action, *, agent="Skydive"):
         if not isinstance(action, str) or action not in LABELS:
             raise ValueError("unknown_foxglove_action")
-        self._press(self._view(), LABELS[action])
+        self._press(self._view(agent), LABELS[action], agent=agent)
         if action == "play":
             self._progress = False
             self._last_clock = None
-        reply = self.status()
+        reply = self.status(agent=agent)
         if action == "play" and reply["playing"]:
             sleep(0.25)
-            reply = self.status()
+            reply = self.status(agent=agent)
         if action == "play" and not reply["progress_verified"]:
             raise RuntimeError("foxglove_clock_stalled")
         if action in ("play", "pause") and reply["playing"] != (action == "play"):

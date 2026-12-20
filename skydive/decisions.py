@@ -4,7 +4,7 @@ import json
 import re
 
 from . import drivers, frame_media
-from .acp import HELIUM, NEON, Session
+from .acp import Session
 from .ipc import _unique_object
 
 
@@ -47,9 +47,9 @@ class Planner:
         self.settings = {}
 
     def __enter__(self):
-        if self.name.startswith("gemini-"):
+        if self.name in drivers.DIRECT:
             argv, env = drivers.command(self.name)
-            model_id = HELIUM if self.name.startswith(HELIUM) else NEON
+            model_id = drivers.CATALOG[self.name].model_id
             self.work = TemporaryDirectory()
             try:
                 self.session = Session(argv[3], self.work.name, env, model_id, self.stopped)

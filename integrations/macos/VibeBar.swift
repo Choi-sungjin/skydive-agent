@@ -9,9 +9,15 @@ private func anonymousPipe(_ descriptor: Int32) -> Bool {
         && isatty(descriptor) == 0 && fcntl(descriptor, F_GETPATH, &path) < 0
 }
 
-private struct Choice: Decodable, Sendable {
+private struct Choice: Decodable, Sendable, Equatable {
     let id: String
     let name: String
+    let agent: String?
+    let model: String?
+    let account: String?
+    var agentTitle: String { agent ?? name }
+    var modelTitle: String { model ?? "기본 모델" }
+    var accountTitle: String { account ?? "현재 계정" }
 }
 
 private struct State: Decodable, Sendable {
@@ -39,7 +45,8 @@ private struct State: Decodable, Sendable {
                             live: false, busy: true, listening: false, armed: false, pending: 0, voice: "",
                             automatic: nil, automaticAvailable: nil, prepareHint: nil, preparing: nil,
                             hotkeys: nil, hotkeyHint: nil, speechLanguage: nil, permissionHint: nil)
-    var modelName: String { choices.first { $0.id == model }?.name ?? "모델" }
+    var selected: Choice? { choices.first { $0.id == model } }
+    var modelName: String { selected?.name ?? "모델" }
     var automaticOn: Bool { automatic == true && model != "local" && armed }
     var canEnable: Bool {
         automaticAvailable == true && armed && !automaticOn && !busy && !running && !live &&
@@ -250,9 +257,10 @@ private final class Chip: NSButton {
 
     func style(_ symbol: String, _ text: String = "", tint: NSColor = frost,
                fill: NSColor = .clear, size: CGFloat = 12, round: CGFloat = 10) {
-        let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        let icon = symbol.isEmpty ? nil : NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         image = icon?.withSymbolConfiguration(.init(pointSize: size, weight: .semibold))
-        imagePosition = text.isEmpty ? .imageOnly : .imageLeading
+        imageHugsTitle = true
+        imagePosition = symbol.isEmpty ? .noImage : text.isEmpty ? .imageOnly : .imageLeft
         contentTintColor = tint
         attributedTitle = NSAttributedString(string: text, attributes: [
             .foregroundColor: tint, .font: NSFont.systemFont(ofSize: 12, weight: .semibold)
@@ -279,6 +287,133 @@ private final class Chip: NSButton {
     }
     override func mouseEntered(with event: NSEvent) { over = true; highlight() }
     override func mouseExited(with event: NSEvent) { over = false; highlight() }
+}
+
+// Draft changes stay in this panel until the user applies one exact route.
+// No credentials or account addresses are displayed or sent back to the bridge.
+private final class ProfilePage: NSView {
+    override var isFlipped: Bool { true }
+    let origin: String
+    let options: [Choice]
+    private(set) var selection: Choice
+    private var last: [String:String]
+    var changed: (() -> Void)?
+    var finish: ((String?) -> Void)?
+    private let wasAutomatic: Bool
+
+    init(state: State, current: Choice, recent: [String:String]) {
+        origin = current.id
+        selection = current
+        options = state.choices
+        last = recent
+        wasAutomatic = state.automaticOn
+        super.init(frame: .zero)
+        setAccessibilityElement(false)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    // Layout wraps long model lists without introducing a second floating window.
+    func arrange(_ width: CGFloat) {
+        if frame.width == width && !subviews.isEmpty { return }
+        subviews.forEach { $0.removeFromSuperview() }
+        let edge: CGFloat = 18
+        let left: CGFloat = width < 480 ? edge + 64 : edge + 82
+        var y: CGFloat = 16
+        let line = NSBox()
+        line.boxType = .separator
+        line.frame = NSRect(x: edge, y: 0, width: width - 2 * edge, height: 1)
+        addSubview(line)
+
+        func label(_ text: String, x: CGFloat, y: CGFloat, w: CGFloat, color: NSColor = quiet) {
+            let field = NSTextField(labelWithString: text)
+            field.frame = NSRect(x: x, y: y, width: w, height: 18)
+            field.font = .systemFont(ofSize: 12, weight: .semibold)
+            field.textColor = color
+            field.lineBreakMode = .byTruncatingTail
+            field.toolTip = text
+            addSubview(field)
+        }
+        func row(_ title: String, _ values: [Choice], _ key: KeyPath<Choice,String>, _ pick: Selector) {
+            label(title, x: edge, y: y + 7, w: left - edge - 3)
+            var x = left
+            var seen = Set<String>()
+            let distinct = values.filter { seen.insert($0[keyPath:key]).inserted }
+            for choice in distinct {
+                let value = choice[keyPath:key]
+                let active = value == selection[keyPath:key]
+                let w = min(width - left - edge, max(76, ceil((value as NSString).size(withAttributes: [
+                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold)
+                ]).width) + 40))
+                if x > left && x + w > width - edge {
+                    x = left
+                    y += 37
+                }
+                let text = value.hasPrefix(title + " ") ? value : title + " " + value
+                let button = Chip(text, self, pick)
+                button.identifier = NSUserInterfaceItemIdentifier(choice.id)
+                button.frame = NSRect(x: x, y: y, width: w, height: 31)
+                button.style(active ? "checkmark" : "", value, tint: active ? ink : frost,
+                             fill: active ? mint : shade, size: 10)
+                button.setAccessibilityValue(active ? "선택됨" : "선택 안 됨")
+                button.isEnabled = distinct.count > 1
+                if distinct.count == 1 { button.alphaValue = 0.86 }
+                addSubview(button)
+                x += w + 6
+            }
+            y += 43
+        }
+        row("에이전트", options, \.agentTitle, #selector(pickAgent(_:)))
+        let models = options.filter { $0.agentTitle == selection.agentTitle }
+        row("모델", models, \.modelTitle, #selector(pickVariant(_:)))
+        row("계정", models.filter { $0.modelTitle == selection.modelTitle },
+            \.accountTitle, #selector(pickAccount(_:)))
+        let warning = wasAutomatic && selection.id != origin
+        let caption = warning ? "변경하면 자동 모드가 꺼집니다" : selection.name
+        let breakLine = width < 514
+        label(caption, x: edge, y: y + 9, w: width - (breakLine ? 2 * edge : 235),
+              color: warning ? amber : frost)
+        if breakLine { y += 30 }
+        let back = Chip("선택 취소  Esc", self, #selector(cancel))
+        back.style("xmark", "취소", fill: shade)
+        back.frame = NSRect(x: width - edge - 190, y: y, width: 76, height: 33)
+        addSubview(back)
+        let apply = Chip("선택 적용", self, #selector(confirm))
+        apply.style("checkmark", "선택 적용", tint: ink, fill: mint)
+        apply.frame = NSRect(x: width - edge - 106, y: y, width: 106, height: 33)
+        addSubview(apply)
+        frame = NSRect(x: 0, y: 99, width: width, height: y + 48)
+    }
+
+    private func select(_ choice: Choice) {
+        guard choice != selection else { return }
+        last[selection.agentTitle] = selection.id
+        selection = choice
+        let width = frame.width
+        frame.size.width = 0
+        arrange(width)
+        changed?()
+    }
+    private func item(_ button: NSButton) -> Choice? {
+        options.first { $0.id == button.identifier?.rawValue }
+    }
+    @objc private func pickAgent(_ button: NSButton) {
+        guard let choice = item(button), choice.agentTitle != selection.agentTitle else { return }
+        let recent = last[choice.agentTitle]
+        select(options.first { $0.id == recent && $0.agentTitle == choice.agentTitle } ?? choice)
+    }
+    @objc private func pickVariant(_ button: NSButton) {
+        guard let choice = item(button) else { return }
+        select(options.first {
+            $0.agentTitle == choice.agentTitle && $0.modelTitle == choice.modelTitle
+                && $0.accountTitle == selection.accountTitle
+        } ?? choice)
+    }
+    @objc private func pickAccount(_ button: NSButton) {
+        if let choice = item(button) { select(choice) }
+    }
+    @objc private func cancel() { finish?(nil) }
+    @objc private func confirm() { finish?(selection.id) }
 }
 
 // Reuse the nonactivating input panel for consent. An application-modal alert
@@ -314,7 +449,7 @@ private final class ConsentPage: NSView {
         } else if !state.preparation.isEmpty {
             paragraph(state.preparation, quiet, 12)
         }
-        paragraph("자동 모드는 모델을 바꾸거나 작업을 중지하거나 앱을 종료하면 해제됩니다. 입력창에서 Esc로 중지할 수 있습니다.", quiet, 12)
+        paragraph("에이전트·모델·계정을 바꾸거나 작업을 중지하거나 앱을 종료하면 자동 모드가 해제됩니다. 입력창에서 Esc로 중지할 수 있습니다.", quiet, 12)
         let back = Chip("자동 모드 취소  Esc", target, cancel)
         back.style("xmark", "수동 유지", fill: shade)
         back.frame = NSRect(x: width - 256, y: y, width: 108, height: 34)
@@ -387,6 +522,8 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var review: Review?
     private var monitor: Timer?
     private var modePending = false
+    private var picker: ProfilePage?
+    private var recentChoices: [String:String] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel.isOpaque = false
@@ -469,7 +606,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func keyHint(_ key: String) -> String { panel.localShortcuts ? "  " + key : "" }
 
     private var canPrepare: Bool {
-        state.automaticOn && state.canPick && !state.preparation.isEmpty && state.preparing != true &&
+        picker == nil && state.automaticOn && state.canPick && !state.preparation.isEmpty && state.preparing != true &&
             !modePending && review == nil
     }
 
@@ -486,6 +623,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         add("Skydive Agent  ·  \(state.modelName)  ·  \(mode)")
         if let hint = state.hotkeyHint, !hint.isEmpty { add(hint) }
         add("입력창 열기", #selector(reopenPanel))
+        add("에이전트 · 모델 · 계정 선택", #selector(showPicker), enabled: state.canPick && review == nil)
         add("이전 지시 불러오기", #selector(restorePrompt), enabled: canRestore)
         if panel.isVisible { add("입력창 숨기기", #selector(hide)) }
         if state.armed {
@@ -664,17 +802,18 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                 ?? NSScreen.main) : (panel.screen ?? NSScreen.main)
         guard let visible = display?.visibleFrame else { return }
         let small = surface.compact
-        let open = !small && surface.expanded
+        let open = !small && surface.expanded && picker == nil
         let approval = state.pending > 0
         let compactWidth: CGFloat = approval ? 520 : working ? 486 : 450
-        let width = min(small ? compactWidth : 752, visible.width - 20)
+        let width = min(small ? compactWidth : 848, visible.width - 20)
+        picker?.arrange(width)
         let narrow = width < 600
         let bounds = (state.answer as NSString).boundingRect(
             with: NSSize(width:max(48, width-62),height:1000),
             options:[.usesLineFragmentOrigin,.usesFontLeading],
             attributes:[.font:answer.font ?? NSFont.systemFont(ofSize:14)])
         let answerHeight = min(340, max(192, ceil(bounds.height)+170), visible.height-28)
-        let height = small ? CGFloat(42) : open ? answerHeight : 99
+        let height = small ? CGFloat(42) : open ? answerHeight : 99 + (picker?.frame.height ?? 0)
         let centerX = center ? visible.midX : panel.frame.midX
         let topY = center ? visible.maxY - 10 : panel.frame.maxY
         let origin = NSPoint(x: max(visible.minX, min(centerX - width / 2, visible.maxX - width)),
@@ -688,7 +827,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         submit.isHidden = false
         dismiss.isHidden = false
         reopen.isHidden = !small
-        expand.isHidden = small || state.answer.isEmpty
+        expand.isHidden = small || state.answer.isEmpty || picker != nil
         details.isHidden = small && !approval
         stop.isHidden = !working
         let stopColor = state.armed ? coral : mint
@@ -717,7 +856,12 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             place(typing, x: 18, y: 11, width: width - 123, height: 46)
             voice.frame = NSRect(x: width - 93, y: 15, width: 37, height: 37)
             submit.frame = NSRect(x: width - 49, y: 15, width: 37, height: 37)
-            model.frame = NSRect(x: 12, y: 65, width: narrow ? 94 : 112, height: 27)
+            let full = width >= 750
+            let title = state.model == "local" ? "에이전트" :
+                full ? state.modelName : state.selected?.agentTitle ?? "에이전트"
+            model.style(picker == nil ? "chevron.down" : "chevron.up", title,
+                        tint: mint, fill: mint.withAlphaComponent(0.11), size: 10)
+            model.frame = NSRect(x: 12, y: 65, width: full ? 222 : narrow ? 94 : 112, height: 27)
             automatic.frame = NSRect(x: model.frame.maxX + 6, y: 65, width: 86, height: 27)
             screen.frame = NSRect(x: automatic.frame.maxX + 6, y: 65, width: narrow ? 32 : 78, height: 27)
             let detailWidth: CGFloat = approval ? 80 : 58
@@ -749,7 +893,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func updateButtons() {
         let active = state.running || state.live
-        let changing = modePending || review != nil
+        let changing = modePending || review != nil || picker != nil
         let enabled = state.automaticOn
         let pickFirst = state.model == "local"
         automatic.isEnabled = !changing && (enabled || state.canEnable || (pickFirst && state.canPick))
@@ -773,9 +917,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         submit.toolTip = active ? "추가 지시 보내기  ↩" : enabled ? "자동으로 요청 보내기  ↩" : "보내기  ↩"
         screen.isEnabled = canSubmit && !active
         screen.alphaValue = screen.isEnabled ? 1 : 0.55
-        model.isEnabled = !changing && state.canPick
-        model.style("chevron.down", pickFirst ? "모델 선택" : state.modelName,
-                    tint: mint, fill: mint.withAlphaComponent(0.11), size: 10)
+        model.isEnabled = !modePending && review == nil && state.canPick
+        model.toolTip = "에이전트 · 모델 · 계정 선택  " + state.modelName
+        model.setAccessibilityLabel("에이전트 · 모델 · 계정 선택")
+        model.setAccessibilityValue(state.modelName)
         voice.isEnabled = !changing && (state.listening || (state.armed && (!state.busy || state.live) &&
                                                             (!state.running || state.live)))
         voice.style(state.listening ? "waveform" : "mic.fill",
@@ -801,7 +946,8 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             answer.scrollToBeginningOfDocument(nil)
         }
         let active = state.running || state.live
-        let description = state.listening ? state.voice + " · " + state.status : state.status
+        let description = picker != nil ? "조합을 고르고 선택 적용을 누르세요" :
+            state.listening ? state.voice + " · " + state.status : state.status
         if !state.armed {
             input.hint = state.canResume ? "다시 시작을 누르면 새 지시를 보낼 수 있어요" : state.status
         } else if active && surface.compact {
@@ -817,7 +963,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             input.hint = state.automaticOn ? (surface.compact ? "지시 입력 또는 마이크" :
                 "할 일을 적고 Enter를 누르거나 마이크를 켜고 말하세요") :
                 surface.compact ? "할 일을 입력하세요" :
-                state.model == "local" ? "모델을 선택하고 자동을 켜거나 로컬 명령을 입력하세요" :
+                state.model == "local" ? "에이전트를 선택하고 자동을 켜거나 로컬 명령을 입력하세요" :
                 "질문을 입력하세요. 지금 보는 화면에서 작업하려면 자동을 켜세요"
         }
         input.setAccessibilityHelp(description)
@@ -941,34 +1087,36 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    @objc private func chooseModel() {
-        guard model.isEnabled else { return }
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for choice in state.choices {
-            let entry = NSMenuItem(title: choice.name, action: #selector(pickModel(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.representedObject = choice.id
-            entry.state = choice.id == state.model ? .on : .off
-            menu.addItem(entry)
-        }
-        menu.addItem(.separator())
-        if state.model != "local" {
-            let title = state.automaticOn ? "자동 모드 끄기" : "자동 모드 켜기"
-            let item = menu.addItem(withTitle: title, action: #selector(toggleAutomatic), keyEquivalent: "")
-            item.target = self
-            item.isEnabled = automatic.isEnabled
-        }
-        let quit = NSMenuItem(title: "Skydive 종료", action: #selector(quit), keyEquivalent: "q")
-        quit.target = self
-        menu.addItem(quit)
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: model)
+    @objc private func showPicker() {
+        show()
+        chooseModel()
     }
 
-    @objc private func pickModel(_ sender: NSMenuItem) {
-        guard model.isEnabled, let id = sender.representedObject as? String,
-              state.choices.contains(where: { $0.id == id }) else { return }
-        emit("select", model: id)
+    @objc private func chooseModel() {
+        if picker != nil { endSelection(); return }
+        guard model.isEnabled, state.canPick, !input.hasMarkedText(),
+              let current = state.selected else { return }
+        toolsOpen = true
+        surface.compact = false
+        let form = ProfilePage(state: state, current: current, recent: recentChoices)
+        picker = form
+        form.changed = { [weak self] in self?.layout() }
+        form.finish = { [weak self] id in self?.endSelection(id) }
+        surface.addSubview(form)
+        refresh()
+    }
+
+    private func endSelection(_ id: String? = nil) {
+        guard let form = picker else { return }
+        picker = nil
+        form.removeFromSuperview()
+        if let id, form.origin == state.model, id != state.model, id == form.selection.id,
+           state.canPick, !modePending, !input.hasMarkedText(), state.choices == form.options {
+            modePending = true
+            emit("select", model: id)
+        }
+        refresh()
+        if panel.isKeyWindow { panel.makeFirstResponder(input) }
     }
 
     @objc private func send() { submitText("send") }
@@ -982,7 +1130,8 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func mic() { if voice.isEnabled { emit("mic") } }
     @objc private func halt() {
-        if review != nil { cancelReview() }
+        if picker != nil { endSelection() }
+        else if review != nil { cancelReview() }
         else if state.armed { emit("stop") }
     }
     @objc private func haltOrResume() {
@@ -993,7 +1142,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         show()
         emit("resume")
     }
-    @objc private func openDetails() { emit("details") }
+    @objc private func openDetails() { endSelection(); emit("details") }
     @objc private func quit() { shutdown(notify: true) }
     @objc private func copyAnswer() {
         guard !state.answer.isEmpty else { return }
@@ -1019,6 +1168,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func reveal(recenter: Bool) {
+        endSelection()
         cancelReview()
         toolsOpen = true
         surface.compact = false
@@ -1035,6 +1185,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func collapse() {
+        endSelection()
         toolsOpen = false
         surface.compact = true
         surface.expanded = false
@@ -1045,6 +1196,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func hide() {
+        endSelection()
         cancelReview()
         guard panel.isVisible else { return }
         panel.orderOut(nil)
@@ -1073,7 +1225,11 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 toolsOpen = true
             }
             state = snapshot
+            if let selected = state.selected { recentChoices[selected.agentTitle] = selected.id }
             modePending = false
+            if let form = picker, !snapshot.canPick || form.origin != snapshot.model || form.options != snapshot.choices {
+                endSelection()
+            }
             if let review, !review.valid(for: snapshot) { cancelReview() }
             refresh()
         case "show": show()

@@ -149,14 +149,14 @@ class FrameGuiTests(TestCase):
         self.engine.perform.assert_not_called()
         app.apply.clicked()
         self.wait_for(lambda: app.meter.get_fraction() > 0)
-        self.assertIn("Claude 팀", app.feedback.get_text())
+        self.assertIn(self.ui.AGENTS["claude-team"], app.feedback.get_text())
         self.assertIn(model, app.privacy.get_text())
         self.assertIn("영상 프레임", app.video_label.get_text())
         self.assertNotIn("MP4", app.video_label.get_text())
         finish.set()
         self.wait_for(lambda: app.running is None)
         text = app.output.get_text(*app.output.get_bounds(), True)
-        for value in (model, "Claude 팀", "영상 프레임"):
+        for value in (model, self.ui.AGENTS["claude-team"], "영상 프레임"):
             self.assertIn(value, text)
         self.engine.perform.assert_called_once()
 

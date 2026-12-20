@@ -15,6 +15,7 @@ from time import monotonic
 
 from .drivers import command, _model_id
 from .ipc import _unique_object
+from .profiles import CATALOG, CODEX
 
 
 def _inputs(prompt, frames, fps, stopped=None):
@@ -321,7 +322,7 @@ def job():
         current.close()
 
 
-def ask(prompt, frames, fps, stopped, *, feed=None):
+def ask(prompt, frames, fps, stopped, *, feed=None, profile_id="codex"):
     """One isolated thread. Optional feed() returns (fresh RGB clip, fps) or None.
 
     The caller owns capture, target identity, and freshness. Steering sends
@@ -333,10 +334,13 @@ def ask(prompt, frames, fps, stopped, *, feed=None):
     if feed is not None and (not callable(feed) or frames is None):
         raise ValueError("invalid_frames")
     blocks = [dict(type="text", text=prompt)] if frames is None else _inputs(prompt, frames, fps, stopped)
-    _, env = command("codex")
+    if profile_id not in CODEX:
+        raise ValueError("unknown_provider")
+    expected = CATALOG[profile_id].model_id
+    _, env = command(profile_id)
     for key in ("CODEX_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL"):
         env.pop(key, None)
-    profile = tuple(env.get(k) for k in ("CODEX_HOME", "HOME", "PATH"))
+    profile = (profile_id, *(env.get(k) for k in ("CODEX_HOME", "HOME", "PATH")))
     active = getattr(_worker, "job", None)
     current = active or _Job()
     try:
@@ -349,7 +353,9 @@ def ask(prompt, frames, fps, stopped, *, feed=None):
         if current.server is None:
             current.server = _Server(env)
             current.profile = profile
-        reply, model = current.server.ask(blocks, stopped, current.model, active is not None, feed)
+        reply, model = current.server.ask(blocks, stopped, expected or current.model, active is not None, feed)
+        if expected and model != expected:
+            raise ValueError("model_not_confirmed")
         current.model = model
         return reply, model
     except BaseException:

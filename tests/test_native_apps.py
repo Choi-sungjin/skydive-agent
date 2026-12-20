@@ -189,7 +189,7 @@ class OfflineTests(TestCase):
             app.window.return_value = binding(index)
             app.actions = ("play", "pause", "slower", "faster", "top", "side", "back", "reset")
             app.start.return_value = app.focus.return_value = {"ok": True}
-            app.action.side_effect = lambda op: {"ok": True, "action": op}
+            app.action.side_effect = lambda op, *, agent=None: {"ok": True, "action": op}
             app.status.return_value = dict(ok=True, time=0.0, paused=True)
             app.telemetry.return_value = ROWS
             app.samples.return_value = ROWS
@@ -324,6 +324,14 @@ class RealAppsTests(OfflineTests):
                 self.apps.perform("foxglove.play", AGENT, self.guard)
         with self.assertRaisesRegex(ValueError, "action_outside_scope"):
             self.apps.perform("foxglove.close", AGENT, self.guard)
+
+    def test_player_focus_and_click_follow_the_current_actor(self):
+        self.prepare("gazebo", "foxglove")
+        self.assertEqual(self.fox.start.call_args.kwargs["agent"], AGENT)
+        for agent in ("gemini-helium-xhigh-2", "claude-team"):
+            self.apps.perform("foxglove.forward", agent, self.guard)
+            self.focus.assert_called_with("focus", binding(3), agent=agent)
+            self.fox.action.assert_called_with("forward", agent=agent)
 
 
 class NativeOperatorTests(OfflineTests):
@@ -692,12 +700,14 @@ class NativeOperatorTests(OfflineTests):
         new.start.return_value = {"ok": True}
         self.launch.side_effect = None
         self.launch.return_value = new
-        self.apps.reload_recording("gazebo", self.guard)
+        self.apps.reload_recording("gazebo", self.guard, agent=AGENT)
         self.assertIs(self.apps.apps["foxglove"], new)
         self.assertEqual(self.apps.bindings["foxglove"], binding(14))
         self.fox.close.assert_called_once()
         new.start.assert_called_once_with(
-            samples=[dict(t=row["t"], x=row["y"], z=row["z"]) for row in ROWS], before_effect=self.guard
+            samples=[dict(t=row["t"], x=row["y"], z=row["z"]) for row in ROWS],
+            before_effect=self.guard,
+            agent=AGENT,
         )
 
     def test_failed_replacement_leaves_the_previous_player_available(self):
@@ -707,7 +717,7 @@ class NativeOperatorTests(OfflineTests):
         self.launch.side_effect = None
         self.launch.return_value = new
         with self.assertRaisesRegex(ValueError, "player_error"):
-            self.apps.reload_recording("mujoco", self.guard)
+            self.apps.reload_recording("mujoco", self.guard, agent=AGENT)
         self.assertIs(self.apps.apps["foxglove"], self.fox)
         self.assertEqual(self.apps.recorded_from, "gazebo")
         self.fox.close.assert_not_called()

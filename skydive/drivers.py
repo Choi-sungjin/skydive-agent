@@ -12,21 +12,10 @@ from tempfile import TemporaryDirectory
 
 from .commands import plan, valid_prose, valid_text
 from .ipc import _unique_object
+from .profiles import CATALOG, CLAUDE, CODEX, GEMINI
 
-DIRECT = ("gemini-helium-xhigh", "gemini-helium-xhigh-2", "gemini-first", "gemini-second")
-AGENTS = {
-    "local": "로컬 명령",
-    "codex": "Codex",
-    "claude-personal": "Claude 개인",
-    "claude-team": "Claude 팀",
-    "gemini-helium-xhigh": "Gemini Helium XHigh",
-    "gemini-helium-xhigh-2": "Gemini Helium XHigh 2",
-    "gemini-first": "Gemini Neon High 1",
-    "gemini-second": "Gemini Neon High 2",
-    "grok": "Grok",
-    "muse-glimmer-1.5": "Muse Glimmer 1.5 · 30B",
-    "ollama-vl": "Ollama · Qwen3-VL",
-}
+DIRECT = GEMINI
+AGENTS = {key: profile.name for key, profile in CATALOG.items()}
 OPTIONS = """You translate a user request into one local desktop plan. Never use tools, read files, or perform actions yourself.
 Output ONLY a single JSON object. No markdown. Examples of the exact schema:
 {"app":"calculator","action":"calculate","text":"12+4"}
@@ -58,14 +47,14 @@ def _model_id(value):
 
 
 def _cli_result(name, raw, diagnostics):
-    if name == "codex":
+    if name in CODEX:
         # Ignore any echoed prompt, tool output or model response below the CLI header.
         header = diagnostics[:4096].decode(errors="replace")
         header = re.split(r"(?m)^(?:user|codex|assistant|exec)\s*$", header, maxsplit=1)[0]
         match = re.search(r"(?m)^model:[ \t]*([^\s]+)[ \t]*\r?$", header)
         if match and re.match(r"^(?:gpt-|codex(?:-|$)|o[1-9](?:-|$)|sol-|astra-)", match[1], re.I):
             _report.model = _model_id(match[1])
-    elif name in ("claude-personal", "claude-team", "grok"):
+    elif name in CLAUDE or name == "grok":
         try:
             envelope = json.loads(raw, object_pairs_hook=_unique_object)
         except (ValueError, RecursionError):
@@ -95,25 +84,30 @@ def command(name):
               "XAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
               "AGY_LLM_GATEWAY_API_KEY", "AGY_LLM_GATEWAY_URL", "ANTIGRAVITY_LS_ADDRESS"):
         env.pop(k, None)
-    if name == "codex":
+    if name in CODEX:
         argv = ["codex", "exec", "--ignore-user-config", "--ephemeral", "--color", "never",
                 "-c", "project_doc_max_bytes=0", "--skip-git-repo-check", "--sandbox", "read-only", "-"]
-    elif name in ("claude-personal", "claude-team"):
-        profile = profile_root() / name
+        if CATALOG[name].model_id:
+            argv[2:2] = ["--model", CATALOG[name].model_id]
+    elif name in CLAUDE:
+        route = CATALOG[name]
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        profile = profile_root() / route.slot
         if profile.is_dir():
             env["CLAUDE_CONFIG_DIR"] = str(profile)
-        elif name == "claude-team":
+        elif route.slot == "claude-team":
             raise ValueError("profile_missing")
         argv = ["claude", "-p", "--tools", "", "--no-session-persistence", "--strict-mcp-config",
                 "--output-format", "json"]
-    elif name in ("gemini-first", "gemini-second", "gemini-helium-xhigh", "gemini-helium-xhigh-2"):
-        slot = {"gemini-helium-xhigh": "gemini-first", "gemini-helium-xhigh-2": "gemini-second"}.get(name, name)
-        profile = profile_root() / slot
+        if route.model_id:
+            argv.extend(["--model", route.model_id])
+    elif name in GEMINI:
+        profile = profile_root() / CATALOG[name].slot
         if not profile.is_dir():
             raise ValueError("profile_missing")
         env.update(AGY_ADC_AUTH="false", AGY_CLI_FORCE_FILE_TOKEN_STORAGE="true")
         argv = [sys.executable, "-I", str(Path(__file__).with_name("acp.py").resolve()), str(profile)]
-        argv.append("gemini-helium-xhigh" if name.startswith("gemini-helium") else "gemini-4-neon-high")
+        argv.append(CATALOG[name].model_id)
     elif name == "grok":
         argv = ["grok", "--tools", "", "--no-subagents", "--no-memory", "--disable-web-search", "--output-format", "json", "-p"]
     else:
@@ -124,6 +118,8 @@ def command(name):
 def run_cli(name, prompt, *, stopped=None):
     _report.model = ""
     argv, env = command(name)
+    if name == "grok":
+        argv[-1:-1] = ["--model", CATALOG[name].model_id]
     with TemporaryDirectory() as work:
         proc = subprocess.Popen(argv, cwd=work, env=env, start_new_session=True, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -155,7 +151,11 @@ def run_cli(name, prompt, *, stopped=None):
             if any(s in hint for s in ("login", "auth", "sign in", "unauthorized")):
                 raise ValueError("login_required")
             raise ValueError("provider_failed")
-        return _cli_result(name, out.decode().strip(), diag)
+        answer = _cli_result(name, out.decode().strip(), diag)
+        if name not in GEMINI and CATALOG[name].model_id and last_model() != CATALOG[name].model_id:
+            _report.model = ""
+            raise ValueError("model_not_confirmed")
+        return answer
 
 
 def query(name, prompt, *, stopped=None, schema=None):

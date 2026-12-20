@@ -31,7 +31,7 @@ class Tests(TestCase):
         self.assertEqual(ticket.command.planner, "gemini-helium-xhigh-2")
         self.assertTrue(ticket.command.motion_test)
         self.assertEqual(ticket.command.required, ("파이썬",))
-        self.assertIn("Gemini Helium XHigh 2",ticket.command.describe())
+        self.assertIn("Gemini · Helium XHigh · 계정 2",ticket.command.describe())
         key = json.loads(out.getvalue())["request_id"]
         self.assertTrue(desk.claim(ticket))
         desk.update(ticket, dict(step=1,phase="watching",clips=1))
@@ -39,7 +39,7 @@ class Tests(TestCase):
             result = call("skydive_result", {"request_id":key})["request"]
         self.assertEqual(result["progress"]["clips"], 1)
         self.assertNotIn("개발 환경", str(result))
-        self.assertEqual(badge(ticket.command.planner), "Helium 2")
+        self.assertEqual(badge(ticket.command.planner), "Gemini")
 
     def test_atlas_mission_is_shared_but_does_not_auto_approve(self):
         gate = Gate()

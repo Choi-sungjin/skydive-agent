@@ -62,7 +62,8 @@ class ReportingTests(TestCase):
         self.child.communicate.return_value = (ANSWER.encode(), b"model: gpt-example\n")
         drivers.run_cli("codex", "test")
         self.assertEqual(drivers.last_model(), "gpt-example")
-        drivers.run_cli("grok", "test")
+        with self.assertRaisesRegex(ValueError, "model_not_confirmed"):
+            drivers.run_cli("grok", "test")
         self.assertIn("--output-format", self.spawn.call_args.args[0])
         self.assertEqual(drivers.last_model(), "")
         drivers.run_cli("codex", "test")

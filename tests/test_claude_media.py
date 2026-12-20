@@ -144,10 +144,13 @@ class ClaudeFrameTests(TestCase):
                     "--output-format", "json"]
             env = {"CLAUDE_CONFIG_DIR": "/test/" + profile, "ANTHROPIC_API_KEY": "not-real",
                    "CLAUDE_CODE_USE_BEDROCK": "1"}
+            expected = media.drivers.CATALOG[profile].model_id or MODEL
+            assistant = dict(ASSISTANT, message=dict(ASSISTANT["message"], model=expected))
+            result_event = dict(RESULT, modelUsage={expected: {}})
             with patch.object(media.drivers, "command", return_value=(argv, env)) as command, \
-                    patch.object(media, "_run", side_effect=[(0, stream(AUTH)), (0, stream(ASSISTANT, RESULT))]) as run:
+                    patch.object(media, "_run", side_effect=[(0, stream(AUTH)), (0, stream(assistant, result_event))]) as run:
                 result = media.ask(profile, "private prompt", source, 6., Event())
-            self.assertEqual(result, ("ok", MODEL))
+            self.assertEqual(result, ("ok", expected))
             command.assert_called_once_with(profile)
             self.assertEqual(run.call_args_list[0].args[0], ["claude", "auth", "status", "--json"])
             args, child_env, _, data, _, _ = run.call_args.args

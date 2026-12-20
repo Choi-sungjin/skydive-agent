@@ -26,7 +26,7 @@ def scenario(app):
     app.apply.clicked()
     yield
     calc = node("results")["requests"][-1]["result"]
-    assert calc["display"] == "165" and calc["pointer"]["agent"] == "Atlas 1"
+    assert calc["display"] == "165" and calc["pointer"]["agent"] == "Atlas"
     print("Calculator", calc["display"], calc["pointer"]["agent"], flush=True)
     app.entry.set_text("브라우저 열기")
     app.prepare.clicked()

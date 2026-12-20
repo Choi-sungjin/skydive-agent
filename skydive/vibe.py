@@ -12,6 +12,7 @@ from . import automatic, drivers, frame_media, listening
 from .commands import parse, valid_prose
 from .hangul import compose
 from .identity import badge
+from .profiles import choices
 from .ipc import _unique_object
 from .steering import voice_control
 
@@ -23,7 +24,7 @@ or look at their computer, open an app, visit a website or edit a local file, re
 The local user will select which window to share. Do not guess what is on their desktop.
 For questions and writing, respond directly and concisely in the user's language. No status preamble.
 The messages below are a text conversation with the user."""
-CHOICES = [{"id":key,"name":badge(key)} for key in drivers.AGENTS]
+CHOICES = choices(drivers.AGENTS)
 
 
 def reply(profile, history, message, cancelled):
@@ -364,6 +365,8 @@ class Vibe:
                 desk.toggle()
             return
         if desk.gate.snapshot() is None or desk.dialog or desk.preparing:
+            if op == "select":
+                self.previous = None
             return
         if op in ("warm","warm_muse"):
             if (self.session and self.session.profile==frame_media.MUSE==desk.model.get_active_id()
@@ -378,7 +381,8 @@ class Vibe:
                 self.dictate()
             return
         if op=="select":
-            if not desk.running and not self.chat:
+            self.previous=None
+            if not (desk.running or self.chat or self.recorder or desk.live_desk.listener or desk.live_desk.active):
                 desk.model.set_active_id(data["model"])
                 self.note=""
             return
