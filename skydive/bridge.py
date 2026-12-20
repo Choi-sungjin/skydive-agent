@@ -1033,7 +1033,12 @@ class Bridge(Gtk.Application):
         self.start_shortcut()
         self.worker = Thread(target=self.run_jobs, name="Skydive owner", daemon=True)
         self.worker.start()
-        self.gate.ready()
+        if self.native_input and os.environ.get("SKYDIVE_START_STOPPED") == "1":
+            self.engine.stopped.set()
+            self.halt.set_label("다시 시작")
+            self.headline.set_text("중지됨")
+        else:
+            self.gate.ready()
         if self.native_input:
             from .vibe import Vibe
             self.bar = Vibe(self)
@@ -1051,7 +1056,11 @@ class Bridge(Gtk.Application):
         if not self.bar or self.bar.closing:
             return False
         self.window.hide()
-        self.bar.post("show")
+        self.silence()
+        if self.recorder:
+            self.recorder.terminate()
+        self.bar.mute()
+        self.bar.post("hide")
         return True
 
     def from_bar(self, original):
@@ -1331,7 +1340,8 @@ class Bridge(Gtk.Application):
         dialog.destroy()
         self.dialog = None
         if bar_request:
-            self.bar.post("show")
+            if response != Gtk.ResponseType.DELETE_EVENT:
+                self.bar.post("show")
             if (response == Gtk.ResponseType.OK and self.gate.snapshot() is not None
                     and self.current and self.current.number == number and self.current.command == cmd
                     and self.current.number in self.local_names):
@@ -1422,6 +1432,8 @@ class Bridge(Gtk.Application):
         return False
 
     def listen(self, *_):
+        if self.bar and self.bar.lip:
+            return
         if self.running:
             self.live_desk.toggle()
             return
@@ -1560,7 +1572,7 @@ class Bridge(Gtk.Application):
                                 if str(n) in items or (self.running and n == self.running.number)}
             self.listen_jobs.intersection_update(self.local_names)
             self.select.handler_unblock(self.selection_handler)
-        available = not (self.running or self.preparing or (self.bar and (self.bar.chat or self.bar.recorder))) and self.gate.snapshot() is not None
+        available = not (self.running or self.preparing or (self.bar and (self.bar.chat or self.bar.recorder or self.bar.lip))) and self.gate.snapshot() is not None
         self.select.set_sensitive(bool(items) and available)
         if items and self.compact:
             self.compact = False
@@ -1653,7 +1665,7 @@ class Bridge(Gtk.Application):
             item=exact
         else:
             item=self.current
-        if not item or self.running or self.preparing or (self.bar and (self.bar.chat or self.bar.recorder)):
+        if not item or self.running or self.preparing or (self.bar and (self.bar.chat or self.bar.recorder or self.bar.lip)):
             return
         command = item.command
         if not command or not self.inbox.claim(item):

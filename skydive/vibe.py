@@ -56,6 +56,11 @@ def event(raw):
     if type(data) is not dict or not isinstance(data.get("op"),str):
         raise ValueError("invalid_event")
     op = data["op"]
+    if op.startswith("lip_"):
+        from .lip_editor import valid_event
+        if not valid_event(data):
+            raise ValueError("invalid_event")
+        return data
     if op in ("send","screen","watch") and set(data)=={"op","text"} and type(data["text"]) is str:
         if (op=="screen" and data["text"]=="") or valid_prose(data["text"]):
             return data
@@ -92,6 +97,7 @@ class Vibe:
         self.updates = Queue(maxsize=24)
         self.session = None
         self.history = []
+        self.lip = None
         self.profile = None
         self.answer = self.note = ""
         self.started = False
@@ -183,6 +189,7 @@ class Vibe:
         live=desk.live_desk.active
         key=desk.model.get_active_id()
         if key != self.profile:
+            self.close_lips()
             if self.session and self.session.profile!=key:
                 self.disable_auto()
             self.history.clear()
@@ -247,6 +254,15 @@ class Vibe:
             self.sync()
         return False
 
+    def close_lips(self):
+        if self.lip is not None:
+            self.lip.close()
+
+    def lip_allowed(self):
+        desk=self.desk
+        return not (self.recorder or self.chat or desk.live_desk.listener or desk.preparing
+                    or desk.dialog or self.closing or (desk.running and not desk.live_desk.active))
+
     def disable_auto(self):
         session,self.session = self.session,None
         if session:
@@ -261,7 +277,7 @@ class Vibe:
         session=self.session
         if (not session or session.revoked.is_set() or session.profile!=desk.model.get_active_id()
                 or not valid_prose(value) or self.closing or desk.running or desk.dialog or desk.preparing
-                or desk.gate.snapshot() is None or self.chat or self.recorder):
+                or desk.gate.snapshot() is None or self.chat or self.recorder or self.lip):
             return False
         try:
             session.pin()
@@ -303,6 +319,23 @@ class Vibe:
             return
         if not self.started:
             return
+        if op=="lip_open":
+            if not self.lip and self.lip_allowed():
+                from .lip_editor import LipEditor
+                self.lip=LipEditor(self,data["session"])
+                self.lip.open()
+            else:
+                self.post("lip_closed",session=data["session"])
+            return
+        if op.startswith("lip_"):
+            if self.lip:
+                self.lip.handle(data)
+            return
+        if self.lip:
+            if op in ("hide","stop","quit","manual","details","reopen"):
+                self.close_lips()
+            elif op not in ("permissions","hotkeys"):
+                return
         if op=="reopen":
             desk.present_prompt()
             return
@@ -343,6 +376,8 @@ class Vibe:
             self.mute()
             return
         if op=="details":
+            self.mute()
+            self.post("hide")
             if desk.dialog:
                 desk.dialog.present()
             elif desk.window.get_visible() and not desk.inbox.pending():
@@ -501,6 +536,7 @@ class Vibe:
         return False
 
     def mute(self):
+        self.close_lips()
         if self.recorder:
             self.recorder.stop()
             self.recorder=None

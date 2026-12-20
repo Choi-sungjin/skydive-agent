@@ -3,5 +3,5 @@ set -eu
 cd -P -- "$(dirname -- "$0")"
 contents=".build/Skydive Input.app/Contents"
 mkdir -p "$contents/MacOS"
-/usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/VibeBar.swift -o "$contents/MacOS/SkydiveInput"
+/usr/bin/xcrun swiftc -O -parse-as-library -warnings-as-errors integrations/macos/VibeBar.swift integrations/macos/LipPane.swift -o "$contents/MacOS/SkydiveInput"
 cp integrations/macos/VibeBar-Info.plist "$contents/Info.plist"

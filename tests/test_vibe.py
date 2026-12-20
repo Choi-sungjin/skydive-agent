@@ -104,7 +104,7 @@ class ComposerTests(TestCase):
         repo.GLib = SimpleNamespace(idle_add=lambda fn, *args: fn(*args))
         repo.Gdk = repo.Gio = Mock()
         repo.Gtk = SimpleNamespace(Dialog=object, Application=object, Window=object,
-                                   ResponseType=SimpleNamespace(OK=1, CANCEL=0))
+                                   ResponseType=SimpleNamespace(OK=1, CANCEL=0, DELETE_EVENT=-4))
         stack.enter_context(patch.dict(sys.modules, {
             "gi": gi, "gi.repository": repo,
             "skydive.composer": SimpleNamespace(Composer=object, HangulEntry=object),
@@ -265,6 +265,20 @@ class ComposerTests(TestCase):
         self.send("mic")
         self.send("language",language="ko")
         self.assertEqual(self.panel.language,"ko")
+
+    def test_title_bar_close_does_not_reopen_a_second_window(self):
+        self.send("screen", text="이전 초안")
+        self.dialog.goal._marked = False
+        self.dialog.goal.committed.return_value = "수정한 초안"
+        self.packets()
+        self.ui.Bridge.submit_mission(self.desk, self.dialog, self.ui.Gtk.ResponseType.DELETE_EVENT)
+        self.assertEqual(self.packets(), [dict(op="recover", text="수정한 초안", original="이전 초안")])
+        self.assertIsNone(self.desk.dialog)
+        self.assertFalse(self.desk.inbox.pending())
+        self.assertTrue(self.ui.Bridge.close_desk(self.desk))
+        self.desk.window.hide.assert_called()
+        self.desk.recorder.terminate.assert_called_once()
+        self.assertEqual(self.packets(), [dict(op="hide")])
 
     def test_bar_reopen_preserves_local_edits_but_discards_pending_grants(self):
         self.send("screen", text="원래 초안")

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>io.github.choisungjin.skydive.lipcapture</string>
+  <key>CFBundleName</key>
+  <string>Skydive Lip Input</string>
+  <key>NSCameraUsageDescription</key>
+  <string>카메라로 입 모양을 읽어 입력할 단어를 제안합니다. 이 Mac에서만 분석하며 영상은 저장하지 않습니다.</string>
+  <key>NSCameraUseContinuityCameraDeviceType</key>
+  <true/>
+</dict>
+</plist>

@@ -104,6 +104,13 @@ class Steering:
             self.interruptions += 1
         self.changed.notify_all()
 
+    def pause_for_draft(self):
+        """Hold the current operation until an owner sends or resumes it."""
+        with self.changed:
+            if not self.closed and not self.stop.is_set():
+                self.paused = True
+                self._interrupt()
+
     def speaking(self):
         with self.changed:
             if not self.closed:

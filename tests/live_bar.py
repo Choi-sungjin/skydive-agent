@@ -117,6 +117,7 @@ def exercise(bar):
     bar.post("draft", text=original)
     bar.post("show")
     bar.draft(original)
+    bar.click("모델과 작업 도구 펼치기")
     bar.click("화면 작업 시작")
     bar.expect("screen", text=original)
     bar.click("입력창 숨기기")
@@ -153,6 +154,7 @@ def exercise(bar):
         if not index:
             bar.menu("모델 미리 준비")
             bar.expect("warm")
+            bar.click("모델과 작업 도구 펼치기")
             bar.click("연속 관찰")
             bar.expect("watch", text=text)
         else:

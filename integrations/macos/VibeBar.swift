@@ -62,15 +62,16 @@ private struct Command: Decodable, Sendable {
     let op: String
     let text: String?
     let original: String?
+    let session: String?
 }
 
-private let mint = NSColor(srgbRed: 0.43, green: 0.94, blue: 0.79, alpha: 1)
-private let ink = NSColor(srgbRed: 0.056, green: 0.155, blue: 0.145, alpha: 1)
-private let frost = NSColor(srgbRed: 0.91, green: 0.95, blue: 0.97, alpha: 1)
-private let quiet = NSColor(srgbRed: 0.66, green: 0.72, blue: 0.75, alpha: 1)
-private let coral = NSColor(srgbRed: 1, green: 0.52, blue: 0.49, alpha: 1)
-private let amber = NSColor(srgbRed: 1, green: 0.79, blue: 0.38, alpha: 1)
-private let shade = NSColor.white.withAlphaComponent(0.076)
+let mint = NSColor(srgbRed: 0.43, green: 0.94, blue: 0.79, alpha: 1)
+let ink = NSColor(srgbRed: 0.056, green: 0.155, blue: 0.145, alpha: 1)
+let frost = NSColor(srgbRed: 0.91, green: 0.95, blue: 0.97, alpha: 1)
+let quiet = NSColor(srgbRed: 0.66, green: 0.72, blue: 0.75, alpha: 1)
+let coral = NSColor(srgbRed: 1, green: 0.52, blue: 0.49, alpha: 1)
+let amber = NSColor(srgbRed: 1, green: 0.79, blue: 0.38, alpha: 1)
+let shade = NSColor.white.withAlphaComponent(0.076)
 
 private final class BarPanel: NSPanel {
     var shortcut: ((String) -> Void)?
@@ -181,29 +182,6 @@ private final class Surface: NSView {
     override var isFlipped: Bool { true }
     var compact = true
     var expanded = false
-    var onHover: (() -> Void)?
-    private(set) var hovered = false
-    private var tracking: NSTrackingArea?
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        tracking = area
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        hovered = true
-        onHover?()
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        hovered = false
-        onHover?()
-    }
-
     override func draw(_ dirtyRect: NSRect) {
         let r: CGFloat = compact ? 21 : 22
         let focused = window?.isKeyWindow == true && window?.firstResponder is Composer
@@ -217,7 +195,11 @@ private final class Surface: NSView {
         (focused ? sky : NSColor.white.withAlphaComponent(0.17)).setStroke()
         path.lineWidth = border
         path.stroke()
-        guard !compact else { return }
+        guard !compact else {
+            NSColor.white.withAlphaComponent(0.13).setFill()
+            NSRect(x: 100, y: 15, width: 1, height: 16).fill()
+            return
+        }
         NSColor.white.withAlphaComponent(0.09).setFill()
         NSRect(x: 16, y: 60, width: bounds.width - 32, height: 1).fill()
         if expanded { NSRect(x: 16, y: 98, width: bounds.width - 32, height: 1).fill() }
@@ -234,7 +216,7 @@ private final class Surface: NSView {
     }
 }
 
-private final class Chip: NSButton {
+final class Chip: NSButton {
     private var hover: NSTrackingArea?
     private var resting = NSColor.clear
     private var over = false
@@ -505,6 +487,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let tray = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private lazy var screen = Chip("화면 작업 시작 · 창 선택  ⌥↩", self, #selector(startScreen))
     private lazy var details = Chip("상세 창", self, #selector(openDetails))
+    private lazy var lips = Chip("입모양 입력", self, #selector(toggleLips))
+    private var lipPage: LipPane?
+    private var lipSession: String?
+    private var pendingCandidate: String?
     private lazy var voice = Chip("음성 입력", self, #selector(mic))
     private lazy var submit = Chip("보내기  ↩", self, #selector(send))
     private lazy var stop = Chip("중지  Esc", self, #selector(haltOrResume))
@@ -516,7 +502,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var state = State.idle
     private var quitting = false
     private var deferred: [String] = []
-    private var toolsOpen = true
+    private var toolsOpen = false
     private var submitted: String?
     private var lastPrompt: String?
     private var review: Review?
@@ -537,8 +523,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.delegate = self
         panel.contentView = surface
-        surface.compact = false
-        surface.onHover = { [weak self] in self?.hoverTools() }
+        surface.compact = true
         panel.shortcut = { [weak self] key in
             guard let self else { return }
             switch key {
@@ -548,7 +533,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             case "mic": self.mic()
             case "hide": self.hide()
             case "quit": self.shutdown(notify: true)
-            default: self.halt()
+            default: self.escape()
             }
         }
         configure(typing, text: input, editing: true)
@@ -557,7 +542,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         answer.setAccessibilityLabel("응답 내용")
         input.submit = { [weak self] in self?.send() }
         input.screen = { [weak self] in self?.startScreen() }
-        input.stop = { [weak self] in self?.halt() }
+        input.stop = { [weak self] in self?.escape() }
         input.commit = { [weak self] in
             self?.updateButtons()
             DispatchQueue.main.async {
@@ -575,7 +560,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             label.maximumNumberOfLines = 1
             label.isSelectable = false
         }
-        for view in [typing, reading, status, summary, answerTitle, model, automatic, screen, watch, details, voice,
+        for view in [typing, reading, status, summary, answerTitle, model, automatic, screen, watch, details, voice, lips,
                      submit, stop, fold, dismiss, reopen, expand, copy] as [NSView] {
             surface.addSubview(view)
         }
@@ -606,7 +591,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func keyHint(_ key: String) -> String { panel.localShortcuts ? "  " + key : "" }
 
     private var canPrepare: Bool {
-        picker == nil && state.automaticOn && state.canPick && !state.preparation.isEmpty && state.preparing != true &&
+        lipSession == nil && picker == nil && state.automaticOn && state.canPick && !state.preparation.isEmpty && state.preparing != true &&
             !modePending && review == nil
     }
 
@@ -623,6 +608,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         add("Skydive Agent  ·  \(state.modelName)  ·  \(mode)")
         if let hint = state.hotkeyHint, !hint.isEmpty { add(hint) }
         add("입력창 열기", #selector(reopenPanel))
+        add("상단 가운데로 이동", #selector(recenter))
+        add(lipSession == nil ? "입모양 입력 열기" : "입모양 입력 닫기", #selector(toggleLips),
+            enabled: lipSession != nil || canOpenLips)
         add("에이전트 · 모델 · 계정 선택", #selector(showPicker), enabled: state.canPick && review == nil)
         add("이전 지시 불러오기", #selector(restorePrompt), enabled: canRestore)
         if panel.isVisible { add("입력창 숨기기", #selector(hide)) }
@@ -706,7 +694,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private var canRestore: Bool {
-        lastPrompt != nil && input.string.isEmpty && !input.hasMarkedText() && deferred.isEmpty &&
+        lipSession == nil && lastPrompt != nil && input.string.isEmpty && !input.hasMarkedText() && deferred.isEmpty &&
             state.canPick && review == nil
     }
 
@@ -766,34 +754,15 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         !state.armed || state.running || state.live || state.listening || state.busy
     }
 
-    private var longDraft: Bool {
-        input.string.contains(where: { $0.isNewline }) || (input.string as NSString).size(withAttributes: [
-            .font: input.font ?? NSFont.systemFont(ofSize: 15)
-        ]).width > 165
-    }
-
     private func fitDraft() {
-        guard !input.hasMarkedText() else { return }
-        let typed = !input.string.isEmpty
-        if surface.compact && (longDraft || typed) {
-            surface.compact = false
-            refresh()
-        } else if !surface.compact && !toolsOpen && !typed && state.answer.isEmpty {
-            surface.compact = true
-            surface.expanded = false
-            refresh()
-        } else {
-            hoverTools()
+        guard !input.hasMarkedText(), surface.compact else { return }
+        // Do not move other controls or unfold the panel as the user types.
+        let shouldHide = input.string.isEmpty || lipSession != nil
+        if submit.isHidden != shouldHide {
+            layout()
+            return
         }
-    }
-
-    private func hoverTools() {
-        guard surface.compact else { return }
-        let visible = surface.hovered
-        screen.isHidden = !visible
-        dismiss.isHidden = !visible
-        submit.isHidden = input.string.isEmpty
-        reopen.isHidden = !visible && state.answer.isEmpty
+        input.scrollRangeToVisible(input.selectedRange())
     }
 
     private func layout(center: Bool = false) {
@@ -802,33 +771,37 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                 ?? NSScreen.main) : (panel.screen ?? NSScreen.main)
         guard let visible = display?.visibleFrame else { return }
         let small = surface.compact
-        let open = !small && surface.expanded && picker == nil
+        let open = !small && surface.expanded && picker == nil && lipSession == nil
         let approval = state.pending > 0
-        let compactWidth: CGFloat = approval ? 520 : working ? 486 : 450
-        let width = min(small ? compactWidth : 848, visible.width - 20)
+        let compactWidth: CGFloat = approval && lipSession == nil ? 544 : 500
+        let width = min(small ? compactWidth : 588, visible.width - 20)
         picker?.arrange(width)
+        if let pane = lipPage, pane.frame.width != width {
+            pane.render(pane.snapshot, width: width)
+        }
         let narrow = width < 600
         let bounds = (state.answer as NSString).boundingRect(
             with: NSSize(width:max(48, width-62),height:1000),
             options:[.usesLineFragmentOrigin,.usesFontLeading],
             attributes:[.font:answer.font ?? NSFont.systemFont(ofSize:14)])
         let answerHeight = min(340, max(192, ceil(bounds.height)+170), visible.height-28)
-        let height = small ? CGFloat(42) : open ? answerHeight : 99 + (picker?.frame.height ?? 0)
+        let height = small ? 46 + (lipPage?.frame.height ?? 0) : open ? answerHeight : 99 + (picker?.frame.height ?? 0)
         let centerX = center ? visible.midX : panel.frame.midX
         let topY = center ? visible.maxY - 10 : panel.frame.maxY
         let origin = NSPoint(x: max(visible.minX, min(centerX - width / 2, visible.maxX - width)),
                              y: max(visible.minY, min(topY - height, visible.maxY - height)))
         let frame = NSRect(origin: origin, size: NSSize(width: width, height: height)).integral
         if !panel.frame.equalTo(frame) { panel.setFrame(frame, display: true) }
-        for view in [status, summary, model, fold] as [NSView] { view.isHidden = small }
+        for view in [status, summary, fold] as [NSView] { view.isHidden = small }
         for view in [reading, answerTitle, copy] as [NSView] { view.isHidden = !open }
         watch.isHidden = small || !state.automaticOn || working || width < 540
         screen.isHidden = false
         submit.isHidden = false
         dismiss.isHidden = false
-        reopen.isHidden = !small
-        expand.isHidden = small || state.answer.isEmpty || picker != nil
-        details.isHidden = small && !approval
+        reopen.isHidden = !small || lipSession != nil
+        lips.isHidden = false
+        expand.isHidden = small || state.answer.isEmpty || picker != nil || lipSession != nil
+        details.isHidden = small && (!approval || lipSession != nil)
         stop.isHidden = !working
         let stopColor = state.armed ? coral : mint
         let stopTitle = state.armed ? "중지" : state.canResume ? "다시 시작" : "대기 중"
@@ -840,20 +813,49 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         screen.style("macwindow", small || narrow ? "" : "창 선택", tint: small ? quiet : frost,
                      fill: small ? .clear : shade, size: small ? 14 : 12)
         if small {
-            // Keep the mic, text and click targets still when hover tools appear.
-            automatic.frame = NSRect(x: 9, y: 7, width: 86, height: 28)
-            voice.frame = NSRect(x: width - 39, y: 5, width: 32, height: 32)
-            submit.frame = NSRect(x: width - 72, y: 6, width: 30, height: 30)
-            screen.frame = NSRect(x: width - 100, y: 7, width: 26, height: 28)
-            reopen.frame = NSRect(x: width - 126, y: 7, width: 26, height: 28)
-            dismiss.frame = NSRect(x: width - 152, y: 7, width: 26, height: 28)
-            stop.frame = NSRect(x: width - 184, y: 7, width: 28, height: 28)
-            let right = width - (working ? 187 : 155)
-            details.frame = NSRect(x: right - 69, y: 7, width: 68, height: 28)
-            place(typing, x: 105, y: 11, width: max(24, right - (approval ? 177 : 108)), height: 22)
-            hoverTools()
+            // The close target stays visible and stationary even while dictating.
+            let activeCamera = lipPage?.snapshot.capturing == true
+            let title = state.model == "local" ? "에이전트" : state.selected?.agentTitle ?? "모델"
+            model.style("chevron.down", title, tint: mint, fill: .clear, size: 9)
+            model.frame = NSRect(x: 9, y: 8, width: 86, height: 30)
+            dismiss.frame = NSRect(x: width - 36, y: 8, width: 28, height: 30)
+            reopen.frame = NSRect(x: width - 64, y: 8, width: 28, height: 30)
+            automatic.frame = NSRect(x: width - 120, y: 8, width: 54, height: 30)
+            automatic.isHidden = lipSession != nil
+            voice.isHidden = lipSession != nil
+            voice.frame = NSRect(x: width - 154, y: 7, width: 32, height: 32)
+            lips.style(activeCamera ? "video.fill" : "video", tint: lipSession != nil ? ink : frost,
+                       fill: lipSession != nil ? mint : .clear, size: 14, round: 14)
+            lips.frame = NSRect(x: width - (lipSession != nil ? 72 : 188), y: 7, width: 32, height: 32)
+            var edge = lips.frame.minX - 3
+            submit.isHidden = input.string.isEmpty || lipSession != nil
+            if !submit.isHidden {
+                edge -= 32
+                submit.frame = NSRect(x: edge, y: 8, width: 30, height: 30)
+            }
+            if !stop.isHidden {
+                edge -= 31
+                stop.frame = NSRect(x: edge, y: 9, width: 28, height: 28)
+            }
+            if !details.isHidden {
+                edge -= 68
+                details.frame = NSRect(x: edge, y: 9, width: 66, height: 28)
+            }
+            screen.isHidden = true
+            place(typing, x: 111, y: 12, width: max(36, edge - 115), height: 22)
+            fitDraft()
         } else {
-            place(typing, x: 18, y: 11, width: width - 123, height: 46)
+            automatic.isHidden = false
+            voice.isHidden = false
+            let cameraWidth: CGFloat = narrow ? 37 : 90
+            let cameraX = width - 101 - cameraWidth
+            place(typing, x: 18, y: 11, width: cameraX - 28, height: 46)
+            lips.frame = NSRect(x: cameraX, y: 15, width: cameraWidth, height: 37)
+            let activeCamera = lipPage?.snapshot.capturing == true
+            lips.style(activeCamera ? "video.fill" : "video", narrow ? "" : "입모양",
+                       tint: activeCamera ? ink : mint,
+                       fill: activeCamera ? mint : mint.withAlphaComponent(lipSession != nil ? 0.22 : 0.09),
+                       size: 14, round: 16)
             voice.frame = NSRect(x: width - 93, y: 15, width: 37, height: 37)
             submit.frame = NSRect(x: width - 49, y: 15, width: 37, height: 37)
             let full = width >= 750
@@ -893,11 +895,15 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func updateButtons() {
         let active = state.running || state.live
-        let changing = modePending || review != nil || picker != nil
+        let changing = modePending || review != nil || picker != nil || lipSession != nil
+        lips.isEnabled = lipSession != nil || canOpenLips
+        lips.toolTip = lipSession != nil ? "무음 입력 닫기" : state.listening ?
+            "마이크를 끈 뒤 입모양 입력을 열 수 있습니다" : "카메라로 입모양을 읽고 초안 만들기 · 마이크 사용 안 함"
+        lips.setAccessibilityLabel("입모양 입력")
         let enabled = state.automaticOn
         let pickFirst = state.model == "local"
         automatic.isEnabled = !changing && (enabled || state.canEnable || (pickFirst && state.canPick))
-        automatic.style(enabled ? "bolt.fill" : "bolt", enabled ? "자동 켜짐" : "자동 켜기", tint: enabled ? ink : frost,
+        automatic.style(enabled ? "bolt.fill" : "bolt", surface.compact ? "자동" : enabled ? "자동 켜짐" : "자동 켜기", tint: enabled ? ink : frost,
                         fill: enabled ? amber : shade, size: 11, round: surface.compact ? 14 : 10)
         automatic.toolTip = (enabled ? "자동 모드 켜짐 · 수동으로 전환" :
             !state.armed ? "다시 시작을 누른 뒤 자동 모드를 켜세요" :
@@ -917,7 +923,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         submit.toolTip = active ? "추가 지시 보내기  ↩" : enabled ? "자동으로 요청 보내기  ↩" : "보내기  ↩"
         screen.isEnabled = canSubmit && !active
         screen.alphaValue = screen.isEnabled ? 1 : 0.55
-        model.isEnabled = !modePending && review == nil && state.canPick
+        model.isEnabled = !modePending && review == nil && lipSession == nil && state.canPick
         model.toolTip = "에이전트 · 모델 · 계정 선택  " + state.modelName
         model.setAccessibilityLabel("에이전트 · 모델 · 계정 선택")
         model.setAccessibilityValue(state.modelName)
@@ -946,19 +952,23 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             answer.scrollToBeginningOfDocument(nil)
         }
         let active = state.running || state.live
-        let description = picker != nil ? "조합을 고르고 선택 적용을 누르세요" :
+        let description = lipSession != nil ? (state.live ? "무음 입력 · 작업은 전송 또는 계속으로 재개" : "무음 입력 · 후보를 고른 뒤 전송하세요") : picker != nil ? "조합을 고르고 선택 적용을 누르세요" :
             state.listening ? state.voice + " · " + state.status : state.status
-        if !state.armed {
-            input.hint = state.canResume ? "다시 시작을 누르면 새 지시를 보낼 수 있어요" : state.status
+        if lipSession != nil {
+            input.hint = "후보를 고르면 여기에 입력됩니다"
+        } else if !state.armed {
+            input.hint = state.canResume ? "▶ 눌러 다시 시작" : state.status
         } else if active && surface.compact {
             let phase = state.status.hasPrefix("발화 감지") ? "발화 감지 · 동작 보류" : state.status
-            input.hint = state.modelName + " · " + phase
+            input.hint = phase
         } else if state.live {
             input.hint = state.listening ? "말하거나 추가 지시를 입력하세요" : "추가 지시를 입력하세요"
         } else if active || state.busy {
             input.hint = state.status
         } else if state.listening {
             input.hint = state.status
+        } else if surface.compact && !state.answer.isEmpty {
+            input.hint = "답변 도착 · 말풍선 열기"
         } else {
             input.hint = state.automaticOn ? (surface.compact ? "지시 입력 또는 마이크" :
                 "할 일을 적고 Enter를 누르거나 마이크를 켜고 말하세요") :
@@ -970,7 +980,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         status.stringValue = description.isEmpty ? "입력 대기" : description
         status.textColor = state.listening ? coral : state.armed ? mint : quiet
         status.toolTip = status.stringValue
-        tray.button?.image = NSImage(systemSymbolName: state.listening ? "waveform.circle.fill" : "paperplane.fill",
+        tray.button?.image = NSImage(systemSymbolName: lipPage?.snapshot.capturing == true ? "video.fill" : state.listening ? "waveform.circle.fill" : "paperplane.fill",
                                     accessibilityDescription: "Skydive Agent")
         tray.button?.toolTip = "Skydive Agent  ·  " + description
         summary.stringValue = state.answer.split(whereSeparator: { $0.isNewline }).first.map(String.init) ?? ""
@@ -987,6 +997,90 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         layout()
     }
 
+    private var canOpenLips: Bool {
+        !quitting && !modePending && review == nil && picker == nil && !state.busy &&
+            (!state.running || state.live) && !state.listening && !input.hasMarkedText()
+    }
+
+    @objc private func toggleLips() {
+        if lipSession != nil { closeLips(); return }
+        guard canOpenLips else { return }
+        if !panel.isVisible { show() }
+        let session = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        lipSession = session
+        surface.compact = true
+        surface.expanded = false
+        toolsOpen = false
+        refresh()
+        emit("lip_open", session: session)
+    }
+
+    private func closeLips(notify: Bool = true) {
+        guard let session = lipSession else { return }
+        lipSession = nil
+        pendingCandidate = nil
+        lipPage?.removeFromSuperview()
+        lipPage = nil
+        if notify { emit("lip_close", session: session) }
+        refresh()
+        if panel.isKeyWindow { panel.makeFirstResponder(input) }
+    }
+
+    private func lipState(_ update: LipState) {
+        guard update.session == lipSession, panel.isVisible else { return }
+        let page = lipPage ?? LipPane()
+        if lipPage == nil {
+            lipPage = page
+            page.onResize = { [weak self] in self?.layout() }
+            page.send = { [weak self, weak page] op, text in
+                guard let self, let page, page === self.lipPage, let session = self.lipSession else { return }
+                if op == "lip_close" { self.closeLips(); return }
+                if op == "lip_pick" {
+                    guard let text, self.pendingCandidate == nil, !self.input.hasMarkedText(),
+                          page.snapshot.candidates.contains(where: { $0.text == text }) else { return }
+                    guard self.lipInsertion(text) != nil else {
+                        self.status.stringValue = "1,000자를 넘습니다. 초안을 줄여 주세요."
+                        return
+                    }
+                    self.pendingCandidate = text
+                }
+                self.emit(op, text: text, session: session)
+            }
+            surface.addSubview(page)
+        }
+        let before = page.frame.height
+        let phase = page.snapshot.phase
+        page.render(update, width: surface.frame.width)
+        if phase != update.phase || before != page.frame.height { refresh() }
+    }
+
+    private func acceptLipDraft(_ command: Command) {
+        guard let text = command.text, let session = command.session, lipSession == session,
+              text == pendingCandidate, panel.isVisible, !input.hasMarkedText() else { return }
+        pendingCandidate = nil
+        guard let word = lipInsertion(text) else { return }
+        let range = input.selectedRange()
+        panel.makeFirstResponder(input)
+        input.insertText(word, replacementRange: range)
+        input.scrollRangeToVisible(input.selectedRange())
+    }
+
+    private func lipInsertion(_ text: String) -> String? {
+        let range = input.selectedRange()
+        let original = input.string as NSString
+        guard range.location != NSNotFound, NSMaxRange(range) <= original.length else { return nil }
+        var word = text
+        if range.length == 0 && range.location > 0 {
+            let left = original.substring(to: range.location)
+            if left.last?.isWhitespace == false { word = " " + word }
+        }
+        if range.length == 0 && range.location < original.length {
+            let right = original.substring(from: range.location)
+            if right.first?.isWhitespace == false && right.first?.isPunctuation == false { word += " " }
+        }
+        return original.replacingCharacters(in: range, with: word).unicodeScalars.count <= 1000 ? word : nil
+    }
+
     @objc private func startWatching() {
         guard state.automaticOn, panel.isVisible, watch.isEnabled, !input.hasMarkedText() else { return }
         submitted = input.string
@@ -995,9 +1089,6 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func prepareModel() {
         guard panel.isVisible, canPrepare, !input.hasMarkedText() else { return }
-        toolsOpen = true
-        surface.compact = false
-        refresh()
         emit("warm")
     }
 
@@ -1011,7 +1102,6 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return
         }
         if state.model == "local" {
-            if surface.compact { openTools() }
             chooseModel()
             return
         }
@@ -1061,8 +1151,6 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         cancelReview()
         guard confirmed, context.valid(for: state), !quitting, panel.isVisible else { return }
         modePending = true
-        toolsOpen = true
-        surface.compact = false
         refresh()
         panel.makeFirstResponder(input)
         emit("auto", model: context.model)
@@ -1096,7 +1184,6 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if picker != nil { endSelection(); return }
         guard model.isEnabled, state.canPick, !input.hasMarkedText(),
               let current = state.selected else { return }
-        toolsOpen = true
         surface.compact = false
         let form = ProfilePage(state: state, current: current, recent: recentChoices)
         picker = form
@@ -1109,6 +1196,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func endSelection(_ id: String? = nil) {
         guard let form = picker else { return }
         picker = nil
+        surface.compact = !toolsOpen
         form.removeFromSuperview()
         if let id, form.origin == state.model, id != state.model, id == form.selection.id,
            state.canPick, !modePending, !input.hasMarkedText(), state.choices == form.options {
@@ -1129,20 +1217,30 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func mic() { if voice.isEnabled { emit("mic") } }
+    private func escape() {
+        if lipSession != nil { hide() }
+        else if picker != nil || review != nil || working { halt() }
+        else { hide() }
+    }
+
     @objc private func halt() {
-        if picker != nil { endSelection() }
+        if lipSession != nil { closeLips() }
+        else if picker != nil { endSelection() }
         else if review != nil { cancelReview() }
         else if state.armed { emit("stop") }
     }
     @objc private func haltOrResume() {
-        if state.armed { halt() } else { resume() }
+        if state.armed {
+            if lipSession != nil { closeLips(); emit("stop") } else { halt() }
+        } else { resume() }
     }
     @objc private func resume() {
         guard state.canResume, review == nil else { return }
+        closeLips()
         show()
         emit("resume")
     }
-    @objc private func openDetails() { endSelection(); emit("details") }
+    @objc private func openDetails() { closeLips(); endSelection(); emit("details") }
     @objc private func quit() { shutdown(notify: true) }
     @objc private func copyAnswer() {
         guard !state.answer.isEmpty else { return }
@@ -1158,6 +1256,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func show() {
+        reveal(recenter: false)
+    }
+
+    @objc private func recenter() {
         reveal(recenter: true)
     }
 
@@ -1168,10 +1270,12 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func reveal(recenter: Bool) {
+        closeLips()
         endSelection()
         cancelReview()
-        toolsOpen = true
-        surface.compact = false
+        toolsOpen = false
+        surface.compact = true
+        surface.expanded = false
         refresh()
         if recenter { layout(center: true) }
         panel.makeKeyAndOrderFront(nil)
@@ -1180,11 +1284,16 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func openTools() {
+        toolsOpen = true
+        surface.compact = false
         surface.expanded = !state.answer.isEmpty
-        reveal(recenter: false)
+        refresh()
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(input)
     }
 
     @objc private func collapse() {
+        closeLips()
         endSelection()
         toolsOpen = false
         surface.compact = true
@@ -1192,10 +1301,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.makeFirstResponder(nil)
         panel.resignKey()
         refresh()
-        emit("hide")
     }
 
     @objc private func hide() {
+        closeLips()
         endSelection()
         cancelReview()
         guard panel.isVisible else { return }
@@ -1213,16 +1322,21 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func receive(_ command: Command, data: Data) {
         switch command.op {
+        case "lip_state":
+            if let update = try? JSONDecoder().decode(LipState.self, from: data) { lipState(update) }
+        case "lip_closed":
+            if command.session == lipSession { closeLips(notify: false) }
+        case "lip_draft": acceptLipDraft(command)
         case "state":
             guard let snapshot = try? JSONDecoder().decode(State.self, from: data) else { return }
+            if snapshot.model != state.model || snapshot.listening || (snapshot.running && !snapshot.live) ||
+                (state.armed && !snapshot.armed) { closeLips() }
             if snapshot.model != state.model {
                 submitted = nil
                 lastPrompt = nil
             }
-            if (!snapshot.answer.isEmpty && snapshot.answer != state.answer) || !snapshot.armed {
-                surface.compact = false
-                surface.expanded = !snapshot.answer.isEmpty
-                toolsOpen = true
+            if toolsOpen && !snapshot.answer.isEmpty && snapshot.answer != state.answer {
+                surface.expanded = true
             }
             state = snapshot
             if let selected = state.selected { recentChoices[selected.agentTitle] = selected.id }
@@ -1235,7 +1349,7 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case "show": show()
         case "hide": hide()
         case "toggle":
-            if panel.isVisible, panel.isKeyWindow, !surface.compact,
+            if panel.isVisible, panel.isKeyWindow,
                panel.screen?.visibleFrame.contains(panel.frame) == true { hide() }
             else { show() }
         case "draft":
@@ -1269,12 +1383,13 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func emit(_ op: String, text: String? = nil, model: String? = nil, preset: String? = nil,
-                      language: String? = nil) {
+                      language: String? = nil, session: String? = nil) {
         var payload = ["op": op]
         payload["text"] = text
         payload["model"] = model
         payload["preset"] = preset
         payload["language"] = language
+        payload["session"] = session
         guard var data = try? JSONEncoder().encode(payload) else { return }
         data.append(10)
         do { try FileHandle.standardOutput.write(contentsOf: data) }
@@ -1307,27 +1422,31 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
+        closeLips()
         cancelReview()
         if panel.isVisible { layout(center: true) }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
-        hoverTools()
         surface.needsDisplay = true
         fitDraft()
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        hoverTools()
         surface.needsDisplay = true
     }
 }
 
-guard CommandLine.arguments.count == 1, anonymousPipe(STDIN_FILENO), anonymousPipe(STDOUT_FILENO)
-else { exit(2) }
-signal(SIGPIPE, SIG_IGN)
-let application = NSApplication.shared
-application.setActivationPolicy(.accessory)
-private let bar = Bar()
-application.delegate = bar
-application.run()
+@main
+private enum AppMain {
+    @MainActor static func main() {
+        guard CommandLine.arguments.count == 1, anonymousPipe(STDIN_FILENO), anonymousPipe(STDOUT_FILENO)
+        else { exit(2) }
+        signal(SIGPIPE, SIG_IGN)
+        let application = NSApplication.shared
+        application.setActivationPolicy(.accessory)
+        let bar = Bar()
+        application.delegate = bar
+        withExtendedLifetime(bar) { application.run() }
+    }
+}
