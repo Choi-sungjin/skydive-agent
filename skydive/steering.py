@@ -7,6 +7,30 @@ from .commands import valid_prose
 from .hangul import compose
 
 
+# Only a complete, unambiguous utterance changes the local session.
+# Mixed instructions, negatives and quoted text go to the selected model.
+_CONTROL = {
+    "cancelled": ("정지", "중지", "멈춰", "그만", "작업중지", "작업취소", "작업을취소", "그만해",
+                  "작업중단", "실행중지", "전부멈춰", "stop", "cancel", "stopnow", "cancelthetask"),
+    "paused": ("잠깐", "잠시만", "잠깐만", "기다려", "잠깐기다려", "잠깐만기다려", "잠시만기다려",
+               "일시정지", "잠시멈춰", "잠깐멈춰", "작업일시정지", "pause", "wait", "holdon"),
+    "resumed": ("계속", "계속해", "재개", "다시시작", "다시진행", "계속진행", "이어서해",
+                "하던일계속해", "하던일이어서해", "resume", "continue", "keepgoing", "goon"),
+}
+
+
+def voice_control(text):
+    key = re.sub(r"[\s.!?,。]+", "", text.casefold())
+    for result, choices in _CONTROL.items():
+        for word in choices:
+            if word.isascii():
+                if key in (word, "please"+word, word+"please"):
+                    return result
+            elif key in (word, word+"줘", word+"주세요", word+"해", word+"해줘", word+"해주세요"):
+                return result
+    return None
+
+
 class Turn:
     """Soft cancellation is permanent for this decision, independent of emergency stop."""
     def __init__(self, stop, number, messages, generation=0, voice=False):
@@ -91,6 +115,15 @@ class Steering:
             self.pending = 0 if reset else max(0, self.pending-1)
             self.changed.notify_all()
 
+    def microphone_lost(self):
+        """Never continue an interrupted instruction we may have misheard."""
+        with self.changed:
+            if not self.closed and self.pending:
+                self.paused = True
+                self._interrupt()
+            self.pending = 0
+            self.changed.notify_all()
+
     def submit(self, text, *, voice=False):
         with self.changed:
             if voice:
@@ -100,17 +133,17 @@ class Steering:
             if not valid_prose(text, 1000):
                 return "invalid"
             text = compose(text.strip())
-            key = re.sub(r"[\s.!?,。]+", "", text.casefold())
+            command = voice_control(text)
             self._interrupt()
-            if key in {"정지", "중지", "멈춰", "그만", "작업중지", "작업취소", "그만해", "그만해줘", "stop", "cancel"}:
+            if command == "cancelled":
                 self.cancelled = True
                 self.stop.set()
                 return "cancelled"
-            if key in {"잠깐", "잠시만", "잠깐만", "기다려", "일시정지", "잠시멈춰", "pause", "wait"}:
+            if command == "paused":
                 self.paused = True
                 return "paused"
             self.paused = False
-            if key in {"계속", "계속해", "계속해줘", "재개", "다시시작", "resume", "continue"}:
+            if command == "resumed":
                 return "resumed"
             if len(self.messages) >= 16 or sum(map(len,self.messages)) + len(text) > 4000:
                 self.paused = True

@@ -167,12 +167,13 @@ class LiveDesk:
                 elif kind in ("ready","no_speech"):
                     c.silence()
                 elif kind in ("error","closed"):
-                    c.silence(reset=True)
+                    c.microphone_lost()
             GLib.idle_add(self.display,listener,kind,text,status)
 
         reuse = listener is not None
         if not reuse:
-            listener = listening.Listener(event)
+            language = getattr(getattr(self.owner, "bar", None), "language", "ko")
+            listener = listening.Listener(event, language="en") if language == "en" else listening.Listener(event)
         self.listener = listener
         c.local_microphone(True)
         self.owner.mic.set_label("듣기 끄기")
@@ -196,7 +197,11 @@ class LiveDesk:
         if self.listener is not listener:
             return False
         if kind=="error":
-            self.feedback.set_text(ERRORS.get(text,"음성 입력이 끝났습니다. 장치를 확인하세요."))
+            message=ERRORS.get(text,"음성 입력이 끝났습니다. 장치를 확인하세요.")
+            if self.controller and self.controller.paused:
+                message+=" 일시정지했습니다. 새 지시를 입력하세요."
+                self.hold.set_label("계속")
+            self.feedback.set_text(message)
         elif kind=="closed":
             self.stop_audio()
         elif kind=="speech_start":

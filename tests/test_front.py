@@ -49,6 +49,7 @@ class FrontTests(TestCase):
 
     def test_independent_shortcuts_and_strict_local_reopen(self):
         app = self.app
+        app.hotkeys = "default"  # Independent of the owner’s saved preference.
         proc = app.shortcut = object()
         try:
             app.entry.set_text("명령 초안")

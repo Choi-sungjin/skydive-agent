@@ -28,21 +28,33 @@ private struct State: Decodable, Sendable {
     let voice: String
     let automatic: Bool?
     let automaticAvailable: Bool?
+    let prepareHint: String?
+    let preparing: Bool?
+    let hotkeys: String?
+    let hotkeyHint: String?
+    let speechLanguage: String?
+    let permissionHint: String?
 
     static let idle = State(choices: [], model: "", status: "연결 중", answer: "", running: false,
                             live: false, busy: true, listening: false, armed: false, pending: 0, voice: "",
-                            automatic: nil, automaticAvailable: nil)
+                            automatic: nil, automaticAvailable: nil, prepareHint: nil, preparing: nil,
+                            hotkeys: nil, hotkeyHint: nil, speechLanguage: nil, permissionHint: nil)
     var modelName: String { choices.first { $0.id == model }?.name ?? "모델" }
     var automaticOn: Bool { automatic == true && model != "local" && armed }
     var canEnable: Bool {
         automaticAvailable == true && armed && !automaticOn && !busy && !running && !live &&
             !listening && model != "local" && choices.contains { $0.id == model }
     }
+    var canResume: Bool { !armed && !busy && !running && !live && !listening && !choices.isEmpty }
+    var canPick: Bool { armed && !busy && !running && !live && !listening && !choices.isEmpty }
+    var preparation: String { prepareHint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+    var languageName: String { speechLanguage == "en" ? "English" : "한국어" }
 }
 
 private struct Command: Decodable, Sendable {
     let op: String
     let text: String?
+    let original: String?
 }
 
 private let mint = NSColor(srgbRed: 0.43, green: 0.94, blue: 0.79, alpha: 1)
@@ -56,59 +68,52 @@ private let shade = NSColor.white.withAlphaComponent(0.076)
 private final class BarPanel: NSPanel {
     var shortcut: ((String) -> Void)?
     var reviewing = false
+    var localShortcuts = UserDefaults.standard.bool(forKey: "SkydiveComposerShortcuts")
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard isVisible, isKeyWindow, (firstResponder as? NSTextView)?.hasMarkedText() != true
+            else { return super.performKeyEquivalent(with: event) }
         let flags = event.modifierFlags.intersection([.command, .shift, .control, .option])
         if event.keyCode == 53 && flags.isEmpty {
-            if (firstResponder as? NSTextView)?.hasMarkedText() == true {
-                return super.performKeyEquivalent(with: event)
-            }
-            shortcut?("stop")
+            if !event.isARepeat { shortcut?("stop") }
             return true
         }
         // Non-Latin input sources may report a composed letter for a keyboard shortcut.
         let physical: [UInt16:String] = [0:"a", 37:"l", 35:"p", 6:"z", 7:"x", 8:"c", 9:"v", 12:"q", 13:"w", 2:"d"]
         let key = physical[event.keyCode] ?? event.charactersIgnoringModifiers?.lowercased()
-        if flags == [.command, .shift], key == "a" {
-            if !event.isARepeat { shortcut?("automatic") }
+        if flags == .command && (key == "w" || key == "q") {
+            if !event.isARepeat { shortcut?(key == "w" ? "hide" : "quit") }
             return true
         }
-        // Return and keyboard repeat can never approve a session.
-        if reviewing {
-            if flags == .command && key == "w" { shortcut?("hide") }
-            if flags == .command && key == "q" { shortcut?("quit") }
-            return true
-        }
-        if flags == [.command, .shift], key == "l" {
-            if !event.isARepeat { shortcut?("watch") }
-            return true
-        }
-        if flags == [.command, .shift], key == "p" {
-            if !event.isARepeat { shortcut?("warm") }
-            return true
+        // Return and keyboard repeat can never approve a session. Optional
+        // commands work only in the prompt, never in the answer or another app.
+        if reviewing { return true }
+        if localShortcuts && firstResponder is Composer {
+            if flags == [.command, .shift], let key, let op = ["a":"automatic", "l":"watch", "p":"warm"][key] {
+                if !event.isARepeat { shortcut?(op) }
+                return true
+            }
+            if flags == .command && key == "d" {
+                if !event.isARepeat { shortcut?("mic") }
+                return true
+            }
         }
         if flags == .command {
+            guard let editor = firstResponder as? NSTextView else {
+                return super.performKeyEquivalent(with: event)
+            }
             switch key {
-            case "d": shortcut?("mic")
-            case "w": shortcut?("hide")
-            case "q": shortcut?("quit")
-            default:
-                guard let editor = firstResponder as? NSTextView else {
-                    return super.performKeyEquivalent(with: event)
+            case "a": editor.selectAll(nil)
+            case "c": editor.copy(nil)
+            case "x" where editor.isEditable: editor.cut(nil)
+            case "v" where editor.isEditable:
+                if let plain = NSPasteboard.general.string(forType: .string) {
+                    editor.insertText(plain, replacementRange: editor.selectedRange())
                 }
-                switch key {
-                case "a": editor.selectAll(nil)
-                case "c": editor.copy(nil)
-                case "x" where editor.isEditable: editor.cut(nil)
-                case "v" where editor.isEditable:
-                    if let plain = NSPasteboard.general.string(forType: .string) {
-                        editor.insertText(plain, replacementRange: editor.selectedRange())
-                    }
-                case "z" where editor.isEditable: editor.undoManager?.undo()
-                default: return super.performKeyEquivalent(with: event)
-                }
+            case "z" where editor.isEditable: editor.undoManager?.undo()
+            default: return super.performKeyEquivalent(with: event)
             }
             return true
         }
@@ -150,16 +155,15 @@ private final class Composer: NSTextView {
         guard !hasMarkedText() else { super.keyDown(with: event); return }
         if event.modifierFlags.contains(.command),
            let panel = window as? BarPanel, panel.performKeyEquivalent(with: event) { return }
+        let flags = event.modifierFlags.intersection([.command, .shift, .control, .option])
         if event.keyCode == 36 || event.keyCode == 76 {
-            if event.modifierFlags.contains(.option) {
-                screen?()
-            } else if event.modifierFlags.contains(.shift) {
-                insertText("\n", replacementRange: selectedRange())
-            } else {
-                submit?()
-            }
-        } else if event.keyCode == 53 {
-            stop?()
+            guard !event.isARepeat else { return }
+            if flags == .option { screen?() }
+            else if flags == .shift { insertText("\n", replacementRange: selectedRange()) }
+            else if flags.isEmpty { submit?() }
+            else { super.keyDown(with: event) }
+        } else if event.keyCode == 53 && flags.isEmpty {
+            if !event.isARepeat { stop?() }
         } else {
             super.keyDown(with: event)
         }
@@ -282,7 +286,7 @@ private final class Chip: NSButton {
 private final class ConsentPage: NSView {
     override var isFlipped: Bool { true }
 
-    init(width: CGFloat, model: String, target: AnyObject, accept: Selector, cancel: Selector) {
+    init(width: CGFloat, state: State, target: AnyObject, accept: Selector, cancel: Selector) {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = NSColor(srgbRed: 0.105, green: 0.122, blue: 0.14, alpha: 1).cgColor
@@ -301,16 +305,16 @@ private final class ConsentPage: NSView {
             addSubview(label)
             y += height + 10
         }
-        paragraph("\(model) 자동 모드를 켤까요?", amber, 17)
-        paragraph("현재 창 또는 요청한 Gazebo Sim·MuJoCo·Foxglove·Chrome 창의 실시간 영상과 지시가 선택한 모델에 전송됩니다. 민감한 창을 닫아 주세요.")
-        paragraph("요청한 여러 창을 함께 보며 공개 웹 탐색과 앱 조작을 실행합니다. 연속 관찰은 반복 호출로 사용량이 늘어납니다. Esc로 중지하세요.")
-        if model == "Muse" {
-            paragraph("자동 모드에서 ⌘⇧P로 Muse를 미리 준비할 수 있습니다. 약 19GB의 메모리가 필요합니다.", quiet, 12)
-        } else if model == "Qwen VL" {
-            paragraph("작업 시작을 앞당기기 위해 로컬 모델을 미리 불러옵니다. 메모리 사용량이 늘어납니다.", quiet, 12)
+        paragraph("\(state.modelName) 자동 모드를 켤까요?", amber, 17)
+        paragraph("할 일을 입력하고 Enter를 누르세요. 마이크를 켜면 말한 내용도 인식되는 대로 전달됩니다. 작업 중에도 지시를 바꿀 수 있습니다.")
+        paragraph("선택한 모델에 현재 창과 요청한 앱의 실시간 영상, 지시를 보냅니다. 앱 조작과 공개 웹 탐색을 실행할 수 있습니다. 민감한 창은 먼저 닫아 주세요.")
+        paragraph("영상이 바뀌거나 연속 관찰을 켜면 모델을 추가로 호출해 사용량이 늘어날 수 있습니다. 음성 신호로 지정한 동작은 인식 즉시 실행될 수 있습니다.", amber)
+        if let hint = state.permissionHint, !hint.isEmpty {
+            paragraph(hint, coral, 13)
+        } else if !state.preparation.isEmpty {
+            paragraph(state.preparation, quiet, 12)
         }
-        paragraph("마이크를 켜면 인식한 문장을 즉시 전달합니다. 지정한 음성 신호는 모델이 준비한 동작을 바로 실행할 수 있습니다.", amber)
-        paragraph("이 세션의 선택한 모델에만 적용됩니다. 모델 변경, 중지 또는 종료 시 해제됩니다.", quiet, 12)
+        paragraph("자동 모드는 모델을 바꾸거나 작업을 중지하거나 앱을 종료하면 해제됩니다. 입력창에서 Esc로 중지할 수 있습니다.", quiet, 12)
         let back = Chip("자동 모드 취소  Esc", target, cancel)
         back.style("xmark", "수동 유지", fill: shade)
         back.frame = NSRect(x: width - 256, y: y, width: 108, height: 34)
@@ -348,7 +352,7 @@ private struct Review {
     }
 }
 
-private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
+private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private let panel = BarPanel(contentRect: NSRect(x: 0, y: 0, width: 356, height: 42),
                                  styleMask: [.borderless, .nonactivatingPanel],
                                  backing: .buffered, defer: false)
@@ -361,19 +365,14 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let summary = NSTextField(labelWithString: "")
     private let answerTitle = NSTextField(labelWithString: "응답")
     private lazy var model = Chip("모델 선택", self, #selector(chooseModel))
-    private lazy var automatic = Chip("자동 모드  ⌘⇧A", self, #selector(toggleAutomatic))
-    private lazy var watch = Chip("연속 관찰 시작  ⌘⇧L  ·  지시한 창의 영상을 반복해서 보냅니다", self, #selector(startWatching))
-    private lazy var watchItem = NSMenuItem(title: "이 지시로 연속 관찰 시작", action: #selector(startWatching),
-                                           keyEquivalent: "l")
-    private lazy var warmItem = NSMenuItem(title: "Muse 미리 준비 · 메모리 약 19GB",
-                                          action: #selector(warmMuse), keyEquivalent: "p")
-    private lazy var autoItem = NSMenuItem(title: "자동 모드 켜기", action: #selector(toggleAutomatic),
-                                          keyEquivalent: "a")
+    private lazy var automatic = Chip("자동 모드", self, #selector(toggleAutomatic))
+    private lazy var watch = Chip("연속 관찰 시작", self, #selector(startWatching))
+    private let tray = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private lazy var screen = Chip("화면 작업 시작 · 창 선택  ⌥↩", self, #selector(startScreen))
     private lazy var details = Chip("상세 창", self, #selector(openDetails))
-    private lazy var voice = Chip("음성 입력  ⌘D", self, #selector(mic))
+    private lazy var voice = Chip("음성 입력", self, #selector(mic))
     private lazy var submit = Chip("보내기  ↩", self, #selector(send))
-    private lazy var stop = Chip("중지  Esc", self, #selector(halt))
+    private lazy var stop = Chip("중지  Esc", self, #selector(haltOrResume))
     private lazy var fold = Chip("작게 접기", self, #selector(collapse))
     private lazy var dismiss = Chip("입력창 숨기기  ⌘W", self, #selector(hide))
     private lazy var reopen = Chip("모델과 작업 도구 펼치기", self, #selector(openTools))
@@ -382,8 +381,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var state = State.idle
     private var quitting = false
     private var deferred: [String] = []
-    private var toolsOpen = false
+    private var toolsOpen = true
     private var submitted: String?
+    private var lastPrompt: String?
     private var review: Review?
     private var monitor: Timer?
     private var modePending = false
@@ -400,12 +400,13 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.delegate = self
         panel.contentView = surface
+        surface.compact = false
         surface.onHover = { [weak self] in self?.hoverTools() }
         panel.shortcut = { [weak self] key in
             guard let self else { return }
             switch key {
             case "automatic": self.toggleAutomatic()
-            case "warm": self.warmMuse()
+            case "warm": self.prepareModel()
             case "watch": self.startWatching()
             case "mic": self.mic()
             case "hide": self.hide()
@@ -416,7 +417,6 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         configure(typing, text: input, editing: true)
         configure(reading, text: answer, editing: false)
         input.setAccessibilityLabel("Skydive 명령 입력")
-        input.toolTip = "Enter 보내기  ·  ⇧↩ 줄바꿈  ·  ⌥↩ 화면 작업  ·  ⌘D 음성 입력  ·  ⌘⇧A 자동 모드  ·  ⌘⇧L 연속 관찰"
         answer.setAccessibilityLabel("응답 내용")
         input.submit = { [weak self] in self?.send() }
         input.screen = { [weak self] in self?.startScreen() }
@@ -445,34 +445,139 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fold.style("minus", tint: quiet)
         dismiss.style("xmark", tint: quiet)
         copy.style("doc.on.doc", "복사", tint: frost, fill: shade)
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        autoItem.keyEquivalentModifierMask = [.command, .shift]
-        autoItem.target = self
-        menu.addItem(autoItem)
-        watchItem.keyEquivalentModifierMask = [.command, .shift]
-        watchItem.target = self
-        menu.addItem(watchItem)
-        warmItem.keyEquivalentModifierMask = [.command, .shift]
-        warmItem.target = self
-        menu.addItem(warmItem)
-        menu.addItem(.separator())
-        for (title, action) in [("모델과 작업 도구 펼치기", #selector(openTools)),
-                                ("상세 창 열기", #selector(openDetails)),
-                                ("입력창 숨기기", #selector(hide)), ("Skydive 종료", #selector(quit))] {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.target = self
-            menu.addItem(item)
-        }
+        tray.menu = actionMenu()
+        tray.button?.setAccessibilityLabel("Skydive Agent")
+        let menu = actionMenu()
         surface.menu = menu
         dismiss.menu = menu
         refresh()
         layout(center: true)
         if ProcessInfo.processInfo.environment["SKYDIVE_START_HIDDEN"] != "1" {
-            panel.orderFrontRegardless()
+            show()
         }
         emit("ready")
         listen()
+    }
+
+    private func actionMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.delegate = self
+        return menu
+    }
+
+    private func keyHint(_ key: String) -> String { panel.localShortcuts ? "  " + key : "" }
+
+    private var canPrepare: Bool {
+        state.automaticOn && state.canPick && !state.preparation.isEmpty && state.preparing != true &&
+            !modePending && review == nil
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        @discardableResult
+        func add(_ title: String, _ action: Selector? = nil, enabled: Bool = true) -> NSMenuItem {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.isEnabled = action != nil && enabled
+            return item
+        }
+        let mode = state.armed ? (state.automaticOn ? "자동 켜짐" : "수동") : "중지됨"
+        add("Skydive Agent  ·  \(state.modelName)  ·  \(mode)")
+        if let hint = state.hotkeyHint, !hint.isEmpty { add(hint) }
+        add("입력창 열기", #selector(reopenPanel))
+        add("이전 지시 불러오기", #selector(restorePrompt), enabled: canRestore)
+        if panel.isVisible { add("입력창 숨기기", #selector(hide)) }
+        if state.armed {
+            add("중지", #selector(halt))
+        } else {
+            add("다시 시작", #selector(resume), enabled: state.canResume)
+        }
+        menu.addItem(.separator())
+        if panel.isVisible {
+            let toggle = state.automaticOn ? "자동 모드 끄기" : "자동 모드 켜기"
+            add(toggle + keyHint("⌘⇧A"), #selector(toggleAutomatic), enabled: automatic.isEnabled)
+            add("이 지시로 연속 관찰 시작" + keyHint("⌘⇧L"), #selector(startWatching), enabled: watch.isEnabled)
+            if !state.preparation.isEmpty {
+                add("모델 미리 준비" + keyHint("⌘⇧P"), #selector(prepareModel),
+                    enabled: canPrepare).toolTip = state.preparation
+            }
+        }
+        add("상세 창 열기", #selector(openDetails), enabled: review == nil)
+        menu.addItem(.separator())
+        add("음성 인식 언어")
+        for (code, label) in [("ko", "한국어"), ("en", "English")] {
+            let item = add(label, #selector(selectLanguage(_:)),
+                           enabled: state.canPick && state.speechLanguage != nil && review == nil)
+            item.state = state.speechLanguage == code ? .on : .off
+            item.representedObject = code
+        }
+        menu.addItem(.separator())
+        add("전역 단축키")
+        for (preset, label) in [("default", "기본   ⌃⇧Space  /  ⌃⇧F12"),
+                                ("alternate", "보조   ⌃⌥⇧Space  /  ⌃⌥⇧F12"),
+                                ("off", "전역 단축키 끔")] {
+            let item = add(label, #selector(selectHotkeys(_:)), enabled: state.hotkeys != nil)
+            item.state = state.hotkeys == preset ? .on : .off
+            item.representedObject = preset
+        }
+        let local = add("입력창 전용 단축키", #selector(toggleLocalShortcuts))
+        local.state = panel.localShortcuts ? .on : .off
+        local.toolTip = "입력 중에만 ⌘D 마이크 · ⌘⇧A 자동 모드 · ⌘⇧L 연속 관찰 · ⌘⇧P 모델 준비"
+        menu.addItem(.separator())
+        add("권한 다시 확인", #selector(checkPermissions))
+        if let hint = state.permissionHint, !hint.isEmpty {
+            add(hint)
+            add("손쉬운 사용 설정 열기", #selector(showAccessibility))
+            add("화면 기록 설정 열기", #selector(showScreenCapture))
+        }
+        add("Skydive 종료", #selector(quit))
+    }
+
+    @objc private func checkPermissions() {
+        emit("permissions")
+    }
+
+    @objc private func showAccessibility() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func showScreenCapture() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func selectHotkeys(_ sender: NSMenuItem) {
+        guard let preset = sender.representedObject as? String, state.hotkeys != nil else { return }
+        emit("hotkeys", preset: preset)
+    }
+
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        guard let language = sender.representedObject as? String, state.canPick, state.speechLanguage != nil,
+              review == nil else { return }
+        emit("language", language: language)
+    }
+
+    @objc private func toggleLocalShortcuts() {
+        panel.localShortcuts.toggle()
+        UserDefaults.standard.set(panel.localShortcuts, forKey: "SkydiveComposerShortcuts")
+        updateButtons()
+    }
+
+    private var canRestore: Bool {
+        lastPrompt != nil && input.string.isEmpty && !input.hasMarkedText() && deferred.isEmpty &&
+            state.canPick && review == nil
+    }
+
+    @objc private func restorePrompt() {
+        // Restore locally for editing. The user decides whether to send again.
+        guard canRestore, let prompt = lastPrompt else { return }
+        show()
+        input.insertText(prompt, replacementRange: input.selectedRange())
+        input.scrollRangeToVisible(input.selectedRange())
     }
 
     private func configure(_ scroll: NSScrollView, text: NSTextView, editing: Bool) {
@@ -561,9 +666,9 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let small = surface.compact
         let open = !small && surface.expanded
         let approval = state.pending > 0
-        let compactWidth: CGFloat = approval ? 482 : working ? 452 : 418
-        let width = min(small ? compactWidth : 702, visible.width - 20)
-        let narrow = width < 555
+        let compactWidth: CGFloat = approval ? 520 : working ? 486 : 450
+        let width = min(small ? compactWidth : 752, visible.width - 20)
+        let narrow = width < 600
         let bounds = (state.answer as NSString).boundingRect(
             with: NSSize(width:max(48, width-62),height:1000),
             options:[.usesLineFragmentOrigin,.usesFontLeading],
@@ -586,13 +691,18 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         expand.isHidden = small || state.answer.isEmpty
         details.isHidden = small && !approval
         stop.isHidden = !working
-        stop.style(state.armed ? "stop.fill" : "play.fill", small ? "" : (state.armed ? "중지" : "재개"), tint: coral, fill: coral.withAlphaComponent(0.15),
-                   size: 12, round: small ? 14 : 10)
-        screen.style("macwindow", small || narrow ? "" : "화면 작업", tint: small ? quiet : frost,
+        let stopColor = state.armed ? coral : mint
+        let stopTitle = state.armed ? "중지" : state.canResume ? "다시 시작" : "대기 중"
+        stop.isEnabled = state.armed || state.canResume
+        stop.toolTip = state.armed ? "중지  Esc" : "다시 시작 · 자동 모드와 마이크는 꺼진 상태로 돌아갑니다"
+        stop.setAccessibilityLabel(stop.toolTip ?? stopTitle)
+        stop.style(state.armed ? "stop.fill" : "play.fill", small ? "" : stopTitle,
+                   tint: stopColor, fill: stopColor.withAlphaComponent(0.15), size: 12, round: small ? 14 : 10)
+        screen.style("macwindow", small || narrow ? "" : "창 선택", tint: small ? quiet : frost,
                      fill: small ? .clear : shade, size: small ? 14 : 12)
         if small {
             // Keep the mic, text and click targets still when hover tools appear.
-            automatic.frame = NSRect(x: 9, y: 7, width: 58, height: 28)
+            automatic.frame = NSRect(x: 9, y: 7, width: 86, height: 28)
             voice.frame = NSRect(x: width - 39, y: 5, width: 32, height: 32)
             submit.frame = NSRect(x: width - 72, y: 6, width: 30, height: 30)
             screen.frame = NSRect(x: width - 100, y: 7, width: 26, height: 28)
@@ -601,24 +711,25 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             stop.frame = NSRect(x: width - 184, y: 7, width: 28, height: 28)
             let right = width - (working ? 187 : 155)
             details.frame = NSRect(x: right - 69, y: 7, width: 68, height: 28)
-            place(typing, x: 78, y: 11, width: max(24, right - (approval ? 150 : 81)), height: 22)
+            place(typing, x: 105, y: 11, width: max(24, right - (approval ? 177 : 108)), height: 22)
             hoverTools()
         } else {
             place(typing, x: 18, y: 11, width: width - 123, height: 46)
             voice.frame = NSRect(x: width - 93, y: 15, width: 37, height: 37)
             submit.frame = NSRect(x: width - 49, y: 15, width: 37, height: 37)
-            model.frame = NSRect(x: 12, y: 65, width: 112, height: 27)
-            automatic.frame = NSRect(x: 130, y: 65, width: 58, height: 27)
-            screen.frame = NSRect(x: 194, y: 65, width: narrow ? 32 : 88, height: 27)
+            model.frame = NSRect(x: 12, y: 65, width: narrow ? 94 : 112, height: 27)
+            automatic.frame = NSRect(x: model.frame.maxX + 6, y: 65, width: 86, height: 27)
+            screen.frame = NSRect(x: automatic.frame.maxX + 6, y: 65, width: narrow ? 32 : 78, height: 27)
             let detailWidth: CGFloat = approval ? 80 : 58
             let right = width - 66 - detailWidth
             fold.frame = NSRect(x: width - 63, y: 66, width: 25, height: 26)
             dismiss.frame = NSRect(x: width - 36, y: 66, width: 25, height: 26)
             details.frame = NSRect(x: right, y: 65, width: detailWidth, height: 27)
-            stop.frame = NSRect(x: right - 61, y: 65, width: 56, height: 27)
-            let end = right - (working ? 66 : 5)
+            let stopWidth: CGFloat = state.armed ? 60 : 86
+            stop.frame = NSRect(x: right - stopWidth - 5, y: 65, width: stopWidth, height: 27)
+            let end = (working ? stop.frame.minX : right) - 5
             let hasAnswer = !state.answer.isEmpty
-            let shortWatch = width < 640
+            let shortWatch = width < 665
             watch.frame = NSRect(x: screen.frame.maxX + 6, y: 65, width: shortWatch ? 32 : 91, height: 27)
             watch.style("eye", shortWatch ? "" : "연속 관찰", tint: mint, fill: mint.withAlphaComponent(0.10), size: 12)
             let start = (watch.isHidden ? screen.frame.maxX : watch.frame.maxX) + 10
@@ -640,30 +751,31 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let active = state.running || state.live
         let changing = modePending || review != nil
         let enabled = state.automaticOn
-        automatic.isEnabled = !changing && (enabled || state.canEnable)
-        automatic.style(enabled ? "bolt.fill" : "bolt", "자동", tint: enabled ? ink : quiet,
+        let pickFirst = state.model == "local"
+        automatic.isEnabled = !changing && (enabled || state.canEnable || (pickFirst && state.canPick))
+        automatic.style(enabled ? "bolt.fill" : "bolt", enabled ? "자동 켜짐" : "자동 켜기", tint: enabled ? ink : frost,
                         fill: enabled ? amber : shade, size: 11, round: surface.compact ? 14 : 10)
         automatic.toolTip = (enabled ? "자동 모드 켜짐 · 수동으로 전환" :
-            state.model == "local" ? "모델을 선택하면 자동 모드를 켤 수 있습니다" :
-            "이 모델에 자동 모드 허용") + "  ⌘⇧A"
+            !state.armed ? "다시 시작을 누른 뒤 자동 모드를 켜세요" :
+            pickFirst ? "먼저 화면을 볼 모델을 선택하세요" :
+            state.automaticAvailable != true ? "자동 모드를 사용할 수 없습니다. 설치 상태를 확인하세요" :
+            "선택한 모델에 자동 모드 허용") + keyHint("⌘⇧A")
         automatic.setAccessibilityLabel(automatic.toolTip ?? "자동 모드")
-        autoItem.title = enabled ? "자동 모드 끄기" : "자동 모드 켜기"
-        autoItem.state = enabled ? .on : .off
-        autoItem.isEnabled = automatic.isEnabled
-        warmItem.isHidden = state.model != "muse-glimmer-1.5"
-        warmItem.isEnabled = enabled && !active && !changing && !state.listening && !state.busy
-            && !state.status.contains("준비 중")
-        let canSubmit = !changing && state.armed && (!state.listening || active) && (!state.busy || active)
-        watchItem.isEnabled = enabled && canSubmit && !active && !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        watch.isEnabled = watchItem.isEnabled
+        let canSubmit = !changing && state.armed && (!state.listening || state.live) &&
+            (!state.busy || state.live) && (!state.running || state.live)
+        let filled = !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        watch.isEnabled = enabled && canSubmit && !active && filled
+        watch.toolTip = "연속 관찰 시작 · 지시한 창의 영상을 반복해서 보냅니다" + keyHint("⌘⇧L")
+        watch.setAccessibilityLabel(watch.toolTip ?? "연속 관찰")
         watch.alphaValue = watch.isEnabled ? 1 : 0.65
-        submit.isEnabled = canSubmit && !input.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        submit.isEnabled = canSubmit && filled
         submit.style("arrow.up", tint: ink, fill: mint, size: 16, round: surface.compact ? 15 : 18.5)
         submit.toolTip = active ? "추가 지시 보내기  ↩" : enabled ? "자동으로 요청 보내기  ↩" : "보내기  ↩"
-        screen.isEnabled = !changing && state.armed && !state.busy && !active && !state.listening
+        screen.isEnabled = canSubmit && !active
         screen.alphaValue = screen.isEnabled ? 1 : 0.55
-        model.isEnabled = !changing && !state.busy && !active && !state.listening
-        model.style("chevron.down", state.modelName, tint: mint, fill: mint.withAlphaComponent(0.11), size: 10)
+        model.isEnabled = !changing && state.canPick
+        model.style("chevron.down", pickFirst ? "모델 선택" : state.modelName,
+                    tint: mint, fill: mint.withAlphaComponent(0.11), size: 10)
         voice.isEnabled = !changing && (state.listening || (state.armed && (!state.busy || state.live) &&
                                                             (!state.running || state.live)))
         voice.style(state.listening ? "waveform" : "mic.fill",
@@ -672,9 +784,13 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     size: 16, round: surface.compact ? 16 : 18.5)
         let micAction = state.listening ? "음성 입력 중지" : active ? "작업 중 음성 지시" : "받아쓰기"
         voice.toolTip = (enabled ? (state.listening ? "듣기 중지" : "마이크 켜기") +
-            " · 자동 모드에서 음성은 즉시 전송됩니다" : micAction) + "  ⌘D  " + state.voice
+            " · 자동 모드에서 음성은 즉시 전송됩니다" : micAction) + keyHint("⌘D") +
+            "  " + state.voice + " · " + state.languageName
         voice.setAccessibilityLabel(voice.toolTip ?? "음성 입력")
         voice.setAccessibilityValue(state.listening ? state.voice + " · " + state.status : "꺼짐")
+        input.toolTip = "Enter 보내기  ·  ⇧↩ 줄바꿈  ·  ⌥↩ 창 선택  ·  Esc 중지" +
+            keyHint("·  ⌘D 마이크  ·  ⌘⇧A 자동 모드  ·  ⌘⇧L 연속 관찰")
+        dismiss.toolTip = "입력창 숨기기  ⌘W  ·  메뉴 막대에서 다시 열기"
     }
 
     private func refresh() {
@@ -686,20 +802,31 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let active = state.running || state.live
         let description = state.listening ? state.voice + " · " + state.status : state.status
-        if active && surface.compact {
+        if !state.armed {
+            input.hint = state.canResume ? "다시 시작을 누르면 새 지시를 보낼 수 있어요" : state.status
+        } else if active && surface.compact {
             let phase = state.status.hasPrefix("발화 감지") ? "발화 감지 · 동작 보류" : state.status
             input.hint = state.modelName + " · " + phase
-        } else if active {
+        } else if state.live {
             input.hint = state.listening ? "말하거나 추가 지시를 입력하세요" : "추가 지시를 입력하세요"
+        } else if active || state.busy {
+            input.hint = state.status
         } else if state.listening {
             input.hint = state.status
         } else {
-            input.hint = state.automaticOn ? "자동으로 작업 요청" : "컴퓨터 제어"
+            input.hint = state.automaticOn ? (surface.compact ? "지시 입력 또는 마이크" :
+                "할 일을 적고 Enter를 누르거나 마이크를 켜고 말하세요") :
+                surface.compact ? "할 일을 입력하세요" :
+                state.model == "local" ? "모델을 선택하고 자동을 켜거나 로컬 명령을 입력하세요" :
+                "질문을 입력하세요. 지금 보는 화면에서 작업하려면 자동을 켜세요"
         }
         input.setAccessibilityHelp(description)
         status.stringValue = description.isEmpty ? "입력 대기" : description
         status.textColor = state.listening ? coral : state.armed ? mint : quiet
         status.toolTip = status.stringValue
+        tray.button?.image = NSImage(systemSymbolName: state.listening ? "waveform.circle.fill" : "paperplane.fill",
+                                    accessibilityDescription: "Skydive Agent")
+        tray.button?.toolTip = "Skydive Agent  ·  " + description
         summary.stringValue = state.answer.split(whereSeparator: { $0.isNewline }).first.map(String.init) ?? ""
         details.style(state.pending > 0 ? "checkmark.circle.fill" : "sidebar.right",
                       state.pending > 0 ? "승인 \(state.pending)" : "상세",
@@ -720,13 +847,12 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         emit("watch", text: input.string)
     }
 
-    @objc private func warmMuse() {
-        guard panel.isVisible, state.model == "muse-glimmer-1.5", state.automaticOn,
-              !warmItem.isHidden, warmItem.isEnabled, !input.hasMarkedText() else { return }
+    @objc private func prepareModel() {
+        guard panel.isVisible, canPrepare, !input.hasMarkedText() else { return }
         toolsOpen = true
         surface.compact = false
         refresh()
-        emit("warm_muse")
+        emit("warm")
     }
 
     @objc private func toggleAutomatic() {
@@ -738,13 +864,21 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             emit("manual")
             return
         }
+        if state.model == "local" {
+            if surface.compact { openTools() }
+            chooseModel()
+            return
+        }
         guard state.canEnable, !input.hasMarkedText(),
               let prior = NSWorkspace.shared.frontmostApplication,
               prior.processIdentifier != getpid(), !prior.isTerminated,
-              let visible = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+              let visible = (panel.screen ?? NSScreen.main)?.visibleFrame else {
+            status.stringValue = "작업할 창을 먼저 열어 주세요"
+            return
+        }
         let context = Review(model: state.model, app: prior, windowID: Review.frontWindow(of: prior),
                              editing: panel.firstResponder === input, frame: panel.frame)
-        let page = ConsentPage(width: min(490, visible.width - 20), model: state.modelName,
+        let page = ConsentPage(width: min(490, visible.width - 20), state: state,
                                target: self, accept: #selector(confirmAutomatic), cancel: #selector(cancelReview))
         guard context.valid(for: state) else { return }
         review = context
@@ -781,7 +915,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         cancelReview()
         guard confirmed, context.valid(for: state), !quitting, panel.isVisible else { return }
         modePending = true
-        updateButtons()
+        toolsOpen = true
+        surface.compact = false
+        refresh()
+        panel.makeFirstResponder(input)
         emit("auto", model: context.model)
     }
 
@@ -816,9 +953,11 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
-        if let item = autoItem.copy() as? NSMenuItem {
+        if state.model != "local" {
+            let title = state.automaticOn ? "자동 모드 끄기" : "자동 모드 켜기"
+            let item = menu.addItem(withTitle: title, action: #selector(toggleAutomatic), keyEquivalent: "")
             item.target = self
-            menu.addItem(item)
+            item.isEnabled = automatic.isEnabled
         }
         let quit = NSMenuItem(title: "Skydive 종료", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -844,7 +983,15 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func mic() { if voice.isEnabled { emit("mic") } }
     @objc private func halt() {
         if review != nil { cancelReview() }
-        else { emit("stop") }
+        else if state.armed { emit("stop") }
+    }
+    @objc private func haltOrResume() {
+        if state.armed { halt() } else { resume() }
+    }
+    @objc private func resume() {
+        guard state.canResume, review == nil else { return }
+        show()
+        emit("resume")
     }
     @objc private func openDetails() { emit("details") }
     @objc private func quit() { shutdown(notify: true) }
@@ -862,20 +1009,29 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func show() {
+        reveal(recenter: true)
+    }
+
+    @objc private func reopenPanel() {
+        // A separate scope dialog may also belong to this prompt.
+        show()
+        emit("reopen")
+    }
+
+    private func reveal(recenter: Bool) {
         cancelReview()
-        let recenter = !panel.isVisible
-        layout(center: recenter)
+        toolsOpen = true
+        surface.compact = false
+        refresh()
+        if recenter { layout(center: true) }
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(input)
         flushDrafts()
     }
 
     @objc private func openTools() {
-        toolsOpen = true
-        surface.compact = false
         surface.expanded = !state.answer.isEmpty
-        refresh()
-        show()
+        reveal(recenter: false)
     }
 
     @objc private func collapse() {
@@ -907,6 +1063,10 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         switch command.op {
         case "state":
             guard let snapshot = try? JSONDecoder().decode(State.self, from: data) else { return }
+            if snapshot.model != state.model {
+                submitted = nil
+                lastPrompt = nil
+            }
             if (!snapshot.answer.isEmpty && snapshot.answer != state.answer) || !snapshot.armed {
                 surface.compact = false
                 surface.expanded = !snapshot.answer.isEmpty
@@ -919,31 +1079,46 @@ private final class Bar: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "show": show()
         case "hide": hide()
         case "toggle":
-            if panel.isVisible { hide() } else { show() }
+            if panel.isVisible, panel.isKeyWindow, !surface.compact,
+               panel.screen?.visibleFrame.contains(panel.frame) == true { hide() }
+            else { show() }
         case "draft":
             if let text = command.text, !text.isEmpty {
                 deferred.append(text)
                 flushDrafts()
             }
-        case "accepted":
-            if let value = command.text, let sent = submitted, !input.hasMarkedText(),
-               value.utf8.elementsEqual(sent.utf8), value.utf8.elementsEqual(input.string.utf8) {
-                submitted = nil
-                input.string = ""
-                input.undoManager?.removeAllActions()
-                input.needsDisplay = true
-                updateButtons()
-                fitDraft()
+        case "recover":
+            // A late dialog close must not replace newer work or IME composition.
+            guard let original = command.original, let edited = command.text,
+                  !input.hasMarkedText(), deferred.isEmpty, original.utf8.elementsEqual(input.string.utf8),
+                  submitted == nil || submitted?.utf8.elementsEqual(original.utf8) == true else { return }
+            submitted = nil
+            if !original.utf8.elementsEqual(edited.utf8) {
+                input.insertText(edited, replacementRange: NSRange(location: 0, length: input.string.utf16.count))
+                input.scrollRangeToVisible(input.selectedRange())
             }
+        case "accepted":
+            guard let value = command.text, let sent = submitted, value.utf8.elementsEqual(sent.utf8) else { return }
+            submitted = nil
+            if !sent.isEmpty { lastPrompt = sent }
+            guard !input.hasMarkedText(), value.utf8.elementsEqual(input.string.utf8) else { return }
+            input.string = ""
+            input.undoManager?.removeAllActions()
+            input.needsDisplay = true
+            updateButtons()
+            fitDraft()
         case "quit": shutdown(notify: false)
         default: break
         }
     }
 
-    private func emit(_ op: String, text: String? = nil, model: String? = nil) {
+    private func emit(_ op: String, text: String? = nil, model: String? = nil, preset: String? = nil,
+                      language: String? = nil) {
         var payload = ["op": op]
         payload["text"] = text
         payload["model"] = model
+        payload["preset"] = preset
+        payload["language"] = language
         guard var data = try? JSONEncoder().encode(payload) else { return }
         data.append(10)
         do { try FileHandle.standardOutput.write(contentsOf: data) }

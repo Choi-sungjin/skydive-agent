@@ -216,7 +216,9 @@ def _load_whisper(*, streaming=False):
     return model
 
 
-def _transcribe_pcm(rate, pcm, *, model=None):
+def _transcribe_pcm(rate, pcm, *, model=None, language="ko"):
+    if language not in ("ko", "en"):
+        raise ValueError("recognition_failed")
     import av
     import numpy as np
 
@@ -245,12 +247,12 @@ def _transcribe_pcm(rate, pcm, *, model=None):
             raise ValueError("no_speech")
         if peak < .12:
             audio = audio * min(8., .12 / peak)
-    segments, _ = model.transcribe(audio, language="ko", task="transcribe",
+    segments, _ = model.transcribe(audio, language=language, task="transcribe",
                                    beam_size=2 if streaming else 5, temperature=0,
                                    condition_on_previous_text=False, vad_filter=True,
                                    vad_parameters=({"min_speech_duration_ms": 90, "min_silence_duration_ms": 350,
                                                     "speech_pad_ms": 160} if streaming else None),
-                                   hotwords="계산기, 텍스트 편집기, 파인더, 브라우저, 스카이다이브")
+                                   hotwords=None)
     text = " ".join(segment.text.strip() for segment in segments).strip()
     if not text:
         raise ValueError("no_speech")

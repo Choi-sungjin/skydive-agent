@@ -37,6 +37,30 @@ class SteeringTests(TestCase):
             run.act(dict(action="open",site=0))
         run.browser.perform.assert_not_called()
 
+    def test_spoken_controls_are_local_only_for_the_whole_request(self):
+        for pause, resume in (("잠깐만 기다려 주세요", "하던 일 이어서 해 줘"),
+                              ("잠시 멈춰줘", "계속 진행해 주세요"),
+                              ("Please hold on", "Keep going please")):
+            self.assertEqual(self.s.submit(pause, voice=True), "paused")
+            self.assertEqual(self.s.submit(resume, voice=True), "resumed")
+        self.assertEqual(self.s.messages, [])
+        for user in ("멈추지 마", "브라우저만 잠깐 멈춰줘", "please wait and refresh",
+                     "하던 일 계속해. 대신 결과도 남겨줘"):
+            self.assertEqual(self.s.submit(user, voice=True), "accepted")
+        self.assertEqual(self.s.submit("작업을 취소해 주세요", voice=True), "cancelled")
+
+    def test_audio_loss_during_a_correction_never_restarts_an_old_plan(self):
+        self.s.microphone_lost()
+        self.assertFalse(self.s.paused)
+        token = self.s.begin(monotonic()+1)
+        self.s.speaking()
+        self.s.microphone_lost()
+        self.assertTrue(self.s.paused)
+        self.assertFalse(self.s.commit(token))
+        self.assertEqual(self.s.pending, 0)
+        self.assertEqual(self.s.submit("새 지시"), "accepted")
+        self.assertFalse(self.s.paused)
+
     def test_pause_resume_and_global_stop_are_distinct(self):
         t = self.begin()
         self.assertEqual(self.s.submit("잠깐만!"),"paused")

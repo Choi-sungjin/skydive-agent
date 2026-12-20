@@ -47,7 +47,7 @@ class NativeRoutingTests(TestCase):
             self.stub(target, side_effect=deny)
         self.stub("skydive.engine.native", return_value=dict(ok=True, accessibility=True))
         self.stub("skydive.frame_media.ready", return_value=None)
-        self.stub("skydive.automatic.current_window", return_value=OTHER)
+        self.frontmost = self.stub("skydive.automatic.current_window", return_value=OTHER)
         self.stub("skydive.native_apps.RealApps.current", return_value=None)
         self.timeline = self.stub("skydive.live_feeds.LiveFeeds.enable_timeline")
         self.preview = self.stub("skydive.live_feeds.LiveFeeds.start_preview")
@@ -550,3 +550,188 @@ class NativeRoutingTests(TestCase):
         self.assertNotIn("on_cue", self.ask.call_args.kwargs["schema"]["properties"])
         self.ask.assert_called_once()
         self.apps["gazebo"].action.assert_not_called()
+
+    def finish_watching(self, event):
+        if event["phase"] == "verified" and event["action"] == "observe":
+            self.assertEqual(self.control.submit("관찰 종료", voice=True), "accepted")
+
+    def test_unqualified_watch_uses_only_pinned_view_and_never_prior_authority(self):
+        old = self.owner.real_apps = native_apps.RealApps(self.browser)
+        old.bindings["gazebo"] = self.apps["gazebo"].window()
+        old.apps["gazebo"] = self.apps["gazebo"]
+        self.owner.previous = [{"request": "private", "answer": "secret"}]
+        self.owner.past_windows = [old.bindings["gazebo"]]
+
+        def revise(event):
+            if event["phase"] != "verified" or event["action"] != "observe":
+                return
+            if len(self.requests) == 1:
+                # No automatic scope escalation to controls or more windows.
+                self.assertEqual(self.control.submit("Gazebo 일시정지", voice=True), "accepted")
+            else:
+                self.finish_watching(event)
+
+        result = self.execute(decision(reply="하나"), decision(reply="둘"),
+                              goal="연속 관찰 화면을 봐 줘", progress=revise)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["summary"], "둘")
+        self.assertEqual(result["native"]["apps"], ["foreground"])
+        self.assertFalse(result["verified"])
+        self.assertEqual(self.selectors, {
+            "foreground": dict(window=OTHER, foreground=True, realtime=True, sequence=True)
+        })
+        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(self.requests[-1][1]["latest"], ["Gazebo 일시정지"])
+        for clip, request in self.requests:
+            self.assertEqual(clip, ("foreground",))
+            self.assertFalse(request["available"])
+            self.assertNotIn("secret", str(request))
+        self.assertEqual(self.owner.previous, [{"request": "private", "answer": "secret"}])
+        self.apps["gazebo"].focus.assert_not_called()
+        self.apps["gazebo"].action.assert_not_called()
+        self.timeline.assert_called_once_with(8)
+        self.preview.assert_called_once()
+        self.factory.assert_not_called()
+        self.streams["foreground"].close.assert_called_once()
+
+    def test_bare_browser_watch_requires_focused_browser_no_new_tab(self):
+        window = self.frontmost.return_value = Window(51, 60, "com.apple.Safari", "Safari")
+        result = self.execute(decision(), goal="연속 관찰 브라우저를 살펴봐", progress=self.finish_watching)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.selectors["foreground"]["window"], window)
+        self.assertNotIn("browser_pid", self.selectors["foreground"])
+        self.assertIsNone(self.owner.browser)
+        self.browser.navigate_public.assert_not_called()
+        self.focus.assert_not_called()
+        self.assertFalse(automatic.foreground_watch("연속 관찰 https://www.python.org/"))
+        self.assertFalse(automatic.foreground_watch("연속 관찰 Gazebo와 브라우저"))
+        self.assertTrue(automatic.foreground_watch("Watch continuously"))
+
+    def test_requested_browser_never_opens_unrelated_frontmost_view(self):
+        result = self.execute(goal="연속 관찰 브라우저만 봐 줘.")
+        self.assertEqual(result["error"], "missing_window")
+        self.assertFalse(self.streams)
+        self.ask.assert_not_called()
+
+    def test_protected_or_unknown_view_does_not_recover_past_binding(self):
+        self.frontmost.return_value = None
+        self.owner.past_windows = [OTHER]
+        pool = self.owner.real_apps = native_apps.RealApps(self.browser)
+        pool.bindings["browser"] = OTHER
+        result = self.execute(goal="연속 관찰 지켜봐")
+        self.assertEqual(result["error"], "missing_window")
+        self.assertFalse(self.streams)
+        self.ask.assert_not_called()
+
+    def test_focus_change_after_capture_blocks_first_upload(self):
+        def interrupt(event):
+            if event["phase"] == "thinking":
+                self.frontmost.return_value = replace(OTHER, window=OTHER.window + 1)
+        result = self.execute(goal="연속 관찰 화면 설명", progress=interrupt)
+        self.assertEqual(result["error"], "selected_window_changed")
+        self.ask.assert_not_called()
+        self.streams["foreground"].close.assert_called_once()
+
+    def test_stream_focus_loss_cancels_in_flight_provider_and_rejects_late_answer(self):
+        def lose_view(token):
+            self.streams["foreground"].done.set()
+            self.assertTrue(token.wait(0.2))
+            return decision(reply="오래된 답변")
+        result = self.execute(lose_view, goal="계속 지켜봐")
+        self.assertEqual(result["error"], "selected_window_changed")
+        self.assertFalse(result["summary"] or result["video"])
+        self.ask.assert_called_once()
+
+    def test_already_focused_owned_view_uses_front_child_binding_without_actions(self):
+        self.frontmost.return_value = None
+        pool = self.owner.real_apps = native_apps.RealApps(self.browser)
+        pool.apps["mujoco"] = app = self.apps["mujoco"]
+        pool.bindings["mujoco"] = app.window()
+        pool.current.return_value = "mujoco"
+        result = self.execute(decision(), goal="연속 관찰", progress=self.finish_watching)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.selectors["mujoco"]["child_root"], app.root_pid)
+        self.assertTrue(self.selectors["mujoco"]["foreground"])
+        self.assertFalse(self.requests[0][1]["available"])
+        self.factory.assert_not_called()
+        app.start.assert_not_called()
+        app.focus.assert_not_called()
+        app.action.assert_not_called()
+
+    def test_forged_move_cannot_escape_foreground_observation(self):
+        bad = decision("browser.down")
+        result = self.execute(bad, bad, bad, goal="연속 관찰")
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["verified"])
+        self.focus.assert_not_called()
+        self.factory.assert_not_called()
+
+    def test_codex_steer_rechecks_eligibility_after_reading_update(self):
+        self.owner = automatic.DesktopSession("codex")
+        self.addCleanup(self.owner.close)
+
+        def predict(_, clip, _fps, _token, *, feed):
+            self.assertEqual(clip, ("foreground",))
+            self.frontmost.return_value = None
+            feed()
+            self.fail("a protected window reached the model")
+
+        with patch("skydive.codex_media.ask", side_effect=predict) as ask:
+            result = self.execute(goal="연속 관찰 현재 화면")
+        self.assertEqual(result["error"], "selected_window_changed")
+        self.assertFalse(result["summary"])
+        ask.assert_called_once()
+
+    def test_rolling_dispatch_rechecks_before_each_new_request(self):
+        def refresh(_profile, token, _packet, *, invoke, capture, **kwargs):
+            packet = capture()
+            self.frontmost.return_value = None
+            invoke(packet, token, True)
+            self.fail("a protected window reached the model")
+
+        with patch("skydive.rolling.decide", side_effect=refresh):
+            result = self.execute(goal="연속 관찰 현재 화면")
+        self.assertEqual(result["error"], "selected_window_changed")
+        self.ask.assert_not_called()
+
+    def test_foreground_gemini_uses_video_and_revalidates_final_result(self):
+        self.owner = automatic.DesktopSession("gemini-helium-xhigh")
+        self.addCleanup(self.owner.close)
+        self.stub("skydive.engine.mission_preflight", return_value=None)
+        self.stub("skydive.drivers.command", return_value=(["", "", "", "test"], {}))
+        session = self.stub("skydive.decisions.Session").return_value
+        session.embedded, session.settings, session.turns = True, {}, 0
+
+        def observe(prompt, *, video, interrupt):
+            self.assertIn("Observation only", prompt)
+            self.assertEqual(video, b"mp4-video")
+            self.assertFalse(interrupt.is_set())
+            self.frontmost.return_value = replace(OTHER, pid=OTHER.pid + 1)
+            return json.dumps(decision())
+
+        session.ask.side_effect = observe
+        with patch("skydive.live_feeds.LiveFeeds.take") as take:
+            take.return_value = (b"mp4-video", dict(fps=6, frames=3, realtime=True))
+            result = self.execute(goal="연속 관찰 현재 화면")
+        self.assertEqual(result["error"], "selected_window_changed")
+        self.assertFalse(take.call_args.kwargs["sequence"])
+        session.ask.assert_called_once()
+        self.ask.assert_not_called()
+
+    def test_watch_cannot_be_started_from_unpinned_scope(self):
+        with self.assertRaisesRegex(ValueError, "^missing_window$"):
+            self.owner.enter(self.owner.prepare("연속 관찰 현재 화면"))
+
+    def test_capture_requires_opt_in_foreground_selector_without_weakening_default(self):
+        from skydive.video import WindowVideo
+
+        self.assertEqual(WindowVideo("w", window=OTHER, realtime=True, foreground=True).selector,
+                         ["--watch-front-window", str(OTHER.pid), OTHER.bundle, str(OTHER.window)])
+        self.assertEqual(WindowVideo("mujoco", window=OTHER, child_root=55, realtime=True,
+                                     foreground=True).selector,
+                         ["--watch-front-child", "55", str(OTHER.pid), str(OTHER.window)])
+        self.assertEqual(WindowVideo("w", window=OTHER, realtime=True).selector[0], "--watch-window")
+        for kwargs in ({}, {"window": OTHER}, {"realtime": True, "browser_pid": 42},
+                       {"window": OTHER, "realtime": True, "document": "filename"}):
+            with self.assertRaisesRegex(ValueError, "^invalid_foreground_binding$"):
+                WindowVideo("w", foreground=True, **kwargs)

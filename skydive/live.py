@@ -4,7 +4,7 @@ import json
 import re
 from time import monotonic
 
-from . import automatic as desktop, checklist, drivers, frame_media, rapid
+from . import automatic as desktop, checklist, drivers, frame_media, rapid, rolling
 from .artifacts import Workspace
 from .decisions import Planner
 from .direct import DirectVideo
@@ -295,6 +295,8 @@ class LiveRun:
         self.active = None
         self.current = {}
         self.video = []
+        self.rolling = []
+        self.video_acks = 0
         self.steps = []
         self.verified = set()
         self.answer = ""
@@ -426,6 +428,78 @@ class LiveRun:
                 f"추가 지시 {i}. {msg}" for i,msg in enumerate(self.turn.messages, 1))
             self.error = None
 
+    def _visual_request(self, prompt, state, clip, token, schema=None):
+        """Use one selected window throughout a decision. Never refocus on a refresh."""
+        meta = self.vision.metadata if clip is not None else None
+        live = bool(self.automatic and meta and meta.get("realtime"))
+        session = self.planner.session
+
+        def capture():
+            self.guard()
+            if self.active in self.windows:
+                if desktop.current_window() != self.windows[self.active]:
+                    raise Fault("foreground_changed")
+            elif self.active == "browser":
+                if not self.browser.active or self.browser.process_id() != self.vision.target[1]:
+                    raise Fault("browser_not_owned")
+            elif self.active in ("note", "pdf"):
+                self.verify_file(self.active)
+            else:
+                raise Fault("missing_window")
+            packet = self.vision.poll(token)
+            self.guard()
+            if token.is_set():
+                raise Fault("interrupted")
+            return packet
+
+        def steer():
+            packet = capture()
+            if packet:
+                return packet[0], packet[1]["fps"]
+            return None
+
+        def invoke(packet, stop, fresh):
+            media, info = packet
+            evidence = dict(state, video=info) if fresh and "video" in state else state
+            request = prompt + json.dumps(evidence, ensure_ascii=False, separators=(",", ":"))
+            if not self.scope.frames:
+                if fresh:
+                    return session.alternate(request, media, stop)
+                if self.control or live:
+                    return session.ask(request, video=media, interrupt=stop)
+                return session.ask(request, video=media)
+            if (self.agent == frame_media.MUSE and self.automatic and media is not None
+                    and len(request.encode()) <= 4096 and not re.search(r"<\||\|>|\[img", request, re.I)
+                    and len(self.user_goal) < 360 and ("deliver" not in state["allowed"]
+                    or re.search(r"(한|두|세|[123])\s*줄|짧은|제목만|brief|short", self.user_goal, re.I))):
+                from .muse_media import plan
+                return plan(request, media, info["fps"], stop, schema=schema, detail=True)
+            opts = {"fps": info["fps"]} if media is not None else {}
+            if self.agent == "codex" and live:
+                opts["feed"] = steer
+            result = frame_media.ask(self.agent, request, media, stop, schema=schema, **opts)
+            if not result[1] or (self.model_id and self.model_id != result[1]):
+                raise Fault("model_not_confirmed")
+            return result
+
+        if not live:
+            return invoke((clip, meta), token, False)
+        if self.agent == "codex":
+            from . import codex_media
+            result = invoke((clip, meta), token, False)
+            self.video_acks += codex_media.steer_count()
+            return result
+        prior_turns = session.turns if session else 0
+        result, used = rolling.decide(
+            self.agent, token, (clip, meta), invoke=invoke, changed=self.vision.motion,
+            capture=capture, journal=self.rolling,
+        )
+        if used is not meta:
+            self.vision.metadata = used
+            if not self.scope.frames:
+                session.accept_alternate(prior_turns)
+        return result
+
     def decide(self):
         interrupted = self.turn if self.turn is not None else self.stopped
         if interrupted.is_set():
@@ -533,16 +607,7 @@ If it conflicts with the user or evidence, select a better action. Return only J
                     prompt += "\n문서 전체가 준비되면 deliver의 text에 본문을 쓰세요. steps에는 요청받은 작업만 순서대로, summary에는 실제 답변을 쓰세요."
                 else:
                     prompt += rapid.LOCAL_HINT if self.agent==frame_media.MUSE else rapid.HINT
-            request=prompt + "\n" + json.dumps(state,ensure_ascii=False,separators=(",",":"))
-            if (self.agent==frame_media.MUSE and self.automatic and clip is not None
-                    and len(request.encode())<=4096 and not re.search(r"<\||\|>|\[img",request,re.I)
-                    and len(self.user_goal)<360 and ("deliver" not in state["allowed"]
-                    or re.search(r"(한|두|세|[123])\s*줄|짧은|제목만|brief|short", self.user_goal,re.I))):
-                from .muse_media import plan
-                raw,actual=plan(request,clip,self.vision.metadata["fps"],interrupted,schema=schema,detail=True)
-            else:
-                raw, actual = frame_media.ask(self.agent,request,clip, interrupted, schema=schema,
-                                              **({"fps":self.vision.metadata["fps"]} if clip is not None else {}))
+            raw, actual = self._visual_request(prompt + "\n", state, clip, interrupted, schema)
             if not actual or (self.model_id and self.model_id != actual):
                 raise Fault("model_not_confirmed")
             self.model_id = actual
@@ -556,14 +621,11 @@ If it conflicts with the user or evidence, select a better action. Return only J
                     prompt = desktop.visual_prompt(state["allowed"])
                 if "deliver" in state["allowed"]:
                     prompt += rapid.HINT
-                raw = self.planner.session.ask(prompt + json.dumps(state,ensure_ascii=False,separators=(",",":")),
-                                               video=clip,interrupt=interrupted)
-            else:
-                if self.automatic:
-                    prompt = desktop.visual_prompt(state["allowed"])
-                if "deliver" in state["allowed"]:
-                    prompt += rapid.HINT
-                raw = self.planner.session.ask(prompt + json.dumps(state, ensure_ascii=False,separators=(",",":")), video=clip)
+            elif self.automatic:
+                prompt = desktop.visual_prompt(state["allowed"])
+            if not self.control and "deliver" in state["allowed"]:
+                prompt += rapid.HINT
+            raw = self._visual_request(prompt, state, clip, interrupted)
         else:
             for item, element in zip(state["controls"], self.current.get("elements", [])):
                 item["label"] = element.get("label", "")[:96]
@@ -880,6 +942,9 @@ If it conflicts with the user or evidence, select a better action. Return only J
                       video=self.video, video_clips=len(self.video), transport=self.transport,
                       placement=self.last_placement, refreshed=self.refreshed,
                       artifacts={kind:f"{p.parent.name}/{p.name}" for kind,p in paths.items() if kind in self.verified})
+        if self.rolling or self.video_acks:
+            result.update(rolling=list(self.rolling), updates=self.video_acks,
+                          visual_refresh=rolling.summary(self.rolling))
         if self.native:
             result["native"]=self.native.metrics()
         if self.selected_file and "finder" in self.verified:

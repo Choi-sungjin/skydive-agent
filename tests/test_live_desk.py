@@ -356,11 +356,13 @@ class LiveDeskTests(TestCase):
         self.flush()
         self.assertEqual(controller.pending, 0)
         self.assertIn("입력 신호", self.desk.feedback.get_text())
+        self.assertTrue(controller.paused)
         self.assertIsNone(self.desk.listener)
         self.assertFalse(self.app.mic.get_style_context().has_class("recording"))
         self.app.entry.set_text("텍스트로 계속")
         self.app.prepare.clicked()
         self.assertEqual(controller.messages, ["텍스트로 계속"])
+        self.assertFalse(controller.paused)
 
     def test_stop_clears_preview_and_discards_late_voice_and_worker_results(self):
         ticket = self.request(listen=True)

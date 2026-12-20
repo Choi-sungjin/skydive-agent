@@ -164,7 +164,7 @@ class AutoNavigationTests(TestCase):
             self.route(asset_url, kind="script").fulfill.assert_called_once()
             self.route(asset_url, kind="script").abort.assert_called_once()
             self.route(SITE + "generated.js", kind="script").abort.assert_called_once()
-            fetch.assert_called_once_with(asset_url, "script")
+            fetch.assert_called_once_with(asset_url, "script", self.live._asset_link)
         self.fetch.assert_called_once_with(SITE)
 
     def test_only_an_indexed_public_link_can_ignore_unrelated_carousel_updates(self):

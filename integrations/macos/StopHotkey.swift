@@ -18,9 +18,14 @@ private func unavailable() -> Never {
     exit(1)
 }
 
+// No automatic fallback to an unannounced chord, even if another app has
+// already reserved one of the two requested keys.
+private let preset = ProcessInfo.processInfo.environment["SKYDIVE_HOTKEYS"] ?? "default"
+private let modifiers = UInt32(controlKey | shiftKey | (preset == "alternate" ? optionKey : 0))
+
 private func register(_ code: Int, _ key: EventHotKeyID, on target: EventTargetRef) -> EventHotKeyRef? {
     var registration: EventHotKeyRef?
-    guard RegisterEventHotKey(UInt32(code), UInt32(controlKey | shiftKey), key,
+    guard RegisterEventHotKey(UInt32(code), modifiers, key,
                               target, OptionBits(kEventHotKeyExclusive), &registration) == noErr
     else { return nil }
     return registration
@@ -54,7 +59,8 @@ private func pressed(_ next: EventHandlerCallRef?, _ event: EventRef?,
 
 // Only the GUI's pipe is a liveness signal. Never consume terminal input.
 private var input = stat()
-guard CommandLine.arguments.count == 1, fstat(STDIN_FILENO, &input) == 0,
+guard ["default", "alternate"].contains(preset),
+      CommandLine.arguments.count == 1, fstat(STDIN_FILENO, &input) == 0,
       input.st_mode & S_IFMT == S_IFIFO else { unavailable() }
 
 NSApplication.shared.setActivationPolicy(.prohibited)

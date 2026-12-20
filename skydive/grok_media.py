@@ -131,6 +131,8 @@ def ask(prompt, frames, fps, stopped, *, initial=False):
                               stderr=subprocess.PIPE, start_new_session=True) as proc:
             try:
                 sent = _send(proc, pipe, payload, stopped, deadline)
+                if sent and hasattr(stopped, "media_sent"):
+                    stopped.media_sent()
                 del payload
                 while True:
                     _check(stopped, deadline)

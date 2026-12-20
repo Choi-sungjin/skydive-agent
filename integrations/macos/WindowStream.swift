@@ -31,6 +31,7 @@ private func report(_ error: String? = nil) -> Never {
 #if os(macOS)
 import AppKit
 import ApplicationServices
+import Carbon
 import ScreenCaptureKit
 
 // SCStreamConfiguration borrows this color for the lifetime of the stream.
@@ -94,6 +95,14 @@ private struct ChildTarget {
             candidate = parent
         }
         return false
+    }
+
+    func active() -> Bool {
+        // These viewers can run without a registered application bundle.
+        // The owner separately checks that exactly its own viewer is visible.
+        let root = AXUIElementCreateApplication(owner)
+        AXUIElementSetMessagingTimeout(root, 0.25)
+        return LivePolicy.value(root, kAXFrontmostAttribute) as? Bool == true
     }
 
     func select() async throws -> SCWindow {
@@ -246,6 +255,9 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     private var latest: Data?
     private var observed: UInt64 = 0
     private var stopped = false
+    private let foreground: Bool
+
+    init(foreground: Bool) { self.foreground = foreground }
 
     private func stop() {
         lock.lock()
@@ -282,6 +294,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
             // The content has become unavailable. Do not replay old pixels
             // while waiting for a fresh sample from the original window.
             lock.lock()
+            if foreground && latest != nil { stopped = true }
             latest = nil
             lock.unlock()
             return
@@ -315,7 +328,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
 // A busy Electron renderer may briefly miss an AX query under GPU pressure.
 // During that gap no packet is written. Never search for a replacement node,
 // or retry a protection failure, a lost window or a stopped capture.
-private func confirmWindow(_ live: BoundWindow) async throws {
+private func confirmWindow(_ live: BoundWindow, selected: SCWindow, foreground: Bool) async throws {
     for attempt in 0...5 {
         do {
             let current = try LivePolicy.bind(live.id)
@@ -323,15 +336,32 @@ private func confirmWindow(_ live: BoundWindow) async throws {
             else { throw Block("window_unavailable") }
             return
         } catch let error as LiveFailure {
-            guard realtime, live.id.bundle == "dev.foxglove.studio",
-                  error.name == "ambiguous_window", attempt < 5 else { throw error }
+            // A newly looked-up application object can briefly lack bundle
+            // metadata when the window server is under memory pressure. Only
+            // re-query our still-visible direct child. Nothing is emitted until
+            // the full policy and the exact same AX node have passed again.
+            let checkChildAgain = error.name == "app_not_allowed" && !foreground &&
+                processParent(live.id.pid) == getppid() && !live.app.isTerminated &&
+                !live.app.isHidden && live.app.bundleIdentifier == live.id.bundle &&
+                live.app.activationPolicy == .regular
+            guard realtime, live.id.bundle == "dev.foxglove.studio", attempt < 5,
+                  error.name == "ambiguous_window" || checkChildAgain,
+                  stillVisible(selected, document: nil), !IsSecureEventInputEnabled()
+            else { throw error }
             try await Task.sleep(nanoseconds: 90_000_000)
         }
     }
     throw Block("window_unavailable")
 }
 
-private func watch(_ arguments: [String]) async throws {
+private func watch(_ options: [String]) async throws {
+    // Explicit selectors keep older helpers from silently accepting a request
+    // that requires the stricter foreground-only guard.
+    var arguments = options
+    if arguments.first == "--watch-front-window" { arguments[0] = "--watch-window" }
+    if arguments.first == "--watch-front-child" { arguments[0] = "--watch-child" }
+    let foreground = arguments != options
+    if foreground && !realtime { throw Block("invalid_input") }
     // Refuse accidental terminal display, files or network sockets.
     var info = stat()
     guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFIFO
@@ -366,7 +396,7 @@ private func watch(_ arguments: [String]) async throws {
     if #available(macOS 14.2, *) { config.includeChildWindows = false }
     if #available(macOS 15, *) { config.captureMicrophone = false }
 
-    let frames = Frames()
+    let frames = Frames(foreground: foreground)
     let stream = SCStream(filter: filter, configuration: config, delegate: frames)
     try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "skydive.window"))
     try await stream.startCapture()
@@ -380,7 +410,12 @@ private func watch(_ arguments: [String]) async throws {
             if let child, !child.valid() { throw Block("simulator_not_owned") }
             guard stillVisible(selected, document: document) else { throw Block("window_unavailable") }
             if let live {
-                try await confirmWindow(live)
+                try await confirmWindow(live, selected: selected, foreground: foreground)
+            }
+            if foreground {
+                guard !IsSecureEventInputEnabled() else { throw Block("protected_window") }
+                guard live?.active() == true || child?.active() == true
+                else { throw Block("selected_window_changed") }
             }
             if let (frame, observed) = try frames.read() {
                 // Hold the latest complete frame at the selected rate when idle.

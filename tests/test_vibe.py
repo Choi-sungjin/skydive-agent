@@ -18,6 +18,15 @@ from skydive.steering import Steering
 
 
 class PipeTests(TestCase):
+    def test_permission_guidance_identifies_launch_context_without_granting(self):
+        self.assertEqual(vibe.permission_hint(True,True,None),"")
+        self.assertIn("터미널의 손쉬운 사용",vibe.permission_hint(False,True,"Apple_Terminal"))
+        self.assertIn("실행 앱의 화면 기록",vibe.permission_hint(True,False,None))
+        self.assertIn("설치 상태",vibe.permission_hint(None,False,None))
+        self.assertEqual(vibe.event('{"op":"permissions"}'),dict(op="permissions"))
+        with self.assertRaises(ValueError):
+            vibe.event('{"op":"permissions","allow":true}')
+
     def test_only_explicit_panel_messages(self):
         choices = {profile["id"] for profile in vibe.CHOICES}
         self.assertNotIn("ollama", choices)
@@ -118,6 +127,7 @@ class ComposerTests(TestCase):
         desk = self.desk = Mock(gate=gate, inbox=Inbox(gate, ["workspace", "calculator"]),
                                 running=None, preparing=False, dialog=None, current=None, jobs=Queue(),
                                 audio={}, local_names={}, listen_jobs=set(), video_stop=None)
+        desk.shortcut_state.return_value = {}
         desk.live_desk.active = False
         desk.live_desk.listener = None
         desk.headline.get_text.return_value = "실행 중"
@@ -192,8 +202,6 @@ class ComposerTests(TestCase):
         self.send("watch",text="MuJoCo 관찰만")
         self.desk.approve.assert_not_called()
         self.enable_auto()
-        self.send("watch",text="지켜봐")
-        self.desk.approve.assert_not_called()
         with patch.object(vibe.automatic,"current_window",return_value=None):
             self.send("watch",text="MuJoCo 관찰만")
         self.assertEqual(self.desk.running.command.goal,"연속 관찰 MuJoCo 관찰만")
@@ -201,6 +209,87 @@ class ComposerTests(TestCase):
         self.listeners.assert_not_called()
         with self.assertRaises(ValueError):
             vibe.event(json.dumps(dict(op="watch",text="MuJoCo",authorize=True)))
+
+    def test_current_watch_needs_no_application_name_or_audio_permission(self):
+        self.enable_auto()
+        with patch.object(vibe.automatic,"current_window",return_value=None):
+            self.send("watch",text="무엇이 바뀌는지 알려줘")
+        self.assertEqual(self.desk.running.command.goal,"연속 관찰 무엇이 바뀌는지 알려줘")
+        self.assertFalse(self.desk.listen_jobs)
+        self.listeners.assert_not_called()
+
+    def test_repeat_stop_cannot_resume_or_restore_previous_authority(self):
+        job = self.enable_auto()
+        def stop():
+            self.panel.cancel()
+            self.desk.gate.invalidate()
+        self.desk.stop.side_effect = stop
+        self.desk.toggle.side_effect = self.desk.gate.ready
+        self.send("stop")
+        self.send("stop")
+        self.assertIsNone(self.desk.gate.snapshot())
+        self.desk.stop.assert_called_once()
+        self.desk.toggle.assert_not_called()
+        self.assertTrue(job.revoked.is_set())
+        self.desk.preparing=True
+        self.send("resume")
+        self.desk.toggle.assert_not_called()
+        self.desk.preparing=False
+        self.send("resume")
+        self.send("resume")
+        self.desk.toggle.assert_called_once()
+        self.assertIsNotNone(self.desk.gate.snapshot())
+        self.assertIsNone(self.panel.session)
+        self.listeners.assert_not_called()
+        self.desk.approve.assert_not_called()
+
+    def test_local_voice_choice_and_hotkeys_are_strict_and_inert(self):
+        for obj in (dict(op="language",language="fr"),dict(op="hotkeys",preset="custom"),
+                    dict(op="hotkeys",preset="off",key="q"),dict(op="resume",text="old"),
+                    dict(op="reopen",grant=True),dict(op="warm",model="unsafe")):
+            with self.assertRaises(ValueError):
+                vibe.event(json.dumps(obj))
+        self.send("language",language="en")
+        self.assertEqual(self.packets()[-1]["speechLanguage"],"en")
+        self.send("hotkeys",preset="off")
+        self.desk.set_hotkeys.assert_called_once_with("off")
+        self.send("reopen")
+        self.desk.present_prompt.assert_called_once()
+        self.assertIsNone(self.panel.session)
+        self.listeners.assert_not_called()
+        self.listeners.side_effect=lambda callback, language: Mock(callback=callback,language=language)
+        self.send("mic")
+        self.assertEqual(self.panel.recorder.language,"en")
+        self.send("language",language="ko")
+        self.assertEqual(self.panel.language,"en")
+        self.send("mic")
+        self.send("language",language="ko")
+        self.assertEqual(self.panel.language,"ko")
+
+    def test_bar_reopen_preserves_local_edits_but_discards_pending_grants(self):
+        self.send("screen", text="원래 초안")
+        self.dialog.goal._marked=False
+        self.dialog.goal.committed.return_value="새 초안"
+        self.desk.shutting_down=False
+        self.dialog.response.side_effect=lambda status: self.ui.Bridge.submit_mission(self.desk, self.dialog, status)
+        self.packets()
+        self.ui.Bridge.present_prompt(self.desk)
+        self.assertIsNone(self.desk.dialog)
+        self.assertEqual(self.packets(),[dict(op="recover",text="새 초안",original="원래 초안"),dict(op="show")])
+        self.assertFalse(self.desk.inbox.pending())
+        self.desk.approve.assert_not_called()
+        self.listeners.assert_not_called()
+
+    def test_reopen_during_start_and_shutdown(self):
+        self.desk.shutting_down=False
+        self.panel.started=False
+        self.ui.Bridge.present_prompt(self.desk)
+        self.assertTrue(self.panel.show_on_ready)
+        self.send("ready")
+        self.assertEqual(self.packets()[-1],dict(op="show"))
+        self.desk.shutting_down=True
+        self.assertFalse(self.ui.Bridge.receive(self.desk,{"op":"show"})["ok"])
+        self.assertEqual(self.packets(),[])
 
     def test_auto_approval_is_bound_to_selected_profile(self):
         self.send("auto",model="grok")

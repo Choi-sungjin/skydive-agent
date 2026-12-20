@@ -111,6 +111,25 @@ class FeedTests(TestCase):
         stream.size = 16
         return stream
 
+    def test_motion_probe_does_not_consume_or_publish_pixels(self):
+        left, right = self.attach(), self.attach("browser")
+        for stream in (left, right):
+            burst(stream)
+        self.feeds.take(self.turn, sequence=True)
+        self.clock.return_value = 101.0
+        burst(left, first=7, end=101.0)
+        self.assertEqual(self.feeds.motion(self.turn), 0)
+        burst(right, first=7, end=101.0, red=120)
+        self.assertGreater(self.feeds.motion(self.turn), 0.1)
+        self.assertEqual(self.feeds.last, {"mujoco": 3, "browser": 3})
+        self.assertEqual(self.feeds.delivered, 3)
+        self.preview.assert_called_once()
+        self.feeds.mark()
+        self.assertFalse(self.feeds._grid)
+        self.turn.set()
+        with self.assertRaisesRegex(ValueError, "^interrupted$"):
+            self.feeds.motion(self.turn)
+
     def test_registration_limits_release_all_samples_and_clear_preview(self):
         streams = [self.attach()]
         with self.assertRaisesRegex(ValueError, "invalid_feed"):
@@ -173,6 +192,22 @@ class FeedTests(TestCase):
         self.assertEqual(clip.shape, (2, 480, 768, 3))
         self.assertEqual(meta["fps"], 6)
         self.assertEqual(clip[:, 0, 0, 0].tolist(), [11, 12])
+
+    def test_reading_target_keeps_native_resolution_for_cloud_video(self):
+        self.feeds.detail_key = "browser"
+        for i, key in enumerate(("gazebo", "mujoco", "foxglove", "browser")):
+            self.feeds.attach(key, **({"browser_pid": 77} if key == "browser" else {"window": window()}))
+            stream = self.feeds.sources[key]
+            self.assertEqual((stream.width,stream.height),(768,480))
+            stream.width = stream.height = 2
+            stream.size = 16
+            burst(stream, red=10+i*30)
+        clip, meta = self.feeds.take(self.turn, sequence=True, count=2)
+        self.assertEqual(clip.shape, (2,480,1024,3))
+        self.assertEqual(meta["detail_view"], "browser")
+        self.assertEqual(clip[:, 0, 0, 0].tolist(), [101, 102])
+        self.assertEqual(clip[-1, ::160,-1,0].tolist(), [12,42,72])
+        self.assertEqual(len(meta["ranges"]), 4)
 
     def test_readable_window_uses_large_left_area_without_losing_tracking(self):
         self.feeds.compact = True

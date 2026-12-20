@@ -1,43 +1,8 @@
 #!/bin/sh
-# Add a user-owned Finder/Spotlight shortcut for this checkout. No login items.
+# Add or upgrade the Finder / Spotlight icon for this checkout. No login items.
 set -eu
 cd -P -- "$(dirname -- "$0")"
 test "$(/usr/bin/uname -s)" = Darwin
 test -x .venv/bin/python && test -x Skydive.command || { echo 'Set up Skydive.command first.' >&2; exit 1; }
 umask 077
-app="$HOME/Applications/Skydive Agent.app"
-mkdir -p "$HOME/Applications"
-if [ -e "$app" ] || [ -L "$app" ]; then
-    if [ ! -L "$app" ] && [ "$(readlink "$app/Contents/Resources/checkout" || :)" = "$PWD" ]; then
-        echo "$app"
-        exit 0
-    fi
-    echo 'An existing application already uses this name.' >&2
-    exit 1
-fi
-mkdir "$app"
-mkdir "$app/Contents" "$app/Contents/Resources" "$app/Contents/MacOS"
-ln -s "$PWD" "$app/Contents/Resources/checkout"
-cat >"$app/Contents/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>Skydive</string>
-<key>CFBundleName</key><string>Skydive Agent</string>
-<key>CFBundleIdentifier</key><string>io.github.choisungjin.skydive.launcher</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
-<key>LSUIElement</key><true/>
-</dict></plist>
-PLIST
-cat >"$app/Contents/MacOS/Skydive" <<'LAUNCH'
-#!/bin/sh
-set -eu
-cd -P -- "$(dirname -- "$0")/../Resources/checkout"
-if .venv/bin/python -E -s -B -m skydive.agent show >/dev/null 2>&1; then
-    exit 0
-fi
-# Preserve the same macOS permission identity as the normal .command launch.
-exec /usr/bin/open "$PWD/Skydive.command"
-LAUNCH
-chmod 700 "$app/Contents/MacOS/Skydive"
-echo "$app"
+exec .venv/bin/python -I -B integrations/macos/install_launcher.py

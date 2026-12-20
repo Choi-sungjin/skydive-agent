@@ -5,7 +5,8 @@ from threading import Thread
 import subprocess
 from time import monotonic
 
-from .video import WindowVideo, availability
+from . import rolling
+from .video import WindowVideo, availability, _recent
 
 
 def encoder():
@@ -88,6 +89,7 @@ class DirectVideo:
         self.captured = 0.0
         self.metadata = None
         self.dropped_frames = 0
+        self._grid = None
         self._last = 0
         self._since = 0.0
         self._pending_drops = 0
@@ -96,6 +98,7 @@ class DirectVideo:
         """Seal the pre-action interval, including samples still in the native pipe."""
         if self.realtime:
             self._since = monotonic()
+            self._grid = None
 
     def close(self):
         if self.stream:
@@ -105,6 +108,7 @@ class DirectVideo:
                 self.dropped_frames += skipped
                 self._pending_drops += skipped
         self.target = self.stream = self.metadata = None
+        self._grid = None
         self._last = 0
         self._since = 0.0
 
@@ -122,18 +126,47 @@ class DirectVideo:
             self.stream = WindowVideo(app, browser_pid=pid, document=document, window=window, **options)
             self.stream.start(self.stopped)
             self.target = target
+        return self._read(app, fresh)
+
+    def motion(self):
+        """Inspect the already-bound stream without allocating a second subscription."""
+        stream = self.stream
+        if not self.realtime or stream is None or stream.done.is_set():
+            raise RuntimeError("stream_stopped")
+        with stream.changed:
+            recent = _recent(stream.samples, self._last, self._since, stream.fps, monotonic())
+            if not recent or not self._grid:
+                return 0.
+            return rolling.motion(self._grid, rolling.sample(recent[-1].pixels))
+
+    def poll(self, turn):
+        """Return a fresh pair or segment from the same live target, without reopening it."""
+        if not self.realtime or not self.target or self.stream is None or self.stream.done.is_set():
+            raise RuntimeError("stream_stopped")
+        if turn.is_set():
+            raise RuntimeError("interrupted")
+        return self._read(self.target[0], False, turn)
+
+    def _read(self, app, fresh, turn=None):
         stream = self.stream
         if self.realtime:
-            self.metadata = None
+            if turn is None:
+                self.metadata = None
             if fresh:
                 self.mark_action()
-            segment = stream.latest(self._last, self.stopped, since=self._since)
+            if turn is None:
+                segment = stream.latest(self._last, self.stopped, since=self._since)
+            else:
+                segment = stream.latest(self._last, turn, since=self._since, blocking=False)
+                if segment is None:
+                    return None
             pixels, first, end = segment.pixels, segment.first, segment.last
             count = end - first + 1
             if (not 2 <= count <= stream.frames or first <= self._last
                     or segment.started <= self._since or segment.ended <= segment.started):
                 raise RuntimeError("incomplete_video")
             self.captured = segment.ended
+            self._grid = segment.grid
         else:
             start = stream.count + (stream.frames // 2 if fresh else 0)
             pixels, end = stream.clip(start, self.stopped)
@@ -167,7 +200,11 @@ class DirectVideo:
                         total_dropped_frames=self.dropped_frames)
             self._pending_drops = 0
             self._last = end
+        if turn is not None and turn.is_set():
+            raise RuntimeError("interrupted")
         self.clips += 1
         self.frames += count
+        if turn is not None:
+            return data, meta
         self.metadata = meta
         return data

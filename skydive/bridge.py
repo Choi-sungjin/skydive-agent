@@ -15,7 +15,7 @@ from .engine import Engine, ROOT
 from .goals import LIMIT, PLANNERS, mission
 from .hangul import compose
 from .composer import Composer, HangulEntry
-from . import frame_media, voice
+from . import frame_media, shortcuts, voice
 from .automatic import DesktopSession
 from .identity import badge
 from .inbox import Inbox
@@ -191,7 +191,14 @@ def summary(result):
         lines = [driver, f"{len(steps)}단계  ·  {media}"]
         live_report=result.get("native")
         if isinstance(live_report,dict):
-            lines.append(f'실제 창 {len(live_report.get("apps",[]))}개 · 추가 영상 전송 {live_report.get("updates",0)}회')
+            lines.append(f'실제 창 {len(live_report.get("apps",[]))}개')
+        else:
+            live_report=result
+        if live_report.get("updates"):
+            lines.append(f'같은 추론에 추가 영상 수신 확인 {live_report["updates"]}회')
+        fresh=live_report.get("visual_refresh") or {}
+        if fresh.get("sent"):
+            lines.append(f'새 영상 요청 {fresh["sent"]}회 · 새 응답 사용 {fresh.get("selected",0)}회')
         if result.get("refreshed"):
             lines.append("새로고침 검증 완료")
         if (position := result.get("placement")) and position.get("confirmed"):
@@ -228,7 +235,6 @@ def summary(result):
                 "gazebo_stale_stats": "Gazebo Sim이 최신 상태를 보내지 않았습니다.",
                 "gazebo_action_unconfirmed": "Gazebo Sim의 시간 또는 단계 변화가 확인되지 않았습니다.",
                 "mujoco_action_unconfirmed": "MuJoCo 동작을 확인하지 못했습니다.",
-                "missing_window": "대상 창이 없습니다. 실제 앱 이름을 지시에 포함해 주세요.",
                 "invalid_auto_grant": "선택한 모델에서 자동 모드를 다시 켜세요.",
                 "gazebo_not_available": "실제 Gazebo Sim 설치를 확인하세요.",
                 "simulator_not_owned": "세션이 연 시뮬레이터 창만 제어할 수 있습니다.",
@@ -242,7 +248,6 @@ def summary(result):
                 "ambiguous_window": "하나의 창을 확인할 수 없어 조작을 멈췄습니다.",
                 "premature_cue": "예약한 동작은 신호가 들린 후에만 실행할 수 있습니다.",
                 "native_unverified": "앱에서 동작 결과를 확인할 수 없습니다.",
-                "video_timeout": "창의 새 영상이 늦어졌습니다. 최소화된 창이 있는지 확인하세요.",
                 "provider_timeout": "모델이 제한 시간 안에 답하지 않아 작업을 중단했습니다.",
                 "simulator_closed": "시뮬레이션 창이 닫혔습니다. MuJoCo 설치와 화면 설정을 확인하세요.",
                 "simulator_timeout": "시뮬레이션에서 최신 영상을 받지 못했습니다.",
@@ -254,7 +259,10 @@ def summary(result):
                 "invalid_delivery": "모델이 제안한 문서 작업의 순서를 확인할 수 없습니다.",
                 "scroll_limit": "페이지 끝에 도달했거나 화면이 이동하지 않았습니다.",
                 "source_changed": "원래 페이지가 바뀌어 남은 문서 작업을 중단했습니다.",
-                "planner_blocked": "모델이 진행하지 못했습니다. ‘대상 다시 선택’에서 창이나 주소를 확인하세요.",
+                "planner_blocked": "모델이 진행하지 못했습니다. 원하는 창을 앞으로 가져오고 지시를 다시 보내세요.",
+                "missing_window": "볼 수 있는 창이 없습니다. 작업할 창을 앞으로 가져오거나 앱 이름을 포함해 다시 요청하세요.",
+                "video_timeout": "창 영상이 제때 도착하지 않았습니다. 해당 창이 보이는지와 메모리 사용량을 확인하세요.",
+                "stale_video": "영상 지연으로 동작을 멈췄습니다. 창이 다시 보이면 새 지시를 보내세요.",
                 "window_unavailable": "창이 닫히거나 최소화되었습니다. 다시 연 뒤 대상을 선택하세요.",
                 "browser_not_visible": "브라우저가 보이지 않습니다. 창이나 주소를 다시 확인하세요.",
                 "model_not_confirmed": "선택한 모델과 추론 수준을 확인할 수 없습니다.",
@@ -785,6 +793,7 @@ class Bridge(Gtk.Application):
         super().__init__(application_id="io.github.choisungjin.skydive.agent")
         self.window = self.server = self.timer = self.running = self.current = None
         self.native_input = native_input
+        self.shutting_down = False
         self.bar = None
         self.engine = Engine()
         self.gate = Gate()
@@ -810,6 +819,7 @@ class Bridge(Gtk.Application):
         self.retry_scope = None
         self.dialog = None
         self.shortcut = None
+        self.hotkeys = shortcuts.load()
         self.stop_key = self.summon_key = False
 
     def do_startup(self):
@@ -831,14 +841,35 @@ class Bridge(Gtk.Application):
     def receive(self, request):
         # Local launcher only. Never inject text, read drafts or grant approval.
         if request == {"op":"show"}:
+            if self.shutting_down or (self.bar and self.bar.closing):
+                return {"ok":False, "error":"closing"}
             GLib.idle_add(self.present_prompt)
             return {"ok": True}
         return self.inbox.receive(request)
 
     def present_prompt(self):
-        if self.bar and self.bar.started and not self.dialog:
-            self.bar.post("show")
+        if self.shutting_down:
             return False
+        if self.bar is None and self.native_input and self.server and not self.dialog and not self.running:
+            from .vibe import Vibe
+            self.bar = Vibe(self)
+            if not self.bar.start():
+                self.bar = None
+        if self.bar and not self.bar.closing:
+            if not self.bar.started:
+                self.bar.show_on_ready = True
+                return False
+            if self.dialog and hasattr(self.dialog, "bar_original"):
+                # Abandon unapproved target picks. Recover only the local draft,
+                # never a microphone or automatic permission.
+                if self.dialog.goal._marked:
+                    return self.present_desk()
+                self.dialog.response(Gtk.ResponseType.CANCEL)
+                return False
+            if not self.dialog:
+                self.bar.sync()
+                self.bar.post("show")
+                return False
         return self.present_desk()
 
     def present_desk(self):
@@ -1163,15 +1194,35 @@ class Bridge(Gtk.Application):
                 GLib.idle_add(complete,True)
         Thread(target=play,daemon=True).start()
 
+    def shortcut_state(self):
+        return {"hotkeys":self.hotkeys,
+                "hotkeyHint":shortcuts.hint(self.hotkeys, self.summon_key, self.stop_key)}
+
+    def set_hotkeys(self, preset):
+        if not shortcuts.save(preset):
+            return False
+        self.close_shortcut()
+        self.hotkeys = preset
+        self.start_shortcut()
+        return True
+
+    def update_shortcut(self):
+        self.window.get_titlebar().set_subtitle(self.shortcut_state()["hotkeyHint"])
+        self.halt.set_tooltip_text("다른 앱에서도 " + shortcuts.PRESETS[self.hotkeys] + "F12로 작업 중지"
+                                   if self.stop_key else "이 창에서 Esc로 중지")
+
     def start_shortcut(self):
         # Register specific hotkeys without listening to other keyboard events.
+        self.stop_key = self.summon_key = False
+        self.update_shortcut()
         binary = ROOT / ".build/stop-hotkey"
-        if not binary.is_file():
+        if self.hotkeys == "off" or not binary.is_file():
             return
         try:
             proc = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                     stderr=subprocess.DEVNULL, text=True,
-                                    env=dict(os.environ,SKYDIVE_NATIVE_INPUT="1" if self.native_input else "0"))
+                                    env=dict(os.environ, SKYDIVE_HOTKEYS=self.hotkeys,
+                                             SKYDIVE_NATIVE_INPUT="1" if self.native_input else "0"))
         except OSError:
             return
         self.shortcut = proc
@@ -1189,9 +1240,6 @@ class Bridge(Gtk.Application):
         if event == "stop":
             self.stop()
         elif event == "summon":
-            if self.bar and self.bar.started and not self.dialog:
-                self.bar.post("toggle")
-                return False
             return self.present_prompt()
         elif event in ("ready", "unavailable"):
             self.stop_key = event == "ready"
@@ -1199,11 +1247,7 @@ class Bridge(Gtk.Application):
             self.summon_key = event == "summon_ready"
         elif event == "disconnected":
             self.stop_key = self.summon_key = False
-        hint = "중지 ⌃⇧F12" if self.stop_key else "중지 Esc"
-        if self.summon_key:
-            hint = "명령 ⌃⇧Space  ·  " + hint
-        self.window.get_titlebar().set_subtitle(hint)
-        self.halt.set_tooltip_text("다른 앱에서도 Ctrl+Shift+F12로 작업 중지" if self.stop_key else "이 창에서 Esc로 중지")
+        self.update_shortcut()
         return False
 
     def close_shortcut(self):
@@ -1282,6 +1326,10 @@ class Bridge(Gtk.Application):
             self.refresh()
             self.select.set_active_id(str(number))
         bar_request = hasattr(dialog, "bar_original") and self.bar is not None
+        if bar_request and response != Gtk.ResponseType.OK and not dialog.goal._marked:
+            text = dialog.goal.committed()
+            if text != dialog.bar_original:
+                self.bar.post("recover", text=text, original=dialog.bar_original)
         dialog.destroy()
         self.dialog = None
         if bar_request:
@@ -1334,11 +1382,9 @@ class Bridge(Gtk.Application):
         if key == "local":
             notice = "기기 내 명령어  ·  라이브와 문서는 별도 검토 후 실행합니다."
         elif key in VIDEO_PROFILES:
-            notice = "라이브에서 승인한 창의 MP4 영상이 Gemini로 전달됩니다. 일반 요청은 텍스트만 보냅니다."
-        elif key == frame_media.MUSE:
-            notice = "라이브와 문서 작업에서 승인한 창을 이 Mac의 Muse Glimmer 1.5에 전달합니다."
-        elif key == frame_media.LOCAL:
-            notice = "라이브와 문서 작업에서 승인한 창의 영상 프레임을 이 Mac의 Qwen3-VL에 전달합니다."
+            notice = "라이브에서 승인한 창의 MP4 영상이 선택한 모델로 전달됩니다. 일반 요청은 텍스트만 보냅니다."
+        elif key in frame_media.LOCALS:
+            notice = "라이브와 문서 작업에서 승인한 창의 영상을 이 Mac에서 실행하는 모델로 전달합니다."
         elif key in frame_media.PROFILES:
             notice = "라이브와 문서 작업에서 영상 프레임 직접 전달을 선택할 수 있습니다. 일반 요청은 텍스트만 보냅니다."
         else:
@@ -1694,7 +1740,12 @@ class Bridge(Gtk.Application):
         try:
             while (job := self.jobs.get()) is not None:
                 if isinstance(job,DesktopSession):
-                    job.close()
+                    try:
+                        job.close()
+                    except Exception:
+                        # A window that disappeared must not kill the sole
+                        # worker and leave all future submissions waiting.
+                        GLib.idle_add(self.feedback.set_text, "이전 작업의 창 정리를 확인하세요.")
                     continue
                 item, command, agent, *grant = job
                 try:
@@ -1782,6 +1833,7 @@ class Bridge(Gtk.Application):
             self.refresh()
 
     def do_shutdown(self):
+        self.shutting_down = True
         if self.bar:
             self.bar.close()
         self.engine.stopped.set()
@@ -1810,4 +1862,5 @@ class Bridge(Gtk.Application):
 
 
 if __name__ == "__main__":
-    raise SystemExit(Bridge(audio=voice.status(),native_input=True).run([]))
+    from .startup import launch
+    raise SystemExit(launch(lambda: Bridge(audio=voice.status(), native_input=True).run([])))

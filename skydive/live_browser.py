@@ -120,7 +120,37 @@ class _Resources(HTMLParser):
             self.assets[url] = {"link": "stylesheet", "script": "script", "img": "image"}[tag]
 
 
-def _asset(url, kind):
+class _AssetLink:
+    """One document, one checked endpoint. No response, redirect or cookie cache."""
+
+    def __init__(self):
+        self.connection = self.endpoint = None
+
+    def close(self):
+        if self.connection is not None:
+            self.connection.close()
+        self.connection = self.endpoint = None
+
+    def take(self, host, address):
+        if (self.connection is not None and self.endpoint == (host, address)
+                and self.connection.sock is not None):
+            link, self.connection = self.connection, None
+            return link
+        self.close()
+        tls = ssl.create_default_context()
+        link = HTTPSConnection(host, timeout=3, context=tls)
+        # Never let http.client reopen an unpinned socket automatically.
+        link.auto_open = False
+        with socket.create_connection((str(address), 443), timeout=3) as raw:
+            link.sock = tls.wrap_socket(raw, server_hostname=host)
+        return link
+
+    def put(self, host, address, link):
+        self.close()
+        self.endpoint, self.connection = (host, address), link
+
+
+def _asset(url, kind, link=None):
     # Pin the TLS connection to a validated address, just like browser._fetch.
     if kind not in _ASSET_TYPES or not public_url(url):
         raise ValueError("invalid_asset")
@@ -130,21 +160,26 @@ def _asset(url, kind):
     if not addresses or any(not a.is_global or a.is_multicast or a.is_reserved for a in addresses):
         raise ValueError("private_address")
     address = min(addresses, key=lambda a: a.version)
-    with socket.create_connection((str(address), 443), timeout=3) as sock:
-        conn = HTTPSConnection(parts.hostname, timeout=3)
-        conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=parts.hostname)
-        try:
-            path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
-            conn.request("GET", path, headers={"Connection": "close"})
-            res = conn.getresponse()
-            mime = res.headers.get_content_type()
-            if res.status != 200 or mime not in _ASSET_TYPES[kind] or res.headers.get("Content-Disposition"):
-                raise ValueError("invalid_asset")
-            body = res.read(LIMIT + 1)
-            if len(body) > LIMIT:
-                raise ValueError("large_asset")
-            return body, mime
-        finally:
+    pool = link or _AssetLink()
+    conn = pool.take(parts.hostname, address)
+    try:
+        path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
+        conn.request("GET", path)
+        res = conn.getresponse()
+        mime = res.headers.get_content_type()
+        if res.status != 200 or mime not in _ASSET_TYPES[kind] or res.headers.get("Content-Disposition"):
+            raise ValueError("invalid_asset")
+        body = res.read(LIMIT + 1)
+        if len(body) > LIMIT or res.length not in (None, 0):
+            raise ValueError("invalid_asset_length")
+        if not res.isclosed() and (res.read(1) or not res.isclosed()):
+            raise ValueError("invalid_asset_length")
+        if link is not None and not res.will_close and conn.sock is not None:
+            link.put(parts.hostname, address, conn)
+            conn = None
+        return body, mime
+    finally:
+        if conn is not None:
             conn.close()
 
 
@@ -249,6 +284,7 @@ class LiveBrowser(Browser):
         self._anchors = None
         self._history = []
         self._assets = {}
+        self._asset_link = _AssetLink()
         self._budget = 0
         self._until = 0
         self._site = None
@@ -285,6 +321,7 @@ class LiveBrowser(Browser):
         self._document_url = None
         self._snapshot = ""
         self._assets.clear()
+        self._asset_link.close()
         context = self._browser.new_context(offline=True, service_workers="block", accept_downloads=False,
                                             no_viewport=True, permissions=[])
         context.route("**/*", self._route)
@@ -306,6 +343,7 @@ class LiveBrowser(Browser):
                     return route.abort()
                 self._allowed = None
                 self._assets.clear()
+                self._asset_link.close()
                 if req.url == HOME and not self._auto_page:
                     body = DEMO.encode()
                 elif _same_host(req.url, self._site) and self._page_allowed(req.url):
@@ -323,7 +361,7 @@ class LiveBrowser(Browser):
             if (req.resource_type not in _ASSET_TYPES or self._assets.pop(req.url, None) != req.resource_type
                     or self._budget <= 0 or monotonic() > self._until):
                 return route.abort()
-            body, mime = _asset(req.url, req.resource_type)
+            body, mime = _asset(req.url, req.resource_type, self._asset_link)
             self._budget -= len(body)
             if self._budget < 0:
                 return route.abort()
@@ -339,6 +377,7 @@ class LiveBrowser(Browser):
         super().close()
         self._history.clear()
         self._assets.clear()
+        self._asset_link.close()
         self._site = None
         self._auto_page = False
 

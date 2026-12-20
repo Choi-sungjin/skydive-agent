@@ -55,6 +55,13 @@ def launchable(goal):
 AVAILABLE = (*DIRECT,*frame_media.PROFILES)
 
 
+def foreground_watch(goal):
+    """Bare continuous requests follow one pinned window, never an old session list."""
+    from .native_apps import CONTINUOUS, WEB, named
+    return bool(CONTINUOUS.search(goal) and not re.search(WEB, goal, re.I)
+                and not set(named(goal)) - {"browser"})
+
+
 def visual_prompt(allowed):
     """Describe only actions available for this turn."""
     capabilities = {
@@ -245,6 +252,10 @@ class DesktopSession:
         if pinned is not None and pinned[0]!=active:
             raise ValueError("foreground_changed")
         self._current=active
+        if foreground_watch(scope.goal):
+            if pinned is None or (not active and not self._native_current):
+                raise ValueError("missing_window")
+            return None
         if self.browser is None:
             self.browser=LiveBrowser((),auto_navigation=True)
         self.check(scope)
@@ -256,6 +267,11 @@ class DesktopSession:
         current,self._native_current=self._native_current,None
         if current and (not self.real_apps or self.real_apps.current()!=current):
             raise ValueError("foreground_changed")
+        if foreground_watch(run.scope.goal):
+            from .foreground import ForegroundObserver, PinnedView
+            view = PinnedView(self._current, self.real_apps, current, run.scope.goal)
+            run.native = ForegroundObserver(view, run)
+            return
         if self.lab is None and (request_native(run.scope.goal) or current):
             if self.real_apps is None:
                 self.real_apps=RealApps(self.browser)
@@ -291,6 +307,11 @@ class DesktopSession:
     def start_native(self,run):
         """Rollback incomplete setup without taking down the user's earlier session."""
         run.before_effect()
+        if foreground_watch(run.scope.goal):
+            # No app start, focus, navigation, or reuse of a hidden tab.
+            run.native.start(run)
+            run.before_effect()
+            return
         pool = run.native.apps
         previous = pool.apps.copy()
         browser_was_active = pool.browser.active
@@ -324,6 +345,9 @@ class DesktopSession:
         return key
 
     def remember(self,run):
+        if getattr(run, "native", None) and foreground_watch(run.scope.goal):
+            # A later control task must not inherit observations or permissions.
+            return
         if not self.revoked.is_set() and run.answer and not run.error:
             self.previous=(self.previous+[dict(request=run.user_goal[:500],answer=run.answer[:750])])[-3:]
             self.past_windows=list(run.windows.values())[:4]

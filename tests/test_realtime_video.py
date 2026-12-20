@@ -89,6 +89,31 @@ class RealtimeSegments(TestCase):
         self.open.assert_called_once_with("browser", browser_pid=42, window=None, document=None,
                                           sequence=True, realtime=True, preview=preview)
 
+    @skipUnless(np is not None, "RGB output requires NumPy")
+    def test_incremental_visual_poll_is_nonblocking_and_tracks_only_bound_target(self):
+        stream = source(sequence=True)
+        owner = self.subscription(stream)
+        append(stream, sample(1, 99.83, 5), sample(2, 100., 6))
+        owner.read("browser", pid=42)
+        original = owner.metadata
+        with patch.object(stream.changed, "wait", side_effect=AssertionError("blocked")):
+            self.assertIsNone(owner.poll(self.stop))
+            self.assertEqual(owner.motion(), 0.0)
+            self.clock.return_value = 101.
+            append(stream, sample(7, 100.83, 205), sample(8, 101., 206))
+            self.assertGreater(owner.motion(), 0.1)
+            pixels, updated = owner.poll(self.stop)
+            self.assertEqual(pixels[:, 0, 0, 0].tolist(), [205, 206])
+            self.assertEqual((updated["first_frame"], updated["last_frame"]), (7, 8))
+            self.assertIs(owner.metadata, original)
+            self.assertIsNone(owner.poll(self.stop))
+            owner.mark_action()
+            self.assertIsNone(owner._grid)
+            stream.done.set()
+            with self.assertRaisesRegex(RuntimeError, "stream_stopped"):
+                owner.poll(self.stop)
+        self.open.assert_called_once()
+
     def test_after_action_discards_dequeued_and_in_flight_pre_action_frames(self):
         stream = source()
         owner = self.subscription(stream)

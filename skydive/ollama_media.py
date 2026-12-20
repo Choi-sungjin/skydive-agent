@@ -52,6 +52,8 @@ def _post(path, payload, stopped, timeout, *, port=11434):
         monitor.start()
         _guard(stopped)
         connection.request("POST", path, body, {"Content-Type": "application/json"})
+        if path in ("/api/chat", "/api/generate") and hasattr(stopped, "media_sent"):
+            stopped.media_sent()
         response = connection.getresponse()
         if response.status != 200:
             if response.status == 404:

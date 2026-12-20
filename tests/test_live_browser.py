@@ -3,9 +3,9 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from skydive.live_browser import LiveBrowser, _asset, _Resources, _safe_text, _viewport
+from skydive.live_browser import LiveBrowser, _AssetLink, _asset, _Resources, _safe_text, _viewport
 
 SITE = "https://www.python.org/"
 FIXTURE = "https://example.org/"
@@ -49,6 +49,72 @@ class LiveBrowserPolicyTests(TestCase):
                 with self.assertRaises(ValueError):
                     _asset(FIXTURE + "main.css", "stylesheet")
                 connect.assert_not_called()
+
+    def test_static_connections_are_pinned_and_closed_on_new_document(self):
+        browser = LiveBrowser([FIXTURE])
+        self.addCleanup(browser.close)
+        pool = browser._asset_link
+        def lookup(ip):
+            return [(0, 0, 0, "", (ip, 443))]
+        def client(*args, **kwargs):
+            link = Mock()
+            res = link.getresponse.return_value
+            res.status = 200
+            res.headers.get_content_type.return_value = "text/css"
+            res.headers.get.return_value = None
+            res.read.return_value = b"body{}"
+            res.isclosed.return_value = True
+            res.will_close = False
+            res.length = 0
+            return link
+        with patch("socket.getaddrinfo", return_value=lookup("1.1.1.1")) as dns, \
+                patch("socket.create_connection") as connect, \
+                patch("ssl.create_default_context") as tls, \
+                patch("skydive.live_browser.HTTPSConnection", side_effect=client):
+            for name in ("one", "two"):
+                self.assertEqual(_asset(FIXTURE+name+".css","stylesheet",pool),(b"body{}","text/css"))
+            self.assertEqual(connect.call_count,1)
+            self.assertEqual(dns.call_count,2)
+            self.assertEqual(tls.return_value.wrap_socket.call_args.kwargs["server_hostname"],"example.org")
+            first=pool.connection
+            self.assertIs(first.auto_open,False)
+            self.assertEqual(first.request.call_count,2)
+            dns.return_value=lookup("127.0.0.1")
+            with self.assertRaisesRegex(ValueError,"private_address"):
+                _asset(FIXTURE+"three.css","stylesheet",pool)
+            self.assertEqual(first.request.call_count,2)
+            dns.return_value=lookup("8.8.8.8")
+            _asset(FIXTURE+"new.css","stylesheet",pool)
+            first.close.assert_called_once()
+            self.assertEqual(connect.call_count,2)
+            second=pool.connection
+            _asset("https://other.example.org/style.css","stylesheet",pool)
+            second.close.assert_called_once()
+            third=pool.connection
+            browser.close()
+            third.close.assert_called_once()
+            self.assertIsNone(pool.connection)
+
+    def test_unverified_response_never_reenters_pool(self):
+        for length in (1,0):
+            pool=_AssetLink()
+            conn=Mock()
+            res=conn.getresponse.return_value
+            res.headers.get.return_value=None
+            res.headers.get_content_type.return_value="text/css"
+            res.status=200
+            res.read.return_value=b""
+            res.length=length
+            res.will_close=True
+            with patch("socket.getaddrinfo",return_value=[(0,0,0,"",("1.1.1.1",443))]), \
+                    patch.object(pool,"take",return_value=conn):
+                if length:
+                    with self.assertRaisesRegex(ValueError,"invalid_asset_length"):
+                        _asset(FIXTURE+"a.css","stylesheet",pool)
+                else:
+                    _asset(FIXTURE+"a.css","stylesheet",pool)
+                conn.close.assert_called_once()
+                self.assertIsNone(pool.connection)
 
     def test_rejects_sensitive_inputs(self):
         for text in ("", " ", "123456", "123-456-7890", "sk-example", "otp: 1234", "password",

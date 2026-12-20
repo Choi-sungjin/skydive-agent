@@ -33,6 +33,7 @@ class Segment:
     started: float
     ended: float
     held: int = 0
+    grid: bytes = field(default=b"", repr=False, compare=False)
 
 
 def _recent(samples, after, since, fps, now):
@@ -91,7 +92,7 @@ class WindowVideo:
     """One producer with bounded history. Inference never blocks the reader."""
 
     def __init__(self, app, *, browser_pid=None, document=None, hd=False, window=None, sequence=False,
-                 realtime=False, preview=None, child_root=None):
+                 realtime=False, preview=None, child_root=None, foreground=False):
         self.app = app
         self.hd = hd
         self.sequence = sequence
@@ -106,6 +107,8 @@ class WindowVideo:
             self.fps = 6
             self.frames = 6 if sequence else 9
         self.size = self.width * self.height * 4
+        if foreground and (window is None or not realtime or browser_pid is not None or document is not None):
+            raise ValueError("invalid_foreground_binding")
         if child_root is not None:
             # Match the signed pid_t and unsigned CGWindowID checks in ChildTarget.
             owner = getattr(window, "pid", None)
@@ -115,9 +118,11 @@ class WindowVideo:
                     or type(number) is not int or not 0 < number < 2**32
                     or browser_pid is not None or document is not None):
                 raise ValueError("invalid_simulator_binding")
-            self.selector = ["--watch-child", str(child_root), str(owner), str(number)]
+            self.selector = ["--watch-front-child" if foreground else "--watch-child",
+                             str(child_root), str(owner), str(number)]
         elif window is not None:
-            self.selector = ["--watch-window", str(window.pid), window.bundle, str(window.window)]
+            self.selector = ["--watch-front-window" if foreground else "--watch-window",
+                             str(window.pid), window.bundle, str(window.window)]
         elif app == "browser":
             if type(browser_pid) is not int or browser_pid < 2:
                 raise ValueError("missing_owned_browser")
@@ -247,7 +252,7 @@ class WindowVideo:
         bgra = np.frombuffer(raw, dtype=np.uint8).reshape(len(packets), self.height, self.width, 4)
         return bgra[:, :, :, 2::-1].copy()
 
-    def latest(self, after, cancelled, *, since=0.0):
+    def latest(self, after, cancelled, *, since=0.0, blocking=True):
         """Wait for at least two new stream samples after the last action."""
         if not self.realtime:
             raise RuntimeError("stream_format_changed")
@@ -258,6 +263,8 @@ class WindowVideo:
                 recent = _recent(self.samples, after, since, self.fps, now)
                 if recent:
                     break
+                if not blocking:
+                    return None
                 if now >= deadline:
                     raise RuntimeError("video_timeout")
                 self.changed.wait(timeout=.1)
@@ -268,7 +275,8 @@ class WindowVideo:
         first, last = selected[0], selected[-1]
         pixels = self._pixels([s.pixels for s in selected])
         held = sum(a.observed == b.observed for a, b in zip(selected, selected[1:]))
-        return Segment(pixels, first.number, last.number, first.sampled, last.sampled, held)
+        from .rolling import sample
+        return Segment(pixels, first.number, last.number, first.sampled, last.sampled, held, sample(last.pixels))
 
     def clip(self, after, cancelled):
         if self.realtime:

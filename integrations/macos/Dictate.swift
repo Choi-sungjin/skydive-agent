@@ -187,15 +187,16 @@ private func record(apple: Bool) -> Reply {
     return ["ok": true, "text": text]
 }
 
-// The tap must never block on pipe I/O. Stop instead of queuing more than
-// one second of unconsumed audio when the recognizer cannot keep up.
+// The tap never writes the pipe. Allow a brief scheduler stall while a
+// local model loads, then fail closed. This is a ceiling, not a delay:
+// every loop drains all available bytes immediately (576 KB max at 48 kHz).
 private final class StreamBuffer {
     private let lock = NSLock()
     private let limit: Int
     private var bytes = Data()
     private var failed = false
 
-    init(rate: Int) { limit = rate * MemoryLayout<Float>.size }
+    init(rate: Int) { limit = 3 * rate * MemoryLayout<Float>.size }
 
     func append(_ buffer: AVAudioPCMBuffer) {
         lock.lock()
@@ -220,6 +221,7 @@ private final class StreamBuffer {
 // A single JSON line identifies the following mono, little-endian Float32
 // stream. EOF on stdin cancels capture. Never write PCM to a file or terminal.
 private func stream() throws -> Reply? {
+    Thread.current.qualityOfService = .userInitiated
     guard isPipe(STDIN_FILENO), isPipe(STDOUT_FILENO) else { return failed("pipe_required") }
     let control = Control()
     if let error = permissions(apple: false, control: control) { return failed(error) }

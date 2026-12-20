@@ -124,6 +124,19 @@ class GateTests(TestCase):
         self.assertEqual(events[-1][1], b"".join(blocks))
 
     @skipUnless(find_spec("av"), "PyAV is needed for local recognition")
+    def test_language_choice_does_not_supply_any_expected_words(self):
+        with self.assertRaisesRegex(ValueError, "invalid_language"):
+            listening.Listener(None, language="unknown")
+        model = Mock()
+        model.transcribe.return_value = ([], None)
+        for language in ("ko", "en"):
+            with self.assertRaisesRegex(ValueError, "no_speech"):
+                voice._transcribe_pcm(RATE, LOUD * 40, model=model, language=language)
+            _, options = model.transcribe.call_args
+            self.assertEqual(options["language"], language)
+            self.assertIsNone(options["hotwords"])
+
+    @skipUnless(find_spec("av"), "PyAV is needed for local recognition")
     def test_quiet_phrase_has_bounded_gain_and_still_requires_vad(self):
         import numpy as np
         model = Mock()

@@ -2,6 +2,20 @@
 set -eu
 cd -P -- "$(dirname -- "$0")"
 test "$(/usr/bin/uname -s)" = Darwin || { echo 'macOS only' >&2; exit 1; }
+if [ "${1:-}" = --if-needed ]; then
+    for item in SkydiveHost:skydive-host Dictate:dictate WindowStream:window-stream Readout:readout VideoText:video-text ArtifactHost:artifact-host CloseResults:close-results StopHotkey:stop-hotkey LiveWindow:live-window LiveWindowPolicy:live-window LiveWindowPolicy:window-stream LiveWindowPolicy:choose-application ChooseApplication:choose-application AutoWindow:auto-window LiveWindowPolicy:auto-window; do
+        source_file="integrations/macos/${item%:*}.swift"
+        binary=".build/${item#*:}"
+        if [ ! -x "$binary" ] || [ "$source_file" -nt "$binary" ]; then
+            exec ./build-native
+        fi
+    done
+    panel=".build/Skydive Input.app/Contents/MacOS/SkydiveInput"
+    if [ ! -x "$panel" ] || [ integrations/macos/VibeBar.swift -nt "$panel" ] || [ integrations/macos/VibeBar-Info.plist -nt "$panel" ]; then
+        ./build-input
+    fi
+    exit 0
+fi
 mkdir -p .build
 /usr/bin/xcrun swiftc -O -warnings-as-errors integrations/macos/SkydiveHost.swift -o .build/skydive-host
 printf '%s' '{"app":"calculator","action":"status"}' | .build/skydive-host

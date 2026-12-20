@@ -134,7 +134,7 @@ def _renewed(fd):
         return False
 
 
-def _worker(source, emit, *, renewal=None):
+def _worker(source, emit, *, renewal=None, language="ko"):
     """One offline model per opt-in session. Keep hearing onsets while decoding."""
     model = voice._load_whisper(streaming=True)
     emit("loaded")
@@ -147,7 +147,7 @@ def _worker(source, emit, *, renewal=None):
     def recognize():
         while (pcm := pending.get()) is not None:
             try:
-                text = voice._transcribe_pcm(gate.rate, pcm, model=model)
+                text = voice._transcribe_pcm(gate.rate, pcm, model=model, **({"language": language} if language != "ko" else {}))
                 emit("text", " ".join(text.split()))
             except Exception as exc:
                 if str(exc) == "no_speech":
@@ -200,7 +200,7 @@ def _main():
             fd = int(fd)
             if fd < 3 or not stat.S_ISFIFO(os.fstat(fd).st_mode):
                 return 1
-        _worker(sys.stdin.buffer, emit, renewal=fd)
+        _worker(sys.stdin.buffer, emit, renewal=fd, language=os.getenv("SKYDIVE_SPEECH_LANGUAGE", "ko"))
     except Exception as exc:
         code = str(exc)
         emit("error", code if code in ERRORS else "recognition_failed")
@@ -234,7 +234,10 @@ class Listener:
     locally opted-in job is still active, a silent minute ends the session.
     """
 
-    def __init__(self, callback):
+    def __init__(self, callback, *, language="ko"):
+        if language not in ("ko", "en"):
+            raise ValueError("invalid_language")
+        self.language = language
         self.callback = callback
         self.closed = Event()
         self._stop = Event()
@@ -325,6 +328,7 @@ class Listener:
             env = voice._environment()
             if renewal is not None:
                 env["SKYDIVE_IDLE_FD"] = str(renewal)
+                env["SKYDIVE_SPEECH_LANGUAGE"] = self.language
             child = subprocess.Popen(argv, stdin=source, stdout=destination, stderr=subprocess.DEVNULL,
                                      bufsize=0, env=env, pass_fds=() if renewal is None else (renewal,))
             self._children.append(child)

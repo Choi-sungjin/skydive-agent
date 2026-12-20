@@ -95,6 +95,40 @@ class ClaudeMediaTests(TestCase):
             child.communicate.assert_called_once()
             kill.assert_called_once_with(child.pid, media.signal.SIGKILL)
 
+    def test_group_permission_race_falls_back_only_to_owned_live_process(self):
+        for running in (False, True):
+            with self.subTest(running=running), patch.object(subprocess, "Popen") as launch, \
+                    patch.object(media.os, "killpg", side_effect=PermissionError) as signal_group:
+                child = launch.return_value.__enter__.return_value
+                child.pid = 8841
+                child.poll.side_effect = [None, None if running else 0]
+                child.communicate.side_effect = subprocess.TimeoutExpired("test", 1)
+                with self.assertRaisesRegex(ValueError, "^provider_timeout$"):
+                    media._run(["fixture"], {}, ".", b"private", Event(), 1)
+                signal_group.assert_called_once_with(child.pid, media.signal.SIGKILL)
+                self.assertEqual(child.kill.call_count, int(running))
+                child.wait.assert_called_once_with()
+
+    def test_watch_cancellation_with_denied_group_signal_waits_for_direct_child(self):
+        stop, released = Event(), Event()
+
+        def communicate(data, timeout):
+            stop.set()
+            self.assertTrue(released.wait(1))
+            return stream(ASSISTANT, RESULT), None
+
+        with patch.object(subprocess, "Popen") as launch, \
+                patch.object(media.os, "killpg", side_effect=PermissionError):
+            child = launch.return_value.__enter__.return_value
+            child.pid = 8841
+            child.poll.return_value = None
+            child.kill.side_effect = released.set
+            child.communicate.side_effect = communicate
+            with self.assertRaisesRegex(ValueError, "^cancelled$"):
+                media._run(["fixture"], {}, ".", b"private", stop, 1)
+            child.kill.assert_called_once_with()
+            child.communicate.assert_called_once()
+
 
 @skipUnless(find_spec("numpy") and find_spec("PIL"), "Optional RGB transport dependencies not installed")
 class ClaudeFrameTests(TestCase):

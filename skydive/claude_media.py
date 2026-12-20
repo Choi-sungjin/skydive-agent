@@ -4,7 +4,6 @@ The CLI accepts image blocks, not MP4. One turn carries every frame of one
 clip in temporal order. No paths, screenshots, local captions or files.
 """
 import base64
-from contextlib import suppress
 from io import BytesIO
 import json
 import math
@@ -60,19 +59,38 @@ def _message(prompt, frames, fps, stopped):
 
 def _run(argv, env, work, data, stopped, timeout):
     _check(stopped)
-    done = Event()
+    done, denied = Event(), Event()
     with subprocess.Popen(argv, cwd=work, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, start_new_session=True) as proc:
         def kill():
-            if proc.poll() is None:
-                with suppress(ProcessLookupError):
-                    os.killpg(proc.pid, signal.SIGKILL)
+            if proc.poll() is not None:
+                return
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                return
+            except PermissionError:
+                # Darwin can reject a group signal as the CLI exits. The
+                # Popen handle is our only fallback. Never discover or signal
+                # another process by name, app bundle or session membership.
+                if proc.poll() is None:
+                    try:
+                        proc.kill()
+                    except ProcessLookupError:
+                        pass
+                    except PermissionError:
+                        if proc.poll() is None:
+                            denied.set()
 
         def watch():
             while not done.wait(.025):
                 if stopped is not None and stopped.is_set():
                     kill()
                     return
+                # communicate() closes stdin once the payload has drained.
+                # This confirms local handoff only, never model acceptance.
+                if data and proc.stdin.closed is True and hasattr(stopped, "media_sent"):
+                    stopped.media_sent()
 
         # Keep a single communicate() so large stdin frames aren't dropped when
         # the CLI takes longer than a polling interval to start consuming them.
@@ -83,10 +101,12 @@ def _run(argv, env, work, data, stopped, timeout):
         except subprocess.TimeoutExpired:
             kill()
             proc.wait()
-            raise ValueError("provider_timeout") from None
+            raise ValueError("provider_cleanup_failed" if denied.is_set() else "provider_timeout") from None
         finally:
             done.set()
             watcher.join()
+        if denied.is_set():
+            raise ValueError("provider_cleanup_failed")
         _check(stopped)
         return proc.returncode, raw
 
@@ -173,6 +193,8 @@ def ask(profile, prompt, frames, fps, stopped):
                 payload = _message(prompt, frames, fps, stopped)
             code, raw = _run(argv, env, work, payload, stopped, 80)
             reply = _response(raw, code)
+            if hasattr(stopped, "media_sent"):
+                stopped.media_sent()
             _check(stopped)
             return reply
     except OSError:

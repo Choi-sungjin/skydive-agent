@@ -375,3 +375,46 @@ class SteeringTests(TestCase):
         self.assertEqual(self.signal.call_args_list, [
             call(self.first.pid, signal.SIGTERM), call(self.first.pid, signal.SIGKILL)])
         self.assertEqual(self.first.wait.call_count, 2)
+
+    def test_concurrent_visual_refresh_uses_isolated_same_profile_and_discards_stale_history(self):
+        from skydive import rolling
+
+        client = self.open()
+        self.second.on_prompt = lambda: self.second.complete("updated")
+        self.first.on_prompt = lambda: self.first.chunk("obsolete")
+        later = VIDEO + b"later"
+        meta = {"age_ms": 2, "frames": 3}
+        log = []
+
+        def invoke(packet, stop, fresh):
+            if fresh:
+                return client.alternate("latest", packet[0], stop)
+            return client.ask("primary", video=packet[0], interrupt=stop)
+
+        with patch.object(rolling, "FIRST_CHECK", 0.02):
+            result = rolling.decide(
+                HELIUM, self.interrupt, (VIDEO, {}), invoke=invoke,
+                changed=lambda: 0.02 if self.first.started.wait(1) else 0.0,
+                capture=lambda: (later, meta), journal=log,
+            )
+        self.assertEqual(result, ("updated", meta))
+        self.assertTrue(log[0]["sent"] and log[0]["replied"] and log[0]["selected"])
+        self.assertEqual(self.spawn.call_args_list[0], self.spawn.call_args_list[1])
+        self.assertEqual(self.first.sent[2:4], self.second.sent[2:4])
+        self.assertNotIn("primary", str(self.second.sent))
+        self.assertNotIn("latest", str(self.first.sent))
+        self.assertTrue(self.first.done.is_set() and self.second.done.is_set())
+        self.assertFalse(client.parts)
+        client.accept_alternate(0)
+        self.assertEqual(client.turns, 1)
+        self.assertTrue(client.needs_reset)
+
+    def test_secondary_cannot_use_unverified_model_or_request_tools(self):
+        self.second.report = VIDEO_MODELS[NEON]
+        client = self.open()
+        with self.assertRaisesRegex(ValueError, "^model_not_confirmed$"):
+            client.alternate("sensitive", VIDEO, Event())
+        self.assertFalse(self.second.started.is_set())
+        self.assertNotIn("sensitive", str(self.second.sent))
+        self.assertFalse(self.first.done.is_set())
+        self.assertTrue(self.second.done.is_set())

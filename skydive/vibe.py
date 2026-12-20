@@ -13,6 +13,7 @@ from .commands import parse, valid_prose
 from .hangul import compose
 from .identity import badge
 from .ipc import _unique_object
+from .steering import voice_control
 
 
 PANEL = Path(__file__).resolve().parents[1] / ".build/Skydive Input.app/Contents/MacOS/SkydiveInput"
@@ -62,9 +63,23 @@ def event(raw):
         return data
     if op=="auto" and set(data)=={"op","model"} and data["model"] in automatic.AVAILABLE:
         return data
-    if op in ("ready","details","mic","stop","hide","quit","manual","warm_muse") and len(data)==1:
+    if op=="hotkeys" and set(data)=={"op","preset"} and data["preset"] in ("default","alternate","off"):
+        return data
+    if op=="language" and set(data)=={"op","language"} and data["language"] in ("ko","en"):
+        return data
+    if op in ("ready","details","mic","stop","resume","hide","quit","manual","warm","warm_muse","reopen","permissions") and len(data)==1:
         return data
     raise ValueError("invalid_event")
+
+
+def permission_hint(ax,screen,terminal):
+    if ax is None or screen is None:
+        return "기기 권한을 확인하지 못했습니다. 설치 상태를 확인하세요."
+    names = [name for name, ok in (("손쉬운 사용",ax), ("화면 기록",screen)) if not ok]
+    if not names:
+        return ""
+    host="터미널" if terminal=="Apple_Terminal" else "실행 앱"
+    return f"{host}의 {' · '.join(names)} 권한이 필요합니다. 메뉴에서 설정을 확인하세요."
 
 
 class Vibe:
@@ -79,6 +94,10 @@ class Vibe:
         self.profile = None
         self.answer = self.note = ""
         self.started = False
+        self.language = "ko"
+        self.show_on_ready = False
+        self.permission_hint = ""
+        self.probing = False
         self.closing = False
 
     def start(self):
@@ -94,7 +113,33 @@ class Vibe:
         for f in (self._reader,self._writer):
             Thread(target=f,daemon=True).start()
         GLib.timeout_add_seconds(6,self.check_ready)
+        self.check_permissions()
         return True
+
+    def check_permissions(self, *, manual=False):
+        """Probe the actual helper identity. Never request TCC access or read a window."""
+        if self.closing or self.probing:
+            return
+        self.probing=True
+        def worker():
+            from .engine import native, Plan
+            from .video import availability
+            try:
+                ax=native(Plan("editor","status")).get("accessibility")
+                screen=availability().get("permission")
+                hint=permission_hint(ax,screen,os.getenv("TERM_PROGRAM"))
+            except (OSError,RuntimeError,ValueError,AttributeError):
+                hint="기기 권한을 확인하지 못했습니다. 설치 상태를 확인하세요."
+            self.idle(done,hint)
+        def done(hint):
+            self.probing=False
+            if not self.closing:
+                self.permission_hint=hint
+                if manual and not self.desk.running:
+                    self.note=hint or "손쉬운 사용 · 화면 기록 확인 완료"
+                self.sync()
+            return False
+        Thread(target=worker,daemon=True,name="Skydive access status").start()
 
     def check_ready(self):
         if not self.started and not self.closing:
@@ -167,8 +212,8 @@ class Vibe:
                         status=f"실시간 {len(c.views)}창 · {status}"
         elif (not self.recorder and self.session and self.session.loader and self.session.loader.is_alive()):
             status=f"{badge(key)} 준비 중 · 지금 입력 가능"
-        elif self.session and self.session.preparing_muse and self.note=="Muse 준비 중" and not self.recorder:
-            status="Muse 준비 완료" if self.session.loaded else "Muse 준비 실패 · 로컬 설치 확인"
+        elif self.session and self.session.preparing_muse and self.note=="모델 준비 중" and not self.recorder:
+            status="모델 준비 완료" if self.session.loaded else "준비 실패 · 로컬 설치 확인"
         elif self.chat:
             status="답변을 작성하는 중…"
         elif self.recorder:
@@ -181,6 +226,13 @@ class Vibe:
                    running=bool(desk.running),live=live,busy=bool(self.chat or desk.preparing),
                    listening=listening_now,armed=desk.gate.snapshot() is not None,
                    pending=len(desk.inbox.pending()),voice="Whisper" if desk.audio.get("fallback") else "Mac")
+        if self.permission_hint and not (desk.running or self.chat or self.recorder) and desk.gate.snapshot() is not None:
+            state["status"]=self.permission_hint
+        state.update(speechLanguage=self.language,permissionHint=self.permission_hint,
+                     prepareHint=("선택한 모델은 처음 실행할 때 메모리를 많이 사용합니다. 메뉴에서 미리 준비할 수 있습니다."
+                                  if key == frame_media.MUSE else ""),
+                     preparing=bool(self.session and self.session.loader and self.session.loader.is_alive()))
+        state.update(desk.shortcut_state())
         if state!=self.previous:
             self.previous=state
             self.post("state",**state)
@@ -244,8 +296,27 @@ class Vibe:
         if op=="ready":
             self.started=True
             desk.window.hide()
+            if self.show_on_ready:
+                self.sync()
+                self.post("show")
             return
         if not self.started:
+            return
+        if op=="reopen":
+            desk.present_prompt()
+            return
+        if op=="permissions":
+            self.check_permissions(manual=True)
+            return
+        if op=="hotkeys":
+            if not desk.set_hotkeys(data["preset"]):
+                self.note="단축키 설정을 저장할 수 없습니다."
+            self.previous=None
+            return
+        if op=="language":
+            if not (self.recorder or self.chat or desk.live_desk.listener or desk.running or desk.preparing):
+                self.language=data["language"]
+                self.note="음성 인식 · " + ("한국어" if self.language=="ko" else "English")
             return
         if op in ("auto","manual"):
             self.previous=None
@@ -259,11 +330,12 @@ class Vibe:
                   and automatic.HOST.is_file()):
                 self.session=automatic.DesktopSession(data["model"])
                 self.session.preload()
-                self.note="자동 모드 · 지시 시 현재 창 사용"
+                self.note="자동 켜짐 · 지시를 입력하고 Enter 또는 마이크"
                 self.history.clear()
                 self.answer=""
             return
         if op=="quit":
+            desk.shutting_down=True
             desk.quit()
             return
         if op=="hide":
@@ -278,21 +350,26 @@ class Vibe:
                 desk.present_desk()
             return
         if op=="stop":
-            self.disable_auto()
-            if self.chat or self.recorder:
+            # Repeated Escape must never reopen the gate or resume an old task.
+            if self.chat and not self.session:
                 self.cancel()
-            elif not desk.preparing:
-                desk.toggle()
-            else:
+            elif desk.gate.snapshot() is not None:
                 desk.stop()
+            return
+        if op=="resume":
+            if (desk.gate.snapshot() is None and not desk.running and not desk.preparing
+                    and not self.recorder and not self.chat and not desk.live_desk.listener):
+                self.note="입력 대기 · 자동 모드는 필요할 때 다시 켜세요."
+                self.answer=""
+                desk.toggle()
             return
         if desk.gate.snapshot() is None or desk.dialog or desk.preparing:
             return
-        if op=="warm_muse":
+        if op in ("warm","warm_muse"):
             if (self.session and self.session.profile==frame_media.MUSE==desk.model.get_active_id()
                     and not (desk.running or self.chat or self.recorder or desk.live_desk.listener)
                     and self.session.warm_muse()):
-                self.note="Muse 준비 중"
+                self.note="모델 준비 중"
             return
         if op=="mic":
             if desk.live_desk.active:
@@ -307,11 +384,8 @@ class Vibe:
             return
         if op=="watch":
             if self.session and not desk.live_desk.active:
-                from .native_apps import named
                 goal=compose(data["text"].strip())
-                if not named(goal) and not (self.session.real_apps and self.session.real_apps.bindings):
-                    self.note="관찰할 앱 이름을 지시에 적어 주세요."
-                elif self.automatic_send("연속 관찰 "+goal):
+                if self.automatic_send("연속 관찰 "+goal):
                     self.post("accepted",text=data["text"])
             return
         if op not in ("send","screen"):
@@ -341,7 +415,7 @@ class Vibe:
                 command=parse(value)
             except ValueError:
                 self.note="모델을 선택하거나 화면 작업을 시작하세요."
-                self.answer="로컬 명령 예시  ·  계산기 열기, 브라우저 열기"
+                self.answer="모델을 선택하고 자동을 켠 뒤 할 일을 입력하세요."
             else:
                 desk.prepared(key,desk.gate.snapshot(),command,None)
                 if desk.inbox.pending():
@@ -392,7 +466,7 @@ class Vibe:
             if kind=="text" and not listener.hold():
                 return
             self.idle(self.speech,listener,kind,text)
-        self.recorder=listener=listening.Listener(callback)
+        self.recorder=listener=(listening.Listener(callback, language="en") if self.language=="en" else listening.Listener(callback))
         listener.start()
 
     def speech(self,listener,kind,text):
@@ -401,7 +475,7 @@ class Vibe:
         if kind=="text":
             self.recorder=None
             try:
-                if self.session and re.sub(r"[\s.!?,。]+", "", text.casefold()) in ("중지","취소","그만","멈춰","stop","cancel"):
+                if self.session and (voice_control(text)=="cancelled" or text.strip()=="취소"):
                     self.disable_auto()
                     self.note="자동 모드를 껐습니다."
                 elif not self.session or not self.automatic_send(compose(text.strip()),listener=listener):

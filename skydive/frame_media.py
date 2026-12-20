@@ -19,10 +19,8 @@ TERMINAL = frozenset(("artifact_changed", "unsupported_frame_profile", "unsuppor
 
 
 def notice(planner):
-    if planner == MUSE:
-        return "작업할 창의 연속 영상 프레임을 이 Mac의 Muse Glimmer 1.5에 전달합니다. 민감한 화면은 제외하세요."
-    if planner == LOCAL:
-        return "선택한 창의 실제 연속 영상 프레임을 이 Mac의 Qwen3-VL에 전달합니다. 민감한 화면은 제외하세요."
+    if planner in LOCALS:
+        return "선택한 창의 연속 영상 프레임을 이 Mac에서 실행되는 모델에 전달합니다. 민감한 화면은 제외하세요."
     vendor = {"codex":"OpenAI", "claude-personal":"Anthropic", "claude-team":"Anthropic",
               "grok":"xAI"}[planner]
     return (f"목표·컨텍스트와 선택한 창의 실제 영상 프레임이 {vendor}에 시간순으로 전송됩니다. "
@@ -52,7 +50,7 @@ def ready(name):
     return None
 
 
-def ask(name, prompt, frames, stopped, *, fps=2, schema=None):
+def ask(name, prompt, frames, stopped, *, fps=2, schema=None, feed=None):
     """Return raw text and a provider-confirmed model ID when available."""
     if stopped.is_set():
         raise ValueError("cancelled")
@@ -74,7 +72,7 @@ def ask(name, prompt, frames, stopped, *, fps=2, schema=None):
         return ollama_media.ask(ollama_media.MODEL, prompt, frames, fps, stopped, schema=schema)
     if name == "codex":
         from . import codex_media
-        return codex_media.ask(prompt, frames, fps, stopped)
+        return codex_media.ask(prompt, frames, fps, stopped, **({"feed": feed} if feed is not None else {}))
     if name.startswith("claude-"):
         from . import claude_media
         return claude_media.ask(name, prompt, frames, fps, stopped)

@@ -43,6 +43,49 @@ class ParserTests(TestCase):
         self.assertEqual(native.scoped_choices("새로 살펴봐", ["변경"], opts), opts)
         self.assertEqual(native.scoped_choices(goal, ["브라우저 스크롤"], opts), [])
 
+    def test_only_explicit_single_spoken_controls(self):
+        for phrase, action in (
+            ("Please refresh the browser", "browser.refresh"),
+            ("Refresh. Browser.", "browser.refresh"),
+            ("브라우저에서 아래로 스크롤해 주세요", "browser.down"),
+            ("가제보를 일시정지 해줘", "gazebo.pause"),
+            ("무조코 속도를 낮춰 주세요", "mujoco.slower"),
+            ("Foxglove go forward", "foxglove.forward"),
+        ):
+            self.assertEqual(native.spoken_command(phrase), action)
+        for phrase in ("move forward", "don't refresh the browser", "pause browser",
+                       "refresh browser and send", "please refresh the browser?",
+                       "브라우저에서 아래로 스크롤하지 마", "refresh browser, refresh browser"):
+            self.assertIsNone(native.spoken_command(phrase))
+
+    def test_elliptical_speech_requires_a_single_owner_assignment_and_capability(self):
+        modes = ["mujoco.slower", "mujoco.faster", "gazebo.play", "mujoco.play", "mujoco.side"]
+        check = native.assigned_speech
+        goal = "여러 창을 확인해. 음성 지시는 MuJoCo 속도에 적용해."
+        self.assertEqual(check(goal, ["조금 더 빠르게 해 줘"], modes), "mujoco.faster")
+        self.assertEqual(check(goal, ["slow down please"], modes), "mujoco.slower")
+        self.assertEqual(check("음성은 Gazebo 재생 상태에 적용해", ["지금 시작하다"], modes), "gazebo.play")
+        self.assertEqual(check("음성은 MuJoCo 시점에 적용해", ["옆에서 보여 줘"], modes), "mujoco.side")
+        for value in ("speed up?", "속도 올리지 마", "위에서 보여", "시작해",
+                      "더 빠르게 해줘 그리고 멈춰", "잠깐 기다려", "Move forward"):
+            self.assertIsNone(check(goal, [value], modes))
+        for value in ("MuJoCo 속도", "음성은 MuJoCo와 Gazebo 속도", "음성은 MuJoCo 속도와 카메라",
+                      goal + " 음성 지시는 취소.", goal + " 조작하지 마", "영상을 보고 판단해"):
+            self.assertIsNone(check(value, ["move faster"], modes))
+        self.assertIsNone(check(goal, ["다음은 다른 앱에 지시", "가속"], modes))
+        self.assertIsNone(check(goal, ["가속"], ["mujoco.slower"]))
+
+    def test_single_voice_adjustment_is_not_reversed_in_later_observations(self):
+        cameras = {"mujoco.side", "mujoco.top", "mujoco.back"}
+        controls = cameras | {"browser.back", "gazebo.pause", "gazebo.play"}
+        check = native.single_adjustment
+        self.assertEqual(check("", ["Switch camera view."], controls), cameras)
+        self.assertEqual(check("", ["카메라 시점을 바꿔 줘"], controls), cameras)
+        self.assertFalse(check("", ["switch camera view twice"], controls))
+        self.assertEqual(check("음성은 Gazebo 재생 상태에 적용해", ["지금 시작하다"], controls),
+                         {"gazebo.play", "gazebo.pause"})
+        self.assertFalse(check("", ["view each angle"], controls))
+
     def test_conflicting_speed_requests_are_rejected_in_both_orders(self):
         for first, second in (("mujoco.faster", "mujoco.slower"), ("mujoco.slower", "mujoco.faster")):
             with self.assertRaisesRegex(ValueError, "conflicting_speed"):
@@ -691,6 +734,26 @@ class NativeOperatorTests(OfflineTests):
         self.assertNotIn("command", props)
         self.assertFalse(native.SPEED_CONTROLS.intersection(props["moves"]["items"]["enum"]))
         self.assertEqual(self.feeds.take.call_count, 2)
+
+    def test_camera_correction_is_not_repeated_in_later_video_steps(self):
+        run = self.run_state
+        run.agent = native.frame_media.LOCAL
+        run.scope = replace(run.scope, goal="MuJoCo 확인. 음성은 MuJoCo 카메라 시점에 적용해.")
+        self.advance("Switch, camera view!")
+        self.ask.side_effect = [
+            (json.dumps({"command":"mujoco.side"}), "local"),
+            (plan("mujoco.top"), "local"),
+            (json.dumps({"command":"mujoco.top"}), "local"),
+        ]
+        self.commit(self.select())
+        self.advance()
+        with self.assertRaisesRegex(ValueError,"invalid_native_plan"):
+            self.select()
+        offered=self.ask.call_args.kwargs["schema"]["properties"]["moves"]["items"]["enum"]
+        self.assertFalse({"mujoco.side","mujoco.top","mujoco.back"}.intersection(offered))
+        self.advance("카메라를 다시 바꿔")
+        self.commit(self.select())
+        self.assertEqual(self.mj.action.call_args_list,[call("side"),call("top")])
 
     def test_priority_reads_actual_frames_and_rejects_unsupported_target(self):
         self.run_state.agent = native.frame_media.MUSE

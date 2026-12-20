@@ -263,6 +263,8 @@ class Session:
         self._check_cancelled()
         self.seq += 1
         self.send(id=self.seq, method=verb, params=inputs)
+        if verb == "session/prompt" and hasattr(self._interrupt, "media_sent"):
+            self._interrupt.media_sent()
         deadline = monotonic() + 90
         while monotonic() < deadline:
             self._check_cancelled()
@@ -326,6 +328,27 @@ class Session:
             raise
         finally:
             self._interrupt = None
+
+    def alternate(self, prompt, video, interrupt):
+        """One independent turn with fresh media under the same profile and verified settings.
+
+        ACP replies carry a session ID but no request ID on partial text.
+        Concurrent prompts must never share a reader or session history.
+        """
+        if self.model not in VIDEO_MODELS or self.stopped is None:
+            raise ValueError("model_not_confirmed")
+        peer = Session(self._profile, self.cwd, self._env, self.model, interrupt)
+        try:
+            return peer.ask(prompt, video=video, interrupt=interrupt)
+        finally:
+            peer._shutdown(fast=True)
+
+    def accept_alternate(self, prior_turns):
+        # The pending session may have ended just as the newer answer arrived.
+        # Its old history must never be used after the refreshed plan wins.
+        self._shutdown(fast=True)
+        self.needs_reset = True
+        self.turns = prior_turns + 1
 
     def _ask(self, prompt, video):
         self._verify()

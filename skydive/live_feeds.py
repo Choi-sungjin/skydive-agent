@@ -10,6 +10,7 @@ from threading import Event, RLock, Thread, current_thread
 from time import monotonic, sleep
 
 from .video import WindowVideo, _recent
+from . import rolling
 
 MAX_VIEWS = 4
 FPS = 6
@@ -89,6 +90,7 @@ class LiveFeeds:
         self.compact = False
         self.detail_key = None
         self.last = {}
+        self._grid = {}
         self.since = 0.0
         self.lock = RLock()
         self.closed = False
@@ -105,7 +107,7 @@ class LiveFeeds:
                 raise ValueError("invalid_feed")
             # The base SDV1 capture profile also supports 6 Hz timestamps.
             # Downsize on the window server for tightly constrained local GPUs.
-            detail = self.compact and self.detail_key == key
+            detail = self.detail_key == key
             stream = WindowVideo(key, sequence=detail or not self.compact, realtime=True, **selector)
             stream.detail = detail
             self.stack.callback(stream.close)
@@ -120,6 +122,7 @@ class LiveFeeds:
     def mark(self):
         with self.lock:
             self.since = monotonic()
+            self._grid.clear()
             self._interval = None
 
     def enable_timeline(self, max_frames):
@@ -257,7 +260,11 @@ class LiveFeeds:
             # Preserve all live views, with more pixels for the panel the
             # owner wants to read. This selection never depends on OCR.
             key = emphasized[0]
-            w, h = 192 // divisor, 120 // divisor
+            # Preserve a full 768 by 480 view for reading when all
+            # sources support it, without upscaling low-resolution inputs.
+            full = all(stream.sequence for stream in streams.values())
+            w, h = (256, 160) if full else (192, 120)
+            w, h = w // divisor, h // divisor
             image = Image.new("RGB", (4 * w, 3 * h), (19, 24, 29))
             others = [k for k in group if k != key]
             for k, sample in group.items():
@@ -473,6 +480,7 @@ class LiveFeeds:
                 age = self._validate(token, selected)
             if limit:
                 self._interval = _Interval(token, scope, times[-1])
+            self._grid = {k: rolling.sample(pair[-1].pixels) for k, pair in selected.items()}
             self.delivered += count
         meta = dict(
             app="native",
@@ -492,6 +500,20 @@ class LiveFeeds:
         )
         return payload, meta
 
+    def motion(self, token):
+        """Inspect changes without consuming the next aligned interval."""
+        with self.lock:
+            if self.stopped.is_set() or token.is_set() or self.closed:
+                raise ValueError("interrupted")
+            self._check_interval(token)
+            if not self._grid or tuple(self._grid) != tuple(self.sources):
+                return 0.
+            selected = self._batch(2)
+            if not selected:
+                return 0.
+            return max(rolling.motion(self._grid[k], rolling.sample(pair[-1].pixels))
+                       for k, pair in selected.items())
+
     def incremental(self, token):
         result = self.take(token, sequence=True, count=2, blocking=False, _incremental=True)
         if result is not None:
@@ -505,6 +527,7 @@ class LiveFeeds:
             if self.closed:
                 return
             self.closed = True
+            self._grid.clear()
             self._interval = None
             self._subscriber_stop.set()
         try:

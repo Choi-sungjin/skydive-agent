@@ -23,6 +23,20 @@ def directory():
     return path
 
 
+def exclusive_lock(path):
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or info.st_nlink != 1):
+            raise OSError("unsafe lock")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def check_socket(path):
     info = path.lstat()
     if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -79,14 +93,8 @@ class Server:
     def start(self):
         root = directory()
         self.path = root / "desk.sock"
-        self.lock = os.open(root / "desk.lock",
-                            os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        self.lock = exclusive_lock(root / "desk.lock")
         try:
-            info = os.fstat(self.lock)
-            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-                    or info.st_mode & 0o077 or info.st_nlink != 1):
-                raise OSError("unsafe lock")
-            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             try:
                 check_socket(self.path)
             except FileNotFoundError:

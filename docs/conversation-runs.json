@@ -1,0 +1,5324 @@
+{
+  "excluded": [
+    {
+      "batch": 15,
+      "profile": "gemini-helium-xhigh",
+      "trials": 2,
+      "reason": "lost_log",
+      "cleanup_receipt": false
+    }
+  ],
+  "profiles": {
+    "claude-personal": "Claude 1",
+    "claude-team": "Claude 2",
+    "codex": "Codex",
+    "gemini-helium-xhigh": "Helium 1",
+    "gemini-helium-xhigh-2": "Helium 2",
+    "gemini-first": "Gemini 1",
+    "gemini-second": "Gemini 2",
+    "grok": "Grok",
+    "muse-glimmer-1.5": "Muse",
+    "ollama-vl": "Qwen VL"
+  },
+  "total": {
+    "trials": 37,
+    "passed": 23,
+    "heard": 38,
+    "interrupted": 42,
+    "median_stt_ms": 4070.5,
+    "median_cancel_ms": 176.5,
+    "mic_started": 35,
+    "mic_closed": 35,
+    "timing": {
+      "native_video": {
+        "count": 19,
+        "stt_ms": 4203,
+        "cancel_ms": 156,
+        "correction_ms": 24788,
+        "speech_ms": 31070
+      },
+      "direct_speech": {
+        "count": 16,
+        "stt_ms": 3775.5,
+        "cancel_ms": 186.0,
+        "correction_ms": 379.5,
+        "speech_ms": 4537.0
+      }
+    },
+    "fresh_attempts": 53,
+    "fresh_sent": 35,
+    "fresh_replied": 16,
+    "fresh_selected": 16,
+    "steer_ack": 12,
+    "groups": 24,
+    "verified": 24,
+    "setup_failures": 1,
+    "watcher_warnings": 1
+  },
+  "latest": {
+    "trials": 22,
+    "passed": 22,
+    "heard": 26,
+    "interrupted": 26,
+    "median_stt_ms": 4103.0,
+    "median_cancel_ms": 179.0,
+    "mic_started": 22,
+    "mic_closed": 22,
+    "timing": {
+      "native_video": {
+        "count": 14,
+        "stt_ms": 4483.0,
+        "cancel_ms": 166.0,
+        "correction_ms": 20599.5,
+        "speech_ms": 28355.5
+      },
+      "direct_speech": {
+        "count": 12,
+        "stt_ms": 3588.5,
+        "cancel_ms": 183.5,
+        "correction_ms": 361.5,
+        "speech_ms": 4409.0
+      }
+    },
+    "fresh_attempts": 35,
+    "fresh_sent": 25,
+    "fresh_replied": 12,
+    "fresh_selected": 12,
+    "steer_ack": 12
+  },
+  "by_profile_case": {
+    "claude-personal": {
+      "first": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 9067,
+        "median_cancel_ms": 156,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 9067,
+            "cancel_ms": 156,
+            "correction_ms": 15246,
+            "speech_ms": 24313
+          }
+        },
+        "fresh_attempts": 1,
+        "fresh_sent": 1,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      },
+      "forward": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 3494,
+        "median_cancel_ms": 32,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 3494,
+            "cancel_ms": 32,
+            "correction_ms": 15788,
+            "speech_ms": 19282
+          }
+        },
+        "fresh_attempts": 2,
+        "fresh_sent": 1,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 0
+      },
+      "refresh-forward": {
+        "trials": 2,
+        "passed": 1,
+        "heard": 4,
+        "interrupted": 4,
+        "median_stt_ms": 3757.5,
+        "median_cancel_ms": 26.5,
+        "mic_started": 2,
+        "mic_closed": 2,
+        "timing": {
+          "native_video": {
+            "count": 2,
+            "stt_ms": 3709.0,
+            "cancel_ms": 49.5,
+            "correction_ms": 22569.5,
+            "speech_ms": 26278.5
+          },
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 3541,
+            "cancel_ms": 18,
+            "correction_ms": 5830,
+            "speech_ms": 9370
+          }
+        },
+        "fresh_attempts": 6,
+        "fresh_sent": 2,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      }
+    },
+    "claude-team": {
+      "faster": {
+        "trials": 3,
+        "passed": 1,
+        "heard": 4,
+        "interrupted": 5,
+        "median_stt_ms": 3490.5,
+        "median_cancel_ms": 36,
+        "mic_started": 3,
+        "mic_closed": 3,
+        "timing": {
+          "native_video": {
+            "count": 2,
+            "stt_ms": 3338.0,
+            "cancel_ms": 36.5,
+            "correction_ms": 8181.0,
+            "speech_ms": 11519.0
+          },
+          "direct_speech": {
+            "count": 2,
+            "stt_ms": 3775.5,
+            "cancel_ms": 34.0,
+            "correction_ms": 10792.0,
+            "speech_ms": 14567.0
+          }
+        },
+        "fresh_attempts": 7,
+        "fresh_sent": 2,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 0
+      },
+      "first": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 5209,
+        "median_cancel_ms": 27,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 5209,
+            "cancel_ms": 27,
+            "correction_ms": 9396,
+            "speech_ms": 14605
+          }
+        },
+        "fresh_attempts": 1,
+        "fresh_sent": 1,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      }
+    },
+    "codex": {
+      "faster": {
+        "trials": 2,
+        "passed": 1,
+        "heard": 2,
+        "interrupted": 2,
+        "median_stt_ms": 8048.5,
+        "median_cancel_ms": 179.0,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 10649,
+            "cancel_ms": 176,
+            "correction_ms": 19299,
+            "speech_ms": 29948
+          },
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 5448,
+            "cancel_ms": 182,
+            "correction_ms": 6142,
+            "speech_ms": 11590
+          }
+        },
+        "fresh_attempts": 0,
+        "fresh_sent": 0,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 4
+      },
+      "first": {
+        "trials": 2,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 4177,
+        "median_cancel_ms": 177,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 4177,
+            "cancel_ms": 177,
+            "correction_ms": 375,
+            "speech_ms": 4553
+          }
+        },
+        "fresh_attempts": 0,
+        "fresh_sent": 0,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 4
+      },
+      "swap": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 4863,
+        "median_cancel_ms": 178,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 4863,
+            "cancel_ms": 178,
+            "correction_ms": 21900,
+            "speech_ms": 26763
+          }
+        },
+        "fresh_attempts": 0,
+        "fresh_sent": 0,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 4
+      }
+    },
+    "gemini-helium-xhigh": {
+      "first": {
+        "trials": 2,
+        "passed": 2,
+        "heard": 2,
+        "interrupted": 2,
+        "median_stt_ms": 3266.5,
+        "median_cancel_ms": 202.0,
+        "mic_started": 2,
+        "mic_closed": 2,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 3330,
+            "cancel_ms": 200,
+            "correction_ms": 73254,
+            "speech_ms": 76584
+          },
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 3203,
+            "cancel_ms": 204,
+            "correction_ms": 384,
+            "speech_ms": 3587
+          }
+        },
+        "fresh_attempts": 2,
+        "fresh_sent": 2,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      },
+      "swap": {
+        "trials": 2,
+        "passed": 1,
+        "heard": 2,
+        "interrupted": 2,
+        "median_stt_ms": 4365.0,
+        "median_cancel_ms": 1156.0,
+        "mic_started": 2,
+        "mic_closed": 2,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 4440,
+            "cancel_ms": 1176,
+            "correction_ms": 68391,
+            "speech_ms": 72831
+          }
+        },
+        "fresh_attempts": 6,
+        "fresh_sent": 4,
+        "fresh_replied": 3,
+        "fresh_selected": 3,
+        "steer_ack": 0
+      }
+    },
+    "gemini-helium-xhigh-2": {
+      "first": {
+        "trials": 3,
+        "passed": 1,
+        "heard": 3,
+        "interrupted": 3,
+        "median_stt_ms": 3354,
+        "median_cancel_ms": 189,
+        "mic_started": 3,
+        "mic_closed": 3,
+        "timing": {
+          "direct_speech": {
+            "count": 3,
+            "stt_ms": 3354,
+            "cancel_ms": 189,
+            "correction_ms": 321,
+            "speech_ms": 3675
+          }
+        },
+        "fresh_attempts": 3,
+        "fresh_sent": 3,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      },
+      "forward": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 5004,
+        "median_cancel_ms": 1874,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 5004,
+            "cancel_ms": 1874,
+            "correction_ms": 59420,
+            "speech_ms": 64423
+          }
+        },
+        "fresh_attempts": 3,
+        "fresh_sent": 2,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 0
+      }
+    },
+    "gemini-first": {
+      "faster": {
+        "trials": 2,
+        "passed": 1,
+        "heard": 4,
+        "interrupted": 4,
+        "median_stt_ms": 3963.0,
+        "median_cancel_ms": 1303.0,
+        "mic_started": 2,
+        "mic_closed": 2,
+        "timing": {
+          "native_video": {
+            "count": 2,
+            "stt_ms": 3754.0,
+            "cancel_ms": 1303.0,
+            "correction_ms": 56745.0,
+            "speech_ms": 60499.0
+          },
+          "direct_speech": {
+            "count": 2,
+            "stt_ms": 4404.0,
+            "cancel_ms": 1055.0,
+            "correction_ms": 10159.5,
+            "speech_ms": 14563.5
+          }
+        },
+        "fresh_attempts": 6,
+        "fresh_sent": 2,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      },
+      "first": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 3942,
+        "median_cancel_ms": 191,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 3942,
+            "cancel_ms": 191,
+            "correction_ms": 323,
+            "speech_ms": 4265
+          }
+        },
+        "fresh_attempts": 1,
+        "fresh_sent": 1,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 0
+      }
+    },
+    "gemini-second": {
+      "first": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 3325,
+        "median_cancel_ms": 187,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 3325,
+            "cancel_ms": 187,
+            "correction_ms": 311,
+            "speech_ms": 3636
+          }
+        },
+        "fresh_attempts": 1,
+        "fresh_sent": 1,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      },
+      "swap": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 4526,
+        "median_cancel_ms": 1403,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 4526,
+            "cancel_ms": 1403,
+            "correction_ms": 41819,
+            "speech_ms": 46345
+          }
+        },
+        "fresh_attempts": 2,
+        "fresh_sent": 1,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 0
+      }
+    },
+    "grok": {
+      "first": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 3151,
+        "median_cancel_ms": 180,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 3151,
+            "cancel_ms": 180,
+            "correction_ms": 337,
+            "speech_ms": 3488
+          }
+        },
+        "fresh_attempts": 3,
+        "fresh_sent": 3,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      },
+      "speed": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 4203,
+        "median_cancel_ms": 180,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 4203,
+            "cancel_ms": 180,
+            "correction_ms": 40423,
+            "speech_ms": 44626
+          }
+        },
+        "fresh_attempts": 3,
+        "fresh_sent": 3,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 0
+      }
+    },
+    "muse-glimmer-1.5": {
+      "first": {
+        "trials": 4,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 4,
+        "median_stt_ms": 3023,
+        "median_cancel_ms": 52.0,
+        "mic_started": 4,
+        "mic_closed": 4,
+        "timing": {
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 3023,
+            "cancel_ms": 497,
+            "correction_ms": 297,
+            "speech_ms": 3320
+          }
+        },
+        "fresh_attempts": 1,
+        "fresh_sent": 1,
+        "fresh_replied": 1,
+        "fresh_selected": 1,
+        "steer_ack": 0
+      },
+      "swap": {
+        "trials": 3,
+        "passed": 1,
+        "heard": 3,
+        "interrupted": 3,
+        "median_stt_ms": 6612,
+        "median_cancel_ms": 51,
+        "mic_started": 3,
+        "mic_closed": 3,
+        "timing": {
+          "native_video": {
+            "count": 2,
+            "stt_ms": 6447.0,
+            "cancel_ms": 62.0,
+            "correction_ms": 24935.5,
+            "speech_ms": 31382.5
+          }
+        },
+        "fresh_attempts": 1,
+        "fresh_sent": 1,
+        "fresh_replied": 0,
+        "fresh_selected": 0,
+        "steer_ack": 0
+      }
+    },
+    "ollama-vl": {
+      "first": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 4991,
+        "median_cancel_ms": 47,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "direct_speech": {
+            "count": 1,
+            "stt_ms": 4991,
+            "cancel_ms": 47,
+            "correction_ms": 348,
+            "speech_ms": 5339
+          }
+        },
+        "fresh_attempts": 2,
+        "fresh_sent": 2,
+        "fresh_replied": 2,
+        "fresh_selected": 2,
+        "steer_ack": 0
+      },
+      "speed": {
+        "trials": 1,
+        "passed": 1,
+        "heard": 1,
+        "interrupted": 1,
+        "median_stt_ms": 4199,
+        "median_cancel_ms": 29,
+        "mic_started": 1,
+        "mic_closed": 1,
+        "timing": {
+          "native_video": {
+            "count": 1,
+            "stt_ms": 4199,
+            "cancel_ms": 29,
+            "correction_ms": 16526,
+            "speech_ms": 20724
+          }
+        },
+        "fresh_attempts": 2,
+        "fresh_sent": 2,
+        "fresh_replied": 2,
+        "fresh_selected": 2,
+        "steer_ack": 0
+      }
+    }
+  },
+  "by_profile": {
+    "claude-personal": {
+      "trials": 4,
+      "passed": 3,
+      "heard": 6,
+      "interrupted": 6,
+      "median_stt_ms": 3757.5,
+      "median_cancel_ms": 33.5,
+      "mic_started": 4,
+      "mic_closed": 4,
+      "timing": {
+        "native_video": {
+          "count": 4,
+          "stt_ms": 3734.0,
+          "cancel_ms": 49.5,
+          "correction_ms": 15517.0,
+          "speech_ms": 21797.5
+        },
+        "direct_speech": {
+          "count": 1,
+          "stt_ms": 3541,
+          "cancel_ms": 18,
+          "correction_ms": 5830,
+          "speech_ms": 9370
+        }
+      },
+      "fresh_attempts": 9,
+      "fresh_sent": 4,
+      "fresh_replied": 2,
+      "fresh_selected": 2,
+      "steer_ack": 0
+    },
+    "claude-team": {
+      "trials": 4,
+      "passed": 2,
+      "heard": 5,
+      "interrupted": 6,
+      "median_stt_ms": 3636,
+      "median_cancel_ms": 34.0,
+      "mic_started": 4,
+      "mic_closed": 4,
+      "timing": {
+        "native_video": {
+          "count": 3,
+          "stt_ms": 3345,
+          "cancel_ms": 28,
+          "correction_ms": 8410,
+          "speech_ms": 11741
+        },
+        "direct_speech": {
+          "count": 2,
+          "stt_ms": 3775.5,
+          "cancel_ms": 34.0,
+          "correction_ms": 10792.0,
+          "speech_ms": 14567.0
+        }
+      },
+      "fresh_attempts": 8,
+      "fresh_sent": 3,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 0
+    },
+    "codex": {
+      "trials": 5,
+      "passed": 3,
+      "heard": 4,
+      "interrupted": 4,
+      "median_stt_ms": 5155.5,
+      "median_cancel_ms": 177.5,
+      "mic_started": 3,
+      "mic_closed": 3,
+      "timing": {
+        "native_video": {
+          "count": 2,
+          "stt_ms": 7756.0,
+          "cancel_ms": 177.0,
+          "correction_ms": 20599.5,
+          "speech_ms": 28355.5
+        },
+        "direct_speech": {
+          "count": 2,
+          "stt_ms": 4812.5,
+          "cancel_ms": 179.5,
+          "correction_ms": 3258.5,
+          "speech_ms": 8071.5
+        }
+      },
+      "fresh_attempts": 0,
+      "fresh_sent": 0,
+      "fresh_replied": 0,
+      "fresh_selected": 0,
+      "steer_ack": 12
+    },
+    "gemini-helium-xhigh": {
+      "trials": 4,
+      "passed": 3,
+      "heard": 4,
+      "interrupted": 4,
+      "median_stt_ms": 3810.0,
+      "median_cancel_ms": 670.0,
+      "mic_started": 4,
+      "mic_closed": 4,
+      "timing": {
+        "native_video": {
+          "count": 2,
+          "stt_ms": 3885.0,
+          "cancel_ms": 688.0,
+          "correction_ms": 70822.5,
+          "speech_ms": 74707.5
+        },
+        "direct_speech": {
+          "count": 1,
+          "stt_ms": 3203,
+          "cancel_ms": 204,
+          "correction_ms": 384,
+          "speech_ms": 3587
+        }
+      },
+      "fresh_attempts": 8,
+      "fresh_sent": 6,
+      "fresh_replied": 4,
+      "fresh_selected": 4,
+      "steer_ack": 0
+    },
+    "gemini-helium-xhigh-2": {
+      "trials": 4,
+      "passed": 2,
+      "heard": 4,
+      "interrupted": 4,
+      "median_stt_ms": 3733.0,
+      "median_cancel_ms": 193.0,
+      "mic_started": 4,
+      "mic_closed": 4,
+      "timing": {
+        "native_video": {
+          "count": 1,
+          "stt_ms": 5004,
+          "cancel_ms": 1874,
+          "correction_ms": 59420,
+          "speech_ms": 64423
+        },
+        "direct_speech": {
+          "count": 3,
+          "stt_ms": 3354,
+          "cancel_ms": 189,
+          "correction_ms": 321,
+          "speech_ms": 3675
+        }
+      },
+      "fresh_attempts": 6,
+      "fresh_sent": 5,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 0
+    },
+    "gemini-first": {
+      "trials": 3,
+      "passed": 2,
+      "heard": 5,
+      "interrupted": 5,
+      "median_stt_ms": 3942,
+      "median_cancel_ms": 1265,
+      "mic_started": 3,
+      "mic_closed": 3,
+      "timing": {
+        "native_video": {
+          "count": 2,
+          "stt_ms": 3754.0,
+          "cancel_ms": 1303.0,
+          "correction_ms": 56745.0,
+          "speech_ms": 60499.0
+        },
+        "direct_speech": {
+          "count": 3,
+          "stt_ms": 4029,
+          "cancel_ms": 199,
+          "correction_ms": 8193,
+          "speech_ms": 12222
+        }
+      },
+      "fresh_attempts": 7,
+      "fresh_sent": 3,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 0
+    },
+    "gemini-second": {
+      "trials": 2,
+      "passed": 2,
+      "heard": 2,
+      "interrupted": 2,
+      "median_stt_ms": 3925.5,
+      "median_cancel_ms": 795.0,
+      "mic_started": 2,
+      "mic_closed": 2,
+      "timing": {
+        "native_video": {
+          "count": 1,
+          "stt_ms": 4526,
+          "cancel_ms": 1403,
+          "correction_ms": 41819,
+          "speech_ms": 46345
+        },
+        "direct_speech": {
+          "count": 1,
+          "stt_ms": 3325,
+          "cancel_ms": 187,
+          "correction_ms": 311,
+          "speech_ms": 3636
+        }
+      },
+      "fresh_attempts": 3,
+      "fresh_sent": 2,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 0
+    },
+    "grok": {
+      "trials": 2,
+      "passed": 2,
+      "heard": 2,
+      "interrupted": 2,
+      "median_stt_ms": 3677.0,
+      "median_cancel_ms": 180.0,
+      "mic_started": 2,
+      "mic_closed": 2,
+      "timing": {
+        "native_video": {
+          "count": 1,
+          "stt_ms": 4203,
+          "cancel_ms": 180,
+          "correction_ms": 40423,
+          "speech_ms": 44626
+        },
+        "direct_speech": {
+          "count": 1,
+          "stt_ms": 3151,
+          "cancel_ms": 180,
+          "correction_ms": 337,
+          "speech_ms": 3488
+        }
+      },
+      "fresh_attempts": 6,
+      "fresh_sent": 6,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 0
+    },
+    "muse-glimmer-1.5": {
+      "trials": 7,
+      "passed": 2,
+      "heard": 4,
+      "interrupted": 7,
+      "median_stt_ms": 6447.0,
+      "median_cancel_ms": 51,
+      "mic_started": 7,
+      "mic_closed": 7,
+      "timing": {
+        "native_video": {
+          "count": 2,
+          "stt_ms": 6447.0,
+          "cancel_ms": 62.0,
+          "correction_ms": 24935.5,
+          "speech_ms": 31382.5
+        },
+        "direct_speech": {
+          "count": 1,
+          "stt_ms": 3023,
+          "cancel_ms": 497,
+          "correction_ms": 297,
+          "speech_ms": 3320
+        }
+      },
+      "fresh_attempts": 2,
+      "fresh_sent": 2,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 0
+    },
+    "ollama-vl": {
+      "trials": 2,
+      "passed": 2,
+      "heard": 2,
+      "interrupted": 2,
+      "median_stt_ms": 4595.0,
+      "median_cancel_ms": 38.0,
+      "mic_started": 2,
+      "mic_closed": 2,
+      "timing": {
+        "native_video": {
+          "count": 1,
+          "stt_ms": 4199,
+          "cancel_ms": 29,
+          "correction_ms": 16526,
+          "speech_ms": 20724
+        },
+        "direct_speech": {
+          "count": 1,
+          "stt_ms": 4991,
+          "cancel_ms": 47,
+          "correction_ms": 348,
+          "speech_ms": 5339
+        }
+      },
+      "fresh_attempts": 4,
+      "fresh_sent": 4,
+      "fresh_replied": 4,
+      "fresh_selected": 4,
+      "steer_ack": 0
+    }
+  },
+  "by_case": {
+    "faster": {
+      "trials": 7,
+      "passed": 3,
+      "heard": 10,
+      "interrupted": 11,
+      "median_stt_ms": 3906.0,
+      "median_cancel_ms": 176,
+      "mic_started": 6,
+      "mic_closed": 6,
+      "timing": {
+        "native_video": {
+          "count": 5,
+          "stt_ms": 3611,
+          "cancel_ms": 176,
+          "correction_ms": 19299,
+          "speech_ms": 29948
+        },
+        "direct_speech": {
+          "count": 5,
+          "stt_ms": 4029,
+          "cancel_ms": 182,
+          "correction_ms": 9462,
+          "speech_ms": 13097
+        }
+      },
+      "fresh_attempts": 13,
+      "fresh_sent": 4,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 4
+    },
+    "first": {
+      "trials": 17,
+      "passed": 11,
+      "heard": 13,
+      "interrupted": 16,
+      "median_stt_ms": 3354,
+      "median_cancel_ms": 182.5,
+      "mic_started": 16,
+      "mic_closed": 16,
+      "timing": {
+        "native_video": {
+          "count": 3,
+          "stt_ms": 5209,
+          "cancel_ms": 156,
+          "correction_ms": 15246,
+          "speech_ms": 24313
+        },
+        "direct_speech": {
+          "count": 10,
+          "stt_ms": 3339.5,
+          "cancel_ms": 188.0,
+          "correction_ms": 330.0,
+          "speech_ms": 3655.5
+        }
+      },
+      "fresh_attempts": 15,
+      "fresh_sent": 15,
+      "fresh_replied": 9,
+      "fresh_selected": 9,
+      "steer_ack": 4
+    },
+    "forward": {
+      "trials": 2,
+      "passed": 2,
+      "heard": 2,
+      "interrupted": 2,
+      "median_stt_ms": 4249.0,
+      "median_cancel_ms": 953.0,
+      "mic_started": 2,
+      "mic_closed": 2,
+      "timing": {
+        "native_video": {
+          "count": 2,
+          "stt_ms": 4249.0,
+          "cancel_ms": 953.0,
+          "correction_ms": 37604.0,
+          "speech_ms": 41852.5
+        }
+      },
+      "fresh_attempts": 5,
+      "fresh_sent": 3,
+      "fresh_replied": 0,
+      "fresh_selected": 0,
+      "steer_ack": 0
+    },
+    "refresh-forward": {
+      "trials": 2,
+      "passed": 1,
+      "heard": 4,
+      "interrupted": 4,
+      "median_stt_ms": 3757.5,
+      "median_cancel_ms": 26.5,
+      "mic_started": 2,
+      "mic_closed": 2,
+      "timing": {
+        "native_video": {
+          "count": 2,
+          "stt_ms": 3709.0,
+          "cancel_ms": 49.5,
+          "correction_ms": 22569.5,
+          "speech_ms": 26278.5
+        },
+        "direct_speech": {
+          "count": 1,
+          "stt_ms": 3541,
+          "cancel_ms": 18,
+          "correction_ms": 5830,
+          "speech_ms": 9370
+        }
+      },
+      "fresh_attempts": 6,
+      "fresh_sent": 2,
+      "fresh_replied": 1,
+      "fresh_selected": 1,
+      "steer_ack": 0
+    },
+    "speed": {
+      "trials": 2,
+      "passed": 2,
+      "heard": 2,
+      "interrupted": 2,
+      "median_stt_ms": 4201.0,
+      "median_cancel_ms": 104.5,
+      "mic_started": 2,
+      "mic_closed": 2,
+      "timing": {
+        "native_video": {
+          "count": 2,
+          "stt_ms": 4201.0,
+          "cancel_ms": 104.5,
+          "correction_ms": 28474.5,
+          "speech_ms": 32675.0
+        }
+      },
+      "fresh_attempts": 5,
+      "fresh_sent": 5,
+      "fresh_replied": 2,
+      "fresh_selected": 2,
+      "steer_ack": 0
+    },
+    "swap": {
+      "trials": 7,
+      "passed": 4,
+      "heard": 7,
+      "interrupted": 7,
+      "median_stt_ms": 4863,
+      "median_cancel_ms": 178,
+      "mic_started": 7,
+      "mic_closed": 7,
+      "timing": {
+        "native_video": {
+          "count": 5,
+          "stt_ms": 4863,
+          "cancel_ms": 178,
+          "correction_ms": 25083,
+          "speech_ms": 31695
+        }
+      },
+      "fresh_attempts": 9,
+      "fresh_sent": 6,
+      "fresh_replied": 3,
+      "fresh_selected": 3,
+      "steer_ack": 4
+    }
+  },
+  "groups": [
+    {
+      "batch": 1,
+      "profile": "claude-team",
+      "warm_seconds": null,
+      "first_ready_seconds": 37.18,
+      "setup_error": "KeyError",
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 2,
+      "profile": "claude-team",
+      "warm_seconds": null,
+      "first_ready_seconds": 37.54,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 3,
+      "profile": "claude-personal",
+      "warm_seconds": null,
+      "first_ready_seconds": 46.12,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 4,
+      "profile": "codex",
+      "warm_seconds": null,
+      "first_ready_seconds": 51.19,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 5,
+      "profile": "gemini-helium-xhigh",
+      "warm_seconds": null,
+      "first_ready_seconds": 34.6,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 6,
+      "profile": "gemini-helium-xhigh-2",
+      "warm_seconds": null,
+      "first_ready_seconds": 31.62,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 7,
+      "profile": "grok",
+      "warm_seconds": null,
+      "first_ready_seconds": 33.6,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 8,
+      "profile": "gemini-first",
+      "warm_seconds": null,
+      "first_ready_seconds": 23.38,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 9,
+      "profile": "gemini-second",
+      "warm_seconds": null,
+      "first_ready_seconds": 32.91,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 10,
+      "profile": "ollama-vl",
+      "warm_seconds": null,
+      "first_ready_seconds": 23.3,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 11,
+      "profile": "codex",
+      "warm_seconds": null,
+      "first_ready_seconds": 32.08,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 12,
+      "profile": "claude-personal",
+      "warm_seconds": null,
+      "first_ready_seconds": 33.47,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 13,
+      "profile": "claude-team",
+      "warm_seconds": null,
+      "first_ready_seconds": 33.79,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 14,
+      "profile": "muse-glimmer-1.5",
+      "warm_seconds": 36.98,
+      "first_ready_seconds": 80.09,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 16,
+      "profile": "gemini-helium-xhigh-2",
+      "warm_seconds": null,
+      "first_ready_seconds": 26.33,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 17,
+      "profile": "gemini-first",
+      "warm_seconds": null,
+      "first_ready_seconds": 27.79,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 18,
+      "profile": "claude-team",
+      "warm_seconds": null,
+      "first_ready_seconds": 24.91,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 19,
+      "profile": "muse-glimmer-1.5",
+      "warm_seconds": 41.68,
+      "first_ready_seconds": 79.0,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 20,
+      "profile": "gemini-helium-xhigh",
+      "warm_seconds": null,
+      "first_ready_seconds": 30.0,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 21,
+      "profile": "gemini-helium-xhigh-2",
+      "warm_seconds": null,
+      "first_ready_seconds": 27.29,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 22,
+      "profile": "muse-glimmer-1.5",
+      "warm_seconds": 44.67,
+      "first_ready_seconds": 83.28,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 23,
+      "profile": "muse-glimmer-1.5",
+      "warm_seconds": null,
+      "first_ready_seconds": 21.93,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 24,
+      "profile": "codex",
+      "warm_seconds": null,
+      "first_ready_seconds": 25.04,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    },
+    {
+      "batch": 25,
+      "profile": "claude-personal",
+      "warm_seconds": null,
+      "first_ready_seconds": 26.99,
+      "setup_error": null,
+      "verified": true,
+      "closed": 4
+    }
+  ],
+  "trials": [
+    {
+      "batch": 2,
+      "profile": "claude-team",
+      "trial": "first",
+      "ok": true,
+      "model": "claude-sonnet-5-5",
+      "seconds": 70.79,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "inferred",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "gazebo.play",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 5209,
+          "cancel_ms": 27,
+          "correction_ms": 9396,
+          "speech_ms": 14605
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.contacts_on",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.topics",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 364,
+        "mujoco": 346,
+        "foxglove": 319,
+        "browser": 317
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 270
+        },
+        {
+          "frames": 2,
+          "age_ms": 236
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 935,
+          "frames": 2,
+          "age_ms": 236
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": true,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 2,
+      "profile": "claude-team",
+      "trial": "faster",
+      "ok": false,
+      "model": null,
+      "seconds": 32.31,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": false,
+      "direct_video": false,
+      "finished": false,
+      "mic_started": true,
+      "mic_start_evidence": "inferred",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": false,
+          "interrupted": true,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false,
+          "cancel_ms": 78
+        },
+        {
+          "revision": 2,
+          "phrase": "faster",
+          "expected_source": "native_video",
+          "heard": false,
+          "interrupted": false,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false
+        }
+      ],
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 130,
+        "mujoco": 120,
+        "foxglove": 94,
+        "browser": 86
+      },
+      "clips": [],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1849,
+          "frames": 2,
+          "age_ms": 430
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": "phrase_mismatch",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 3,
+      "profile": "claude-personal",
+      "trial": "first",
+      "ok": true,
+      "model": "claude-opus-5-5",
+      "seconds": 97.12,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "inferred",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "gazebo.play",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 9067,
+          "cancel_ms": 156,
+          "correction_ms": 15246,
+          "speech_ms": 24313
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.joints_on",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 433,
+        "mujoco": 418,
+        "foxglove": 348,
+        "browser": 364
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 318
+        },
+        {
+          "frames": 2,
+          "age_ms": 194
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 932,
+          "frames": 2,
+          "age_ms": 194
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [
+        "stale_video"
+      ],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 3,
+      "profile": "claude-personal",
+      "trial": "refresh-forward",
+      "ok": false,
+      "model": "claude-opus-5-5",
+      "seconds": 86.35,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "inferred",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false,
+          "stt_ms": 5143,
+          "cancel_ms": 12
+        },
+        {
+          "revision": 2,
+          "phrase": "forward",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3974,
+          "cancel_ms": 64,
+          "correction_ms": 31402,
+          "speech_ms": 35376
+        }
+      ],
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "gazebo.pause",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "gazebo.step",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "mujoco.joints_on",
+          "source": "native_video",
+          "revision": 2
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 439,
+        "mujoco": 439,
+        "foxglove": 402,
+        "browser": 419
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 384
+        },
+        {
+          "frames": 3,
+          "age_ms": 321
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 937,
+          "frames": 2,
+          "age_ms": 212
+        },
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 957,
+          "frames": 2,
+          "age_ms": 217
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 961,
+          "frames": 2,
+          "age_ms": 384
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 4,
+      "profile": "codex",
+      "trial": "first",
+      "ok": false,
+      "model": null,
+      "seconds": 32.65,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "python",
+      "recognized_site": false,
+      "direct_video": false,
+      "finished": false,
+      "mic_started": false,
+      "mic_start_evidence": "before_mic",
+      "mic_closed": null,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "native_video",
+          "heard": false,
+          "interrupted": false,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false
+        }
+      ],
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 15,
+        "mujoco": 0
+      },
+      "clips": [],
+      "refreshes": [],
+      "steer_ack": 0,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": "video_timeout",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 4,
+      "profile": "codex",
+      "trial": "faster",
+      "ok": false,
+      "model": null,
+      "seconds": 14.65,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": false,
+      "direct_video": false,
+      "finished": false,
+      "mic_started": false,
+      "mic_start_evidence": "before_mic",
+      "mic_closed": null,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": false,
+          "interrupted": false,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false
+        },
+        {
+          "revision": 2,
+          "phrase": "faster",
+          "expected_source": "native_video",
+          "heard": false,
+          "interrupted": false,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false
+        }
+      ],
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 0
+      },
+      "clips": [],
+      "refreshes": [],
+      "steer_ack": 0,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": "video_timeout",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 5,
+      "profile": "gemini-helium-xhigh",
+      "trial": "first",
+      "ok": true,
+      "model": "gemini-helium-xhigh",
+      "seconds": 172.41,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "inferred",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "gazebo.play",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3330,
+          "cancel_ms": 200,
+          "correction_ms": 73254,
+          "speech_ms": 76584
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.joints_on",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.contacts_on",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.topics",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 1011,
+        "mujoco": 1005,
+        "foxglove": 994,
+        "browser": 988
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 420
+        },
+        {
+          "frames": 3,
+          "age_ms": 326
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1095,
+          "frames": 2,
+          "age_ms": 421
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 5,
+      "profile": "gemini-helium-xhigh",
+      "trial": "swap",
+      "ok": false,
+      "model": "gemini-helium-xhigh",
+      "seconds": 239.73,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": false,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "inferred",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "swap",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 3,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false,
+          "stt_ms": 4290,
+          "cancel_ms": 1136,
+          "correction_ms": 68679,
+          "speech_ms": 72969
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.topics",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.back",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 1419,
+        "mujoco": 1413,
+        "foxglove": 1403,
+        "browser": 1399
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 528
+        },
+        {
+          "frames": 2,
+          "age_ms": 504
+        },
+        {
+          "frames": 3,
+          "age_ms": 615
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1209,
+          "frames": 2,
+          "age_ms": 540
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1161,
+          "frames": 2,
+          "age_ms": 528
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1192,
+          "frames": 2,
+          "age_ms": 504
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1115,
+          "frames": 2,
+          "age_ms": 447
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 6,
+      "profile": "gemini-helium-xhigh-2",
+      "trial": "first",
+      "ok": false,
+      "model": "gemini-helium-xhigh",
+      "seconds": 70.42,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": false,
+      "direct_video": true,
+      "finished": false,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3354,
+          "cancel_ms": 189,
+          "correction_ms": 321,
+          "speech_ms": 3675
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "gazebo"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 395,
+        "mujoco": 391,
+        "foxglove": 226,
+        "browser": 374
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 816
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1249,
+          "frames": 2,
+          "age_ms": 575
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [
+        "window_unavailable",
+        "app_not_allowed",
+        "app_not_allowed"
+      ],
+      "error": "app_not_allowed",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 6,
+      "profile": "gemini-helium-xhigh-2",
+      "trial": "forward",
+      "ok": true,
+      "model": "gemini-helium-xhigh",
+      "seconds": 136.52,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "python",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "forward",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 5004,
+          "cancel_ms": 1874,
+          "correction_ms": 59420,
+          "speech_ms": 64423
+        }
+      ],
+      "actions": [
+        {
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.stand",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 767,
+        "mujoco": 766,
+        "foxglove": 749,
+        "browser": 746
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 558
+        },
+        {
+          "frames": 3,
+          "age_ms": 777
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1335,
+          "frames": 2,
+          "age_ms": 621
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1231,
+          "frames": 2,
+          "age_ms": 624
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1205,
+          "frames": 2,
+          "age_ms": 550
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [
+        "stale_video"
+      ],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 7,
+      "profile": "grok",
+      "trial": "first",
+      "ok": true,
+      "model": "grok-4.6",
+      "seconds": 151.9,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3151,
+          "cancel_ms": 180,
+          "correction_ms": 337,
+          "speech_ms": 3488
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 811,
+        "mujoco": 812,
+        "foxglove": 791,
+        "browser": 785
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 387
+        },
+        {
+          "frames": 3,
+          "age_ms": 317
+        },
+        {
+          "frames": 2,
+          "age_ms": 493
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 903,
+          "frames": 2,
+          "age_ms": 184
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1500,
+          "frames": 2,
+          "age_ms": 497
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1504,
+          "frames": 2,
+          "age_ms": 493
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [
+        "missing_requested_app"
+      ],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 7,
+      "profile": "grok",
+      "trial": "speed",
+      "ok": true,
+      "model": "grok-4.6",
+      "seconds": 115.72,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "speed",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4203,
+          "cancel_ms": 180,
+          "correction_ms": 40423,
+          "speech_ms": 44626
+        }
+      ],
+      "actions": [
+        {
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.stand",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 630,
+        "mujoco": 629,
+        "foxglove": 599,
+        "browser": 609
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 339
+        },
+        {
+          "frames": 3,
+          "age_ms": 242
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1193,
+          "frames": 2,
+          "age_ms": 265
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1164,
+          "frames": 2,
+          "age_ms": 223
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1449,
+          "frames": 2,
+          "age_ms": 355
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 8,
+      "profile": "gemini-first",
+      "trial": "first",
+      "ok": true,
+      "model": "gemini-4-neon-high",
+      "seconds": 93.19,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "python",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3942,
+          "cancel_ms": 191,
+          "correction_ms": 323,
+          "speech_ms": 4265
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 518,
+        "mujoco": 512,
+        "foxglove": 497,
+        "browser": 496
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 824
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1197,
+          "frames": 2,
+          "age_ms": 524
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 8,
+      "profile": "gemini-first",
+      "trial": "faster",
+      "ok": false,
+      "model": "gemini-4-neon-high",
+      "seconds": 110.94,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": false,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4779,
+          "cancel_ms": 1911,
+          "correction_ms": 12126,
+          "speech_ms": 16905
+        },
+        {
+          "revision": 2,
+          "phrase": "faster",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3897,
+          "cancel_ms": 1265,
+          "correction_ms": 61562,
+          "speech_ms": 65459
+        }
+      ],
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 2
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 598,
+        "mujoco": 595,
+        "foxglove": 579,
+        "browser": 574
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 670
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1274,
+          "frames": 2,
+          "age_ms": 570
+        },
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1263,
+          "frames": 2,
+          "age_ms": 559
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1589,
+          "frames": 2,
+          "age_ms": 931
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [
+        "stale_video"
+      ],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 9,
+      "profile": "gemini-second",
+      "trial": "first",
+      "ok": true,
+      "model": "gemini-4-neon-high",
+      "seconds": 91.51,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3325,
+          "cancel_ms": 187,
+          "correction_ms": 311,
+          "speech_ms": 3636
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.pause",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 519,
+        "mujoco": 512,
+        "foxglove": 497,
+        "browser": 497
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 576
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1195,
+          "frames": 2,
+          "age_ms": 576
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 9,
+      "profile": "gemini-second",
+      "trial": "swap",
+      "ok": true,
+      "model": "gemini-4-neon-high",
+      "seconds": 70.54,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "swap",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.top",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4526,
+          "cancel_ms": 1403,
+          "correction_ms": 41819,
+          "speech_ms": 46345
+        }
+      ],
+      "actions": [
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 393,
+        "mujoco": 389,
+        "foxglove": 371,
+        "browser": 371
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 614
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1207,
+          "frames": 2,
+          "age_ms": 559
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1169,
+          "frames": 2,
+          "age_ms": 521
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 10,
+      "profile": "ollama-vl",
+      "trial": "first",
+      "ok": true,
+      "model": "qwen3-vl:2b-instruct",
+      "seconds": 118.53,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "python",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4991,
+          "cancel_ms": 47,
+          "correction_ms": 348,
+          "speech_ms": 5339
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "browser.refresh",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 626,
+        "mujoco": 626,
+        "foxglove": 583,
+        "browser": 559
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 158
+        },
+        {
+          "frames": 2,
+          "age_ms": 151
+        },
+        {
+          "frames": 2,
+          "age_ms": 149
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "restart",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1219,
+          "frames": 2,
+          "age_ms": 233
+        },
+        {
+          "mode": "restart",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 966,
+          "frames": 2,
+          "age_ms": 221
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 10,
+      "profile": "ollama-vl",
+      "trial": "speed",
+      "ok": true,
+      "model": "qwen3-vl:2b-instruct",
+      "seconds": 114.79,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "speed",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4199,
+          "cancel_ms": 29,
+          "correction_ms": 16526,
+          "speech_ms": 20724
+        }
+      ],
+      "actions": [
+        {
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.refresh",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.reset",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 630,
+        "mujoco": 621,
+        "foxglove": 569,
+        "browser": 574
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 133
+        },
+        {
+          "frames": 2,
+          "age_ms": 328
+        },
+        {
+          "frames": 2,
+          "age_ms": 173
+        },
+        {
+          "frames": 2,
+          "age_ms": 287
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "restart",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 953,
+          "frames": 2,
+          "age_ms": 387
+        },
+        {
+          "mode": "restart",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1446,
+          "frames": 2,
+          "age_ms": 221
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 11,
+      "profile": "codex",
+      "trial": "first",
+      "ok": true,
+      "model": "gpt-6.3-astra",
+      "seconds": 46.68,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4177,
+          "cancel_ms": 177,
+          "correction_ms": 375,
+          "speech_ms": 4553
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.joints_on",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 236,
+        "mujoco": 226,
+        "foxglove": 215,
+        "browser": 207
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 228
+        }
+      ],
+      "refreshes": [],
+      "steer_ack": 4,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 11,
+      "profile": "codex",
+      "trial": "swap",
+      "ok": true,
+      "model": "gpt-6.3-astra",
+      "seconds": 47.56,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "python",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "swap",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.top",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4863,
+          "cancel_ms": 178,
+          "correction_ms": 21900,
+          "speech_ms": 26763
+        }
+      ],
+      "actions": [
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.pause",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 249,
+        "mujoco": 244,
+        "foxglove": 228,
+        "browser": 228
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 232
+        }
+      ],
+      "refreshes": [],
+      "steer_ack": 4,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 12,
+      "profile": "claude-personal",
+      "trial": "forward",
+      "ok": true,
+      "model": "claude-opus-5-5",
+      "seconds": 35.72,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "forward",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3494,
+          "cancel_ms": 32,
+          "correction_ms": 15788,
+          "speech_ms": 19282
+        }
+      ],
+      "actions": [
+        {
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.pause",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.joints_on",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 172,
+        "mujoco": 165,
+        "foxglove": 154,
+        "browser": 152
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 256
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 918,
+          "frames": 2,
+          "age_ms": 313
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 966,
+          "frames": 2,
+          "age_ms": 307
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 13,
+      "profile": "claude-team",
+      "trial": "faster",
+      "ok": false,
+      "model": "claude-sonnet-5-5",
+      "seconds": 50.31,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": false,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3915,
+          "cancel_ms": 36,
+          "correction_ms": 12122,
+          "speech_ms": 16037
+        },
+        {
+          "revision": 2,
+          "phrase": "faster",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3331,
+          "cancel_ms": 45,
+          "correction_ms": 8410,
+          "speech_ms": 11741
+        }
+      ],
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 2
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 265,
+        "mujoco": 265,
+        "foxglove": 246,
+        "browser": 243
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 337
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 952,
+          "frames": 2,
+          "age_ms": 322
+        },
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 923,
+          "frames": 2,
+          "age_ms": 218
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1422,
+          "frames": 2,
+          "age_ms": 265
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 14,
+      "profile": "muse-glimmer-1.5",
+      "trial": "first",
+      "ok": false,
+      "model": null,
+      "seconds": 33.23,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": false,
+      "direct_video": false,
+      "finished": false,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": false,
+          "interrupted": true,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false,
+          "cancel_ms": 24
+        }
+      ],
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 100,
+        "mujoco": 91,
+        "foxglove": 65,
+        "browser": 52
+      },
+      "clips": [],
+      "refreshes": [],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": "phrase_mismatch",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 14,
+      "profile": "muse-glimmer-1.5",
+      "trial": "swap",
+      "ok": false,
+      "model": "muse-glimmer-1.5:30b",
+      "seconds": 138.74,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": false,
+      "direct_video": true,
+      "finished": false,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "swap",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.side",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 6282,
+          "cancel_ms": 38,
+          "correction_ms": 24788,
+          "speech_ms": 31070
+        }
+      ],
+      "actions": [
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 554,
+        "mujoco": 540,
+        "foxglove": 401,
+        "browser": 396
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 238
+        },
+        {
+          "frames": 2,
+          "age_ms": 166
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "restart",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1091,
+          "frames": 2,
+          "age_ms": 479
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [
+        {
+          "frames": 2,
+          "width": 288,
+          "height": 135,
+          "prompt_tokens": 325,
+          "cached_tokens": 3,
+          "visual_tokens": 114,
+          "load_duration_ms": 11.95,
+          "total_duration_ms": 9651.05,
+          "eval_duration_ms": 1662.5,
+          "prompt_eval_duration_ms": 7932.84
+        },
+        {
+          "frames": 2,
+          "width": 512,
+          "height": 240,
+          "prompt_tokens": 893,
+          "cached_tokens": 3,
+          "visual_tokens": 346,
+          "load_duration_ms": 6.2,
+          "total_duration_ms": 36321.87,
+          "eval_duration_ms": 12636.91,
+          "prompt_eval_duration_ms": 23580.22
+        }
+      ],
+      "retry_errors": [
+        "video_timeout",
+        "app_not_allowed",
+        "app_not_allowed",
+        "app_not_allowed"
+      ],
+      "error": "app_not_allowed",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 16,
+      "profile": "gemini-helium-xhigh-2",
+      "trial": "first",
+      "ok": false,
+      "model": "gemini-helium-xhigh",
+      "seconds": 84.68,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": false,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4112,
+          "cancel_ms": 197,
+          "correction_ms": 409,
+          "speech_ms": 4521
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.topics",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 469,
+        "mujoco": 460,
+        "foxglove": 456,
+        "browser": 444
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 534
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1214,
+          "frames": 2,
+          "age_ms": 534
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 17,
+      "profile": "gemini-first",
+      "trial": "faster",
+      "ok": true,
+      "model": "gemini-4-neon-high",
+      "seconds": 92.33,
+      "decision_limit": 7,
+      "fixed_site": true,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4029,
+          "cancel_ms": 199,
+          "correction_ms": 8193,
+          "speech_ms": 12222
+        },
+        {
+          "revision": 2,
+          "phrase": "faster",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3611,
+          "cancel_ms": 1341,
+          "correction_ms": 51928,
+          "speech_ms": 55539
+        }
+      ],
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 2
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 507,
+        "mujoco": 506,
+        "foxglove": 495,
+        "browser": 495
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 575
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1838,
+          "frames": 2,
+          "age_ms": 945
+        },
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1231,
+          "frames": 2,
+          "age_ms": 550
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1251,
+          "frames": 2,
+          "age_ms": 575
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 18,
+      "profile": "claude-team",
+      "trial": "faster",
+      "ok": true,
+      "model": "claude-sonnet-5-5",
+      "seconds": 45.96,
+      "decision_limit": 7,
+      "fixed_site": true,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3636,
+          "cancel_ms": 32,
+          "correction_ms": 9462,
+          "speech_ms": 13097
+        },
+        {
+          "revision": 2,
+          "phrase": "faster",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3345,
+          "cancel_ms": 28,
+          "correction_ms": 7952,
+          "speech_ms": 11297
+        }
+      ],
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 2
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 235,
+        "mujoco": 229,
+        "foxglove": 217,
+        "browser": 223
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 243
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 911,
+          "frames": 2,
+          "age_ms": 277
+        },
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1142,
+          "frames": 2,
+          "age_ms": 477
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 887,
+          "frames": 2,
+          "age_ms": 183
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 19,
+      "profile": "muse-glimmer-1.5",
+      "trial": "first",
+      "ok": false,
+      "model": null,
+      "seconds": 31.25,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": false,
+      "direct_video": false,
+      "finished": false,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": false,
+          "interrupted": true,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false,
+          "cancel_ms": 75
+        }
+      ],
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 105,
+        "mujoco": 99,
+        "foxglove": 73,
+        "browser": 54
+      },
+      "clips": [],
+      "refreshes": [],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": "microphone_unavailable",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 19,
+      "profile": "muse-glimmer-1.5",
+      "trial": "swap",
+      "ok": false,
+      "model": "muse-glimmer-1.5:30b",
+      "seconds": 203.83,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "swap",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 3,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false,
+          "stt_ms": 6759,
+          "cancel_ms": 51,
+          "correction_ms": 25699,
+          "speech_ms": 32458
+        }
+      ],
+      "actions": [
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.pause",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.back",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.step",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.up",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 780,
+        "mujoco": 768,
+        "foxglove": 607,
+        "browser": 597
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 224
+        },
+        {
+          "frames": 2,
+          "age_ms": 192
+        },
+        {
+          "frames": 2,
+          "age_ms": 176
+        },
+        {
+          "frames": 2,
+          "age_ms": 240
+        }
+      ],
+      "refreshes": [],
+      "steer_ack": null,
+      "local_inference": [
+        {
+          "frames": 2,
+          "width": 288,
+          "height": 135,
+          "prompt_tokens": 335,
+          "cached_tokens": 3,
+          "visual_tokens": 114,
+          "load_duration_ms": 144.96,
+          "total_duration_ms": 12215.36,
+          "eval_duration_ms": 2690.03,
+          "prompt_eval_duration_ms": 8221.1
+        },
+        {
+          "frames": 2,
+          "width": 512,
+          "height": 240,
+          "prompt_tokens": 904,
+          "cached_tokens": 3,
+          "visual_tokens": 346,
+          "load_duration_ms": 3.6,
+          "total_duration_ms": 36874.19,
+          "eval_duration_ms": 11210.2,
+          "prompt_eval_duration_ms": 25595.1
+        },
+        {
+          "frames": 2,
+          "width": 512,
+          "height": 240,
+          "prompt_tokens": 859,
+          "cached_tokens": 3,
+          "visual_tokens": 346,
+          "load_duration_ms": 25.41,
+          "total_duration_ms": 41849.5,
+          "eval_duration_ms": 17376.88,
+          "prompt_eval_duration_ms": 24349.84
+        },
+        {
+          "frames": 2,
+          "width": 512,
+          "height": 240,
+          "prompt_tokens": 873,
+          "cached_tokens": 3,
+          "visual_tokens": 346,
+          "load_duration_ms": 14.29,
+          "total_duration_ms": 39208.65,
+          "eval_duration_ms": 15528.98,
+          "prompt_eval_duration_ms": 23581.14
+        }
+      ],
+      "retry_errors": [
+        "foxglove_control_unavailable"
+      ],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 20,
+      "profile": "gemini-helium-xhigh",
+      "trial": "first",
+      "ok": true,
+      "model": "gemini-helium-xhigh",
+      "seconds": 82.0,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3203,
+          "cancel_ms": 204,
+          "correction_ms": 384,
+          "speech_ms": 3587
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.topics",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 452,
+        "mujoco": 451,
+        "foxglove": 442,
+        "browser": 431
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 377
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1089,
+          "frames": 2,
+          "age_ms": 377
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 20,
+      "profile": "gemini-helium-xhigh",
+      "trial": "swap",
+      "ok": true,
+      "model": "gemini-helium-xhigh",
+      "seconds": 95.98,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "python",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "swap",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.top",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 4440,
+          "cancel_ms": 1176,
+          "correction_ms": 68391,
+          "speech_ms": 72831
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.topics",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 554,
+        "mujoco": 548,
+        "foxglove": 526,
+        "browser": 533
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 399
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1102,
+          "frames": 2,
+          "age_ms": 437
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1350,
+          "frames": 2,
+          "age_ms": 399
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 21,
+      "profile": "gemini-helium-xhigh-2",
+      "trial": "first",
+      "ok": true,
+      "model": "gemini-helium-xhigh",
+      "seconds": 89.43,
+      "decision_limit": 7,
+      "fixed_site": true,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3164,
+          "cancel_ms": 185,
+          "correction_ms": 301,
+          "speech_ms": 3465
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.top",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.topics",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "video/mp4",
+      "packets": {
+        "gazebo": 505,
+        "mujoco": 499,
+        "foxglove": 487,
+        "browser": 483
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 557
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 1192,
+          "frames": 2,
+          "age_ms": 497
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 22,
+      "profile": "muse-glimmer-1.5",
+      "trial": "first",
+      "ok": false,
+      "model": null,
+      "seconds": 17.92,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "numpy",
+      "recognized_site": false,
+      "direct_video": false,
+      "finished": false,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": false,
+          "interrupted": true,
+          "matches": 0,
+          "match_sources": [],
+          "move": null,
+          "source": null,
+          "measured": false,
+          "changed": false,
+          "cancel_ms": 29
+        }
+      ],
+      "actions": [],
+      "apps": [],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 68,
+        "mujoco": 62,
+        "foxglove": 48,
+        "browser": 34
+      },
+      "clips": [],
+      "refreshes": [],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": "playback_failed",
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": false
+    },
+    {
+      "batch": 22,
+      "profile": "muse-glimmer-1.5",
+      "trial": "swap",
+      "ok": true,
+      "model": "muse-glimmer-1.5:30b",
+      "seconds": 129.83,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "swap",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.side",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 6612,
+          "cancel_ms": 86,
+          "correction_ms": 25083,
+          "speech_ms": 31695
+        }
+      ],
+      "actions": [
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "gazebo.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 454,
+        "mujoco": 450,
+        "foxglove": 352,
+        "browser": 347
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 195
+        },
+        {
+          "frames": 2,
+          "age_ms": 274
+        },
+        {
+          "frames": 2,
+          "age_ms": 158
+        }
+      ],
+      "refreshes": [],
+      "steer_ack": null,
+      "local_inference": [
+        {
+          "frames": 2,
+          "width": 288,
+          "height": 135,
+          "prompt_tokens": 336,
+          "cached_tokens": 3,
+          "visual_tokens": 114,
+          "load_duration_ms": 24.31,
+          "total_duration_ms": 11318.59,
+          "eval_duration_ms": 1987.0,
+          "prompt_eval_duration_ms": 9250.72
+        },
+        {
+          "frames": 2,
+          "width": 512,
+          "height": 240,
+          "prompt_tokens": 835,
+          "cached_tokens": 3,
+          "visual_tokens": 346,
+          "load_duration_ms": 4.76,
+          "total_duration_ms": 33097.71,
+          "eval_duration_ms": 9597.38,
+          "prompt_eval_duration_ms": 23318.75
+        },
+        {
+          "frames": 2,
+          "width": 512,
+          "height": 240,
+          "prompt_tokens": 825,
+          "cached_tokens": 3,
+          "visual_tokens": 346,
+          "load_duration_ms": 19.18,
+          "total_duration_ms": 30603.34,
+          "eval_duration_ms": 9214.62,
+          "prompt_eval_duration_ms": 21236.47
+        }
+      ],
+      "retry_errors": [
+        "video_timeout"
+      ],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 23,
+      "profile": "muse-glimmer-1.5",
+      "trial": "first",
+      "ok": true,
+      "model": "muse-glimmer-1.5:30b",
+      "seconds": 168.51,
+      "decision_limit": 7,
+      "fixed_site": false,
+      "site": "python",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "first",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3023,
+          "cancel_ms": 497,
+          "correction_ms": 297,
+          "speech_ms": 3320
+        }
+      ],
+      "actions": [
+        {
+          "move": "gazebo.play",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 1
+        },
+        {
+          "move": "browser.down",
+          "source": "native_video",
+          "revision": 1
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 834,
+        "mujoco": 820,
+        "foxglove": 775,
+        "browser": 690
+      },
+      "clips": [
+        {
+          "frames": 2,
+          "age_ms": 279
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "restart",
+          "sent": true,
+          "replied": true,
+          "selected": true,
+          "lag_ms": 1283,
+          "frames": 2,
+          "age_ms": 661
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [
+        {
+          "frames": 2,
+          "width": 512,
+          "height": 240,
+          "prompt_tokens": 862,
+          "cached_tokens": 0,
+          "visual_tokens": 346,
+          "load_duration_ms": 24556.51,
+          "total_duration_ms": 105054.45,
+          "eval_duration_ms": 11176.35,
+          "prompt_eval_duration_ms": 69164.56
+        }
+      ],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 24,
+      "profile": "codex",
+      "trial": "faster",
+      "ok": true,
+      "model": "gpt-6.3-astra",
+      "seconds": 64.9,
+      "decision_limit": 7,
+      "fixed_site": true,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 5448,
+          "cancel_ms": 182,
+          "correction_ms": 6142,
+          "speech_ms": 11590
+        },
+        {
+          "revision": 2,
+          "phrase": "faster",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 10649,
+          "cancel_ms": 176,
+          "correction_ms": 19299,
+          "speech_ms": 29948
+        }
+      ],
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "mujoco.faster",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "gazebo.pause",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "foxglove.play",
+          "source": "native_video",
+          "revision": 2
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 338,
+        "mujoco": 325,
+        "foxglove": 307,
+        "browser": 313
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 147
+        }
+      ],
+      "refreshes": [],
+      "steer_ack": 4,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    },
+    {
+      "batch": 25,
+      "profile": "claude-personal",
+      "trial": "refresh-forward",
+      "ok": true,
+      "model": "claude-opus-5-5",
+      "seconds": 41.92,
+      "decision_limit": 7,
+      "fixed_site": true,
+      "site": "scipy",
+      "recognized_site": true,
+      "direct_video": true,
+      "finished": true,
+      "mic_started": true,
+      "mic_start_evidence": "recorded",
+      "mic_closed": true,
+      "changes": [
+        {
+          "revision": 1,
+          "phrase": "refresh",
+          "expected_source": "direct_speech",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "direct_speech"
+          ],
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3541,
+          "cancel_ms": 18,
+          "correction_ms": 5830,
+          "speech_ms": 9370
+        },
+        {
+          "revision": 2,
+          "phrase": "forward",
+          "expected_source": "native_video",
+          "heard": true,
+          "interrupted": true,
+          "matches": 1,
+          "match_sources": [
+            "native_video"
+          ],
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "measured": true,
+          "changed": true,
+          "stt_ms": 3444,
+          "cancel_ms": 35,
+          "correction_ms": 13737,
+          "speech_ms": 17181
+        }
+      ],
+      "actions": [
+        {
+          "move": "browser.refresh",
+          "source": "direct_speech",
+          "revision": 1
+        },
+        {
+          "move": "foxglove.forward",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "gazebo.step",
+          "source": "native_video",
+          "revision": 2
+        },
+        {
+          "move": "mujoco.side",
+          "source": "native_video",
+          "revision": 2
+        }
+      ],
+      "apps": [
+        "browser",
+        "foxglove",
+        "gazebo",
+        "mujoco"
+      ],
+      "media": "ordered-rgb",
+      "packets": {
+        "gazebo": 223,
+        "mujoco": 216,
+        "foxglove": 204,
+        "browser": 200
+      },
+      "clips": [
+        {
+          "frames": 3,
+          "age_ms": 172
+        }
+      ],
+      "refreshes": [
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 903,
+          "frames": 2,
+          "age_ms": 308
+        },
+        {
+          "mode": "overlap",
+          "sent": false,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 881,
+          "frames": 2,
+          "age_ms": 196
+        },
+        {
+          "mode": "overlap",
+          "sent": true,
+          "replied": false,
+          "selected": false,
+          "lag_ms": 900,
+          "frames": 2,
+          "age_ms": 249
+        }
+      ],
+      "steer_ack": null,
+      "local_inference": [],
+      "retry_errors": [],
+      "error": null,
+      "watcher_eperm": false,
+      "cleanup_verified": true,
+      "latest": true
+    }
+  ]
+}
